@@ -588,9 +588,9 @@ export class BaseRoom extends Scene {
                 if (this.sys.isActive()) this.showItemNotice(error.message);
             });
         });
-        const report = add(this.add.image(centerX - 148, centerY + 179, 'report-button')
+        const report = add(this.add.image(centerX - 166, centerY + 187, 'report-button')
             .setInteractive({ useHandCursor: true, pixelPerfect: true, alphaTolerance: 1 }));
-        report.setScale(70 / report.height);
+        report.setScale(74 / report.height);
         this.addButtonHover(report);
         this.addButtonTooltip(report, 'דיווח');
         report.on('pointerdown', (pointer, localX, localY, event) => {
@@ -940,13 +940,22 @@ export class BaseRoom extends Scene {
     }
 
     addButtonTooltip(button, text) {
-        const tooltip = this.add.text(0, 0, text, {
+        const label = this.add.text(0, 0, text, {
             fontFamily: 'Rubik, Arial, sans-serif', fontSize: '13px', resolution: 2,
-            color: '#ffffff', backgroundColor: '#17324d', padding: { x: 8, y: 5 }
-        }).setDepth(1000).setScrollFactor(0).setVisible(false);
+            color: '#173f60', fontStyle: 'bold', padding: { x: 9, y: 5 }
+        });
+        const background = this.add.graphics();
+        background.fillStyle(0x17324d, 0.2);
+        background.fillRoundedRect(0, 2, label.width, label.height, 4);
+        background.fillStyle(0xeaf7ff, 0.98);
+        background.fillRoundedRect(0, 0, label.width, label.height, 4);
+        background.lineStyle(1, 0x6e9dbd, 1);
+        background.strokeRoundedRect(0, 0, label.width, label.height, 4);
+        const tooltip = this.add.container(0, 0, [background, label])
+            .setDepth(1000).setScrollFactor(0).setVisible(false);
         const move = pointer => tooltip.setPosition(
-            Math.max(4, Math.min(pointer.x + 14, this.scale.width - tooltip.width - 4)),
-            Math.max(4, Math.min(pointer.y + 16, this.scale.height - tooltip.height - 4)));
+            Math.max(4, Math.min(pointer.x + 14, this.scale.width - label.width - 4)),
+            Math.max(4, Math.min(pointer.y + 16, this.scale.height - label.height - 6)));
         const hide = () => tooltip.setVisible(false);
         button.on('pointerover', pointer => { move(pointer); tooltip.setVisible(true); });
         button.on('pointermove', move);

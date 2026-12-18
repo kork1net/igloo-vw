@@ -169,7 +169,7 @@ const peers = [];
         await sleep(400);
         await clickWorld(742, 500);
         await sleep(450);
-        await clickWorld(492, 514);
+        await clickWorld(474, 522);
         await until('!!document.querySelector("[data-moderation-owner=reportModal]")');
         await evaluate(`(() => {
             const form = document.querySelector('[data-moderation-owner=reportModal] form');
