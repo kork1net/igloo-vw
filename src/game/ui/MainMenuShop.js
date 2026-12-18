@@ -29,7 +29,16 @@ export function createMainMenuShop() {
         const buy = document.createElement('button');
         buy.type = 'button'; buy.disabled = true; buy.textContent = 'בקרוב';
         const coins = document.createElement('div'); coins.className = 'main-menu-shop-coins';
-        coins.append(createCoinIcon(78, 'superCoins'));
+        const icon = createCoinIcon(78, 'superCoins');
+        if (pack.id === 'medium') {
+            icon.classList.add('super-coin-bag');
+            icon.style.width = '130px'; icon.style.height = '110px';
+            const image = icon.querySelector('img');
+            image.src = 'assets/ui/bag-of-supercoins.png';
+            image.alt = 'שק סופר קוינס';
+            image.width = 91; image.height = 77;
+        }
+        coins.append(icon);
         card.dataset.package = pack.id;
         card.append(name, coins, amount, label, price, buy);
         grid.append(card);
