@@ -80,6 +80,18 @@ function pushInventory(user) {
 
 io.on('connection', (socket) => {
     if (socket.handshake.auth?.account === true) {
+        socket.on('blog:author', (request, reply) => {
+            if (typeof reply !== 'function') return;
+            const post = require('../shared/blog-posts.json').posts.find(post => post.published === true && post.id === request?.postId);
+            const author = post && accounts.findUser(post.author);
+            if (!author) { reply({ ok: false, error: 'פרטי הכותב אינם זמינים כרגע.' }); return; }
+            try {
+                const profile = inventories.snapshot(author, getCatalog());
+                // Only published authors' public appearance, never wallets, quests,
+                // account IDs, connection state or moderation data.
+                reply({ ok: true, author: { username: author.username, gender: author.gender, equipped: profile.equipped } });
+            } catch { reply({ ok: false, error: 'לא ניתן לטעון את תמונת הכותב.' }); }
+        });
         handleAccountSocket(socket, accounts, user => {
             const banned = moderation.banMessage(user.id);
             if (banned) throw new AccountError(banned);

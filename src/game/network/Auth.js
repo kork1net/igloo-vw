@@ -14,6 +14,14 @@ export function saveToken(token) {
 }
 
 export function requestAccount(action, data, signal) {
+    return requestPublicSocket(`auth:${action}`, data, signal);
+}
+
+export function requestBlogAuthor(postId, signal) {
+    return requestPublicSocket('blog:author', { postId }, signal);
+}
+
+function requestPublicSocket(event, data, signal) {
     return new Promise((resolve, reject) => {
         const socket = io(SERVER_URL, { auth: { account: true }, reconnection: false, timeout: 5000 });
         let finished = false;
@@ -31,7 +39,7 @@ export function requestAccount(action, data, signal) {
         if (signal?.aborted) { abort(); return; }
         socket.once('connect_error', () => finish(new Error('לא ניתן להתחבר לשרת המשחק.')));
         socket.once('connect', () => {
-            socket.emit(`auth:${action}`, data, result => {
+            socket.emit(event, data, result => {
                 if (!result?.ok) finish(new Error(result?.error || 'הפעולה נכשלה.'));
                 else finish(null, result);
             });

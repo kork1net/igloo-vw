@@ -59,7 +59,7 @@ export class MainMenu extends Scene {
         const overlay = document.createElement('div');
         overlay.className = 'account-screen';
         const shop = createMainMenuShop();
-        const blog = createSiteBlog();
+        const blog = createSiteBlog(this);
         root.querySelector('.account-layout').after(shop, blog);
         const navigation = createSiteNavigation(view => {
             if (this.sound.locked) this.sound.unlock();
@@ -260,6 +260,8 @@ export class MainMenu extends Scene {
             this.scene.start(room, { fromRoom: 'MainMenu' });
         };
         tabs.forEach(tab => tab.addEventListener('click', () => setMode(tab.dataset.mode)));
+        const openRegistration = () => setMode('register');
+        this.events.on('site:register', openRegistration);
         root.addEventListener('click', event => {
             const button = event.target.closest('button');
             if (!button || button.disabled) return;
@@ -287,6 +289,7 @@ export class MainMenu extends Scene {
         });
         this.events.once('shutdown', () => {
             active = false;
+            this.events.off('site:register', openRegistration);
             fitObserver.disconnect();
             cancelAnimationFrame(fitFrame);
             modeAnimations.forEach(animation => animation.cancel());

@@ -201,14 +201,41 @@ html, body {
 body:has(#game-container:fullscreen) > .world-site-navigation { display: none; }
 .world-site-dialogue { width: 840px; }
 .site-blog { padding: 8px 0 18px; color: #214766; font: 16px/1.8 Rubik, Arial, sans-serif; }
-.site-blog h2 { font-size: 30px; text-align: center; margin: 0; color: #246194; }
-.site-blog-intro { text-align: center; margin: 5px 0 24px; color: #66849a; }
+.site-blog h2 { font-size: 28px; text-align: center; margin: 0; color: #246194; }
+.site-blog-intro { text-align: center; margin: 4px 0 22px; color: #66849a; font-size: 14px; }
 .site-blog-empty, .site-blog-post { padding: 24px; margin: 0 0 18px; background: linear-gradient(135deg, #f7fdff, #deeff9); border: 2px solid #a6cce2; box-shadow: 0 4px 0 #bdd7e6; }
 .site-blog-empty { text-align: center; }
 .site-blog-empty > span { color: #e9b04e; font-size: 42px; }
 .site-blog h3 { margin: 8px 0; font-size: 22px; }
 .site-blog p { white-space: pre-line; }
 .site-blog time { font-size: 13px; color: #66849a; }
+.site-blog-image { display: block; width: 100%; height: auto; margin: 16px auto 0; }
+.site-blog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 20px; padding: 4px 2px 10px; }
+.site-blog-card { position: relative; width: 100%; aspect-ratio: 1 / 1; padding: 0; margin: 0; border: 2px solid #8eb9d3; border-radius: 10px; overflow: hidden; background: #cae5f4; font: inherit; color: #fff; cursor: pointer; text-align: right; box-shadow: 0 4px 10px #18334f30; transition: transform 180ms ease, box-shadow 180ms ease; }
+.site-blog-card .site-blog-image { width: 100%; max-width: none; height: 100%; object-fit: cover; margin: 0; image-rendering: pixelated; }
+.site-blog-caption { position: absolute; inset: auto 0 0; padding: 32px 14px 14px; background: linear-gradient(transparent, #173b5fed 38%, #142d4ff5); }
+.site-blog-caption time { display: none; }
+.site-blog .site-blog-caption h3 { margin: 0 0 6px; font-size: 21px; line-height: 1.3; color: #fff; text-shadow: 0 1px 2px #102a45; }
+.site-blog-caption p { margin: 0; font-size: 13px; line-height: 1.5; color: #e6f3ff; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.account-panel .site-blog-card:not(:disabled):hover { scale: 1; transform: translateY(-2px); box-shadow: 0 6px 0 #729bb555; }
+.site-blog-card:hover { transform: translateY(-2px); box-shadow: 0 6px 0 #729bb555; }
+.site-blog-card:focus-visible { outline: 3px solid #377fc1; outline-offset: 4px; }
+.blog-post-dialog { box-sizing: border-box; width: min(760px, calc(100% - 36px)); max-height: 85dvh; padding: 24px; color: #214766; font: 16px/1.9 Rubik, Arial, sans-serif; }
+.blog-post-dialog[open] { display: flex; flex-direction: column; }
+.blog-post-dialog::backdrop { background: #12304c99; }
+.blog-post-dialog header { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-shrink: 0; }
+.blog-post-dialog h2 { font-size: 26px; margin: 0; }
+.blog-post-dialog .legal-document-close { position: relative; top: -6px; }
+.blog-post-dialog { overflow: hidden; }
+.blog-post-dialog article { overflow-y: auto; min-height: 0; overscroll-behavior: contain; padding: 0 8px; scrollbar-width: none; }
+.blog-post-dialog article::-webkit-scrollbar, .world-site-screen:has(.site-blog) .window-content::-webkit-scrollbar { display: none; }
+.world-site-screen:has(.site-blog) .window-content { scrollbar-width: none; }
+.blog-post-dialog .site-blog-image { max-width: 510px; margin: 18px auto 24px; image-rendering: pixelated; }
+.blog-post-author { display: flex; align-items: center; gap: 10px; color: #537b99; font-weight: 600; margin: 8px 0 16px; }
+.blog-author-portrait { width: 56px; height: 40px; flex-shrink: 0; image-rendering: pixelated; background: #deeff9; border: 1px solid #abcce0; border-radius: 5px; }
+.blog-register-link { color: #216bac; font-weight: 700; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.blog-post-dialog article p { white-space: pre-line; }
+@media (prefers-reduced-motion: reduce) { .site-blog-card { transition: none; } }
 @media (max-width: 580px) {
     .site-navigation { padding: 10px 14px; gap: 10px; }
     .site-navigation-logo { width: 85px; height: 45px; }

@@ -21,7 +21,7 @@ export function mountWorldSiteNavigation(scene) {
         panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true');
         panel.setAttribute('aria-label', view === 'shop' ? 'חנות המשחק' : 'הבלוג של איגלו');
         panel.innerHTML = '<button class="resident-close" type="button" aria-label="סגירה"><img src="assets/ui/x-button.png" alt="" /></button>';
-        const content = view === 'shop' ? createMainMenuShop() : createSiteBlog();
+        const content = view === 'shop' ? createMainMenuShop() : createSiteBlog(scene);
         content.hidden = false; panel.append(content); overlay.append(panel);
         const dismiss = () => {
             scene.sound.play('ui-close'); closePanel?.(); closePanel = null; select('play');
