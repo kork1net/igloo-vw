@@ -921,6 +921,14 @@ body:has(#game-container:fullscreen) > .world-site-navigation { display: none; }
 .staff-announcement-dialogue h2 { color: #245d8b; margin: 14px 0; font-size: 23px; }
 .staff-announcement-message { padding: 18px; margin: 0; background: #edf7fd; border: 1px solid #bfd9eb; color: #214766; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 18px; line-height: 1.8; }
 .staff-announcement-actions { display: flex; justify-content: center; margin-top: 20px; }
+.staff-chatlog-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.staff-chatlog-entries { max-height: 48vh; overflow-y: auto; scrollbar-width: none; }
+.staff-chatlog-entries::-webkit-scrollbar { display: none; }
+.staff-chatlog-entry { padding: 10px 12px; margin: 8px 0; background: #edf7fd; border: 1px solid #a8c9df; }
+.staff-chatlog-entry small { color: #527590; }
+.staff-chatlog-entry p { margin: 5px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.staff-chatlog-join { border-right: 4px solid #4d9b7c; }
+.staff-chatlog-leave { border-right: 4px solid #b88954; }
 .moderation-dialogue .moderation-button { font: 600 14px Rubik, sans-serif; padding: 8px 12px; margin: 4px; border: 2px solid #8bb3cc; background: #d8ecf8; color: #214c69; cursor: pointer; }
 .moderation-dialogue .moderation-button:hover { scale: 1.02; background: #edf8ff; }
 .moderation-button:disabled { opacity: 0.55; cursor: wait; }

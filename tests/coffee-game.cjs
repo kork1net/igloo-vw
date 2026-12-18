@@ -94,6 +94,21 @@ assert.throws(() => games.start('user', 'other'));
 assert.throws(() => games.get('user', 'other'));
 games.cancel('user', 'other'); assert.ok(games.get('user', 'owner'));
 
+let inputTime = 0;
+const guarded = new CoffeeGames(() => inputTime, () => 0);
+guarded.start('guarded', 'first');
+for (let i = 0; i < 8; i++) guarded.choose('guarded', 'first', 'coffee');
+assert.throws(() => guarded.choose('guarded', 'first', 'coffee'), /מהר מדי/);
+assert.ok(guarded.get('guarded', 'first').score <= 80, 'Instant requests cannot farm unlimited rewards');
+guarded.cancel('guarded', 'first'); guarded.start('guarded', 'reconnected');
+assert.throws(() => guarded.choose('guarded', 'reconnected', 'coffee'), /מהר מדי/,
+    'A cancellation or reconnect cannot reset the account budget');
+assert.throws(() => guarded.choose('guarded', 'wrong-owner', 'coffee'));
+inputTime += 125;
+guarded.choose('guarded', 'reconnected', 'coffee');
+for (let i = 0; i < 40; i++) { inputTime += 150; guarded.choose('guarded', 'reconnected', 'coffee'); }
+assert.ok(guarded.get('guarded', 'reconnected').orders > 5, 'Normal rapid play remains possible');
+
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'vw-coffee-'));
 process.env.VW_ACCOUNTS_FILE = path.join(directory, 'accounts.json'); process.env.VW_PORT = '0';
 const { io } = require('../server/index.cjs');
@@ -146,6 +161,13 @@ const request = (socket, name, data) => new Promise((resolve, reject) =>
     const login = await request(account, 'auth:resume', registered.token);
     assert.equal(login.inventory.currency, registered.inventory.currency + finished.state.result.coins);
     assert.equal(login.inventory.rankingPoints, finished.state.result.rankingPoints);
+    const next = await request(cafe, 'coffee:start', {});
+    let rejected = 0;
+    for (let i = 0; i < 25; i++) {
+        const input = await request(cafe, 'coffee:choose', { id: next.state.id, ingredient: 'coffee' });
+        if (!input.ok) rejected++;
+    }
+    assert.ok(rejected >= 10, 'The public socket path enforces the account input budget');
     console.log('PASS coffee: concurrent timed orders, progressive pressure, expiry/lives, shared cup matching, automatic delivery, five-ingredient cap, authoritative score, rewards and persistence');
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
     clients.forEach(socket => socket.disconnect()); await new Promise(resolve => io.close(resolve));

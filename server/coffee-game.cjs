@@ -98,7 +98,26 @@ class CoffeeRound {
 }
 
 class CoffeeGames {
-    constructor(clock = Date.now, random = Math.random) { this.rounds = new Map(); this.clock = clock; this.random = random; }
+    constructor(clock = Date.now, random = Math.random) {
+        this.rounds = new Map(); this.clock = clock; this.random = random;
+        this.inputBudgets = new Map();
+    }
+    choose(userId, owner, ingredient) {
+        const round = this.get(userId, owner);
+        if (!config.ingredients.some(entry => entry.id === ingredient)) throw new Error('מרכיב לא תקין.');
+        const now = this.clock();
+        // Permit human clicks and network bursts; restarting never resets the budget.
+        for (const [id, budget] of this.inputBudgets) {
+            if (now - budget.at > 60000) this.inputBudgets.delete(id);
+        }
+        const budget = this.inputBudgets.get(userId) || { tokens: 8, at: now };
+        budget.tokens = Math.min(8, budget.tokens + Math.max(0, now - budget.at) * 8 / 1000);
+        budget.at = now;
+        this.inputBudgets.set(userId, budget);
+        if (budget.tokens < 1) throw new Error('הפעולות נשלחות מהר מדי. המתינו רגע ונסו שוב.');
+        budget.tokens--;
+        round.choose(ingredient);
+    }
     start(userId, owner) {
         const previous = this.rounds.get(userId);
         if (previous && !previous.result) {

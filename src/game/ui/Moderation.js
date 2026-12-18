@@ -92,6 +92,7 @@ export function openStaffInbox(scene) {
     const refresh = () => view.request('staff:inbox', {}, result => { current = result; render(); });
     const render = () => {
         view.body.replaceChildren();
+        view.body.append(button('יומן צ׳אט וכניסות', () => openStaffChatlog(scene)));
         view.body.append(text('p', `${current.openCount} דיווחים פתוחים`), button('רענון', refresh));
         const management = document.createElement('form'); management.className = 'moderation-form';
         management.innerHTML = `<label>ניהול שחקן לפי שם<input name="username" required maxlength="20" /></label><button class="moderation-button" type="submit">פתיחת פעולות</button>`;
@@ -155,4 +156,31 @@ export function openStaffInbox(scene) {
         view.body.append(history);
     };
     refresh();
+}
+
+export function openStaffChatlog(scene) {
+    if (scene.staffChatlogModal) return;
+    const view = panel(scene, 'יומן צ׳אט וכניסות', 'staffChatlogModal');
+    const toolbar = document.createElement('div'); toolbar.className = 'staff-chatlog-toolbar';
+    const entries = document.createElement('div'); entries.className = 'staff-chatlog-entries';
+    const rooms = { Game: 'הכיכר', Shop: 'החנות', Cafe: 'בית הקפה' };
+    let oldest;
+    const load = (older = false) => view.request('staff:chatlog', older ? { before: oldest } : {}, result => {
+        if (!older) { entries.replaceChildren(); entries.scrollTop = 0; }
+        for (const entry of result.entries) {
+            const row = document.createElement('article');
+            row.className = `staff-chatlog-entry staff-chatlog-${entry.type}`;
+            row.append(text('small', `${new Date(entry.at).toLocaleString('he-IL')} | ${rooms[entry.room] || entry.room}`),
+                text('p', entry.type === 'chat' ? `${entry.username}: ${entry.text}`
+                    : `${entry.username} ${entry.type === 'join' ? 'נכנס/ה לחדר' : 'יצא/ה מהחדר'}`));
+            entries.append(row);
+        }
+        oldest = result.entries.at(-1)?.id;
+        more.hidden = !result.hasMore;
+        if (!entries.children.length) entries.append(text('p', 'אין אירועים בשעות האחרונות.'));
+    });
+    const more = button('אירועים קודמים', () => load(true)); more.hidden = true;
+    toolbar.append(text('p', '6 השעות האחרונות - בכל חדרי המשחק'), button('רענון', () => load()));
+    view.body.append(toolbar, entries, more);
+    load();
 }

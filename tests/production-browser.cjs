@@ -298,6 +298,14 @@ const peers = [];
         await until(`document.querySelector('[data-moderation-owner=staffModal] .moderation-status').textContent.includes('עודכנה')`);
         const peerRole = await request(accountPeer, 'auth:resume', auth.token);
         assert.equal(peerRole.user.isModerator, true); assert.equal(peerRole.inventory.unlimitedItems, false);
+        await evaluate(`Array.from(document.querySelectorAll('[data-moderation-owner=staffModal] button')).find(button => button.textContent === 'יומן צ׳אט וכניסות').click()`);
+        await until('!!document.querySelector(".staff-chatlog-entry")');
+        assert.equal(await evaluate('document.querySelector(".staff-chatlog-entries").textContent.includes("BrowserPeer")'), true);
+        assert.equal((await request(peer, 'chatMessage', 'Chatlog refresh check')).ok, true);
+        await evaluate(`Array.from(document.querySelectorAll('[data-moderation-owner=staffChatlogModal] button')).find(button => button.textContent === 'רענון').click()`);
+        await until('document.querySelector(".staff-chatlog-entries").textContent.includes("Chatlog refresh check")');
+        await evaluate('document.querySelector("[data-moderation-owner=staffChatlogModal] .resident-close").click()');
+        await until('!document.querySelector("[data-moderation-owner=staffChatlogModal]")');
         await evaluate(`(() => {
             const form = document.querySelector('.staff-announcement-form');
             form.elements.scope.value = 'all'; form.elements.message.value = 'Browser <img src=x> announcement'; form.requestSubmit();

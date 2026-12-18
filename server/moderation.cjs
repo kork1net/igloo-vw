@@ -85,6 +85,7 @@ class Moderation {
         activity.sent.push({ at: this.now(), key: this.chatKey(text) });
         this.messages = [...this.messages.filter(entry => entry.at > this.now() - 300000),
             { userId: user.id, username: user.username, room, text, at: this.now() }].slice(-200);
+        this.activityLog?.record('chat', user, room, text);
         return text;
     }
     chatKey(text) {

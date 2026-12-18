@@ -11,6 +11,10 @@ const { Moderation, staff } = require('./moderation.cjs');
 const moderation = new Moderation(hosting.dataDirectory
     ? require('node:path').join(hosting.dataDirectory, 'moderation.json')
     : hosting.accountsFile ? hosting.accountsFile + '.moderation.json' : undefined);
+const { StaffLog } = require('./staff-log.cjs');
+const staffLog = new StaffLog(require('node:path').join(require('node:path').dirname(moderation.filename),
+    require('node:path').basename(moderation.filename) + '.chatlog.json'));
+moderation.activityLog = staffLog;
 const { getSquareColliders, getShopInteriorColliders, resolveMovement } = require('../shared/collision.js');
 const square = require('../shared/square.json');
 const emojiConfig = require('../shared/emojis.json');
@@ -43,6 +47,7 @@ function getCatalog() {
 }
 
 const io = createGameServer(Server, hosting);
+io.httpServer.once('close', () => staffLog.close());
 
 const players = new Map();
 const vanishedAdmins = new Set();
@@ -181,6 +186,7 @@ io.on('connection', (socket) => {
     socket.on('staff:inbox', staffRequest(actor => ({ ...moderation.inbox(actor),
         moderators: actor.isAdmin ? [...accounts.users.values()].map(user => accounts.findUser(user.username))
             .filter(user => user.isModerator).map(user => user.username) : [] })));
+    socket.on('staff:chatlog', staffRequest((actor, request) => staffLog.list(actor, request?.before)));
     socket.on('staff:resolve', staffRequest((actor, request) => {
         moderation.resolve(actor, request?.id); notifyStaff(); return {};
     }));
@@ -374,7 +380,7 @@ io.on('connection', (socket) => {
                     : coffeeGames.get(user.id, socket.id);
                 if (round.questStages === undefined) round.questStages = inventories.questStages(user);
                 if (action !== 'coffee:start' && request?.id !== round.id) throw new Error('המשחק אינו פעיל.');
-                if (action === 'coffee:choose') round.choose(request.ingredient);
+                if (action === 'coffee:choose') coffeeGames.choose(user.id, socket.id, request.ingredient);
                 if (action === 'coffee:clear') round.clear();
                 if (action === 'coffee:finish') round.finish();
                 let state = round.snapshot();
@@ -600,6 +606,7 @@ io.on('connection', (socket) => {
     ));
 
     broadcastPlayer(players.get(socket.id), 'playerJoined', socket);
+    staffLog.record('join', user, room);
 
     socket.on('admin:vanish', (request, reply) => {
         if (typeof reply !== 'function') return;
@@ -745,6 +752,7 @@ io.on('connection', (socket) => {
 
     socket.on('disconnect', () => {
         trades.cancelForSocket(socket.id);
+        staffLog.record('leave', user, room);
         clearInterval(backgroundTimer);
         players.delete(socket.id);
         if (![...players.values()].some(player => player.userId === user.id)) adminItemSets.delete(user.id);
