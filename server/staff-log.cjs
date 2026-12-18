@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const retentionMs = 6 * 60 * 60 * 1000;
+const retentionMs = 12 * 60 * 60 * 1000;
 const maxEntries = 20000;
 
 class StaffLog {
@@ -28,7 +28,7 @@ class StaffLog {
         if (before !== undefined && (!Number.isSafeInteger(before) || before < 1)) throw Error('עמוד לא תקין.');
         if (this.prune()) this.schedule();
         const entries = this.entries.filter(entry => before === undefined || entry.id < before);
-        return { entries: entries.slice(-200).reverse(), hasMore: entries.length > 200, retentionHours: 6 };
+        return { entries: entries.slice(-200).reverse(), hasMore: entries.length > 200, retentionHours: retentionMs / 3600000 };
     }
     schedule() {
         if (this.timer) return;

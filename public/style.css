@@ -272,6 +272,7 @@ body:has(#game-container:fullscreen) > .world-site-navigation { display: none; }
 .main-menu-shop-package[data-package="large"] { background: linear-gradient(155deg, #fff8f4, #ffe1dc); }
 .main-menu-shop-package h3 { margin: 0 0 12px; font-size: 16px; color: #365674; }
 .main-menu-shop-coins { display: grid; place-items: center; width: 120px; height: 110px; background: radial-gradient(ellipse, #ffd98699, transparent 70%); }
+.main-menu-shop-package[data-package="large"] .main-menu-shop-coins { width: 100%; height: 130px; grid-template-columns: minmax(0, 1fr); }
 .main-menu-shop-coins > .super-coin-effect { animation: shop-coin-float 2.8s ease-in-out infinite; }
 .main-menu-shop-package[data-package="medium"] .super-coin-effect { animation-delay: -0.8s; }
 .main-menu-shop-package[data-package="large"] .super-coin-effect { animation-delay: -1.6s; }
@@ -591,6 +592,10 @@ body:has(#game-container:fullscreen) > .world-site-navigation { display: none; }
 .super-coin-effect::before { content: ''; position: absolute; inset: -25%; z-index: -1; background: radial-gradient(ellipse, #ff556d70 0%, #e6304d35 40%, transparent 70%); animation: super-coin-aura 1.8s ease-in-out infinite alternate; pointer-events: none; }
 .super-coin-sheen { position: absolute; inset: 0; pointer-events: none; mask: url('assets/ui/super-coin-symbol.png') center / contain no-repeat; -webkit-mask: url('assets/ui/super-coin-symbol.png') center / contain no-repeat; background: linear-gradient(115deg, transparent 44%, #fff9e8e6 48%, #ffffff 50%, transparent 55%) 150% 0 / 300% 100% no-repeat; animation: super-coin-sweep 2.6s linear infinite; }
 .super-coin-bag .super-coin-sheen { mask-image: url('assets/ui/bag-of-supercoins.png'); -webkit-mask-image: url('assets/ui/bag-of-supercoins.png'); }
+.super-coin-mountain .super-coin-sheen { mask-image: url('assets/ui/mountainSuperCoins.png'); -webkit-mask-image: url('assets/ui/mountainSuperCoins.png'); }
+/* Center the visible artwork: PNG bounds are x=7..172, y=9..99 in 183x111. */
+.super-coin-mountain > .coin-icon,
+.super-coin-mountain > .super-coin-sheen { transform: translate(0.819672%, 0.900901%); }
 .super-coin-sparkle { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; pointer-events: none; background: #fff9df; clip-path: polygon(35% 0,65% 0,65% 35%,100% 35%,100% 65%,65% 65%,65% 100%,35% 100%,35% 65%,0 65%,0 35%,35% 35%); offset-path: ellipse(65% 55% at 0 0); offset-distance: calc(var(--sparkle-index) * 16.666%); animation: super-coin-sparkle 2s ease-in-out infinite; animation-delay: calc(var(--sparkle-index) * -0.33s); }
 @keyframes super-coin-pulse { 50% { transform: scale(1.15); } }
 @keyframes super-coin-aura { to { opacity: 0.5; transform: scale(1.1); } }

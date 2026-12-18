@@ -93,6 +93,23 @@ const peers = [];
     assert.equal(await evaluate('document.querySelectorAll(".account-tabs [role=tab]").length'), 2);
     assert.equal(await evaluate('document.querySelectorAll(".site-navigation button").length'), 3);
     assert.equal(await evaluate('document.querySelectorAll(".main-menu-shop-package").length'), 3);
+    const largePackageLayout = await evaluate(`(() => {
+        const card = document.querySelector('.main-menu-shop-package[data-package="large"]').getBoundingClientRect();
+        const element = document.querySelector('.super-coin-mountain img');
+        const image = element.getBoundingClientRect();
+        const canvas = document.createElement('canvas'); canvas.width = element.naturalWidth; canvas.height = element.naturalHeight;
+        const ctx = canvas.getContext('2d'); ctx.drawImage(element, 0, 0);
+        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        let left = canvas.width, right = 0, top = canvas.height, bottom = 0;
+        for (let y = 0; y < canvas.height; y++) for (let x = 0; x < canvas.width; x++) {
+            if (pixels[(y * canvas.width + x) * 4 + 3] > 8) { left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y); }
+        }
+        const holder = document.querySelector('.super-coin-mountain').getBoundingClientRect();
+        return { card: { x: card.x, width: card.width }, image: { x: image.x, width: image.width }, holder: { x: holder.x, width: holder.width },
+            artworkOffset: image.left + (left + right + 1) / 2 * image.width / canvas.width - card.left - card.width / 2,
+            offset: image.left + image.width / 2 - card.left - card.width / 2 };
+    })()`);
+    assert.ok(Math.abs(largePackageLayout.artworkOffset) < 1, 'Visible artwork must be horizontally centered in its card');
     assert.equal(await evaluate('document.querySelectorAll(".main-menu-shop-package button:disabled").length'), 3);
     assert.ok(await evaluate('document.querySelector(".main-menu-shop-notice").textContent.includes("אינה זמינה")'));
     assert.equal(await evaluate('document.querySelectorAll(".main-menu-shop input").length'), 0);

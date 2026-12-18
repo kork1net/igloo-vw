@@ -38,6 +38,15 @@ export function createMainMenuShop() {
             image.alt = 'שק סופר קוינס';
             image.width = 91; image.height = 77;
         }
+        if (pack.id === 'large') {
+            icon.classList.add('super-coin-mountain');
+            icon.style.width = '200px'; icon.style.height = 'auto';
+            icon.style.maxWidth = '100%'; icon.style.aspectRatio = '183 / 111';
+            const image = icon.querySelector('img');
+            image.src = 'assets/ui/mountainSuperCoins.png';
+            image.alt = 'הר סופר קוינס';
+            image.width = 183; image.height = 111;
+        }
         coins.append(icon);
         card.dataset.package = pack.id;
         card.append(name, coins, amount, label, price, buy);

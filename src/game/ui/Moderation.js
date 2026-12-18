@@ -180,7 +180,7 @@ export function openStaffChatlog(scene) {
         if (!entries.children.length) entries.append(text('p', 'אין אירועים בשעות האחרונות.'));
     });
     const more = button('אירועים קודמים', () => load(true)); more.hidden = true;
-    toolbar.append(text('p', '6 השעות האחרונות - בכל חדרי המשחק'), button('רענון', () => load()));
+    toolbar.append(text('p', '12 השעות האחרונות - בכל חדרי המשחק'), button('רענון', () => load()));
     view.body.append(toolbar, entries, more);
     load();
 }
