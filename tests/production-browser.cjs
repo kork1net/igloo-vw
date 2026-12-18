@@ -82,6 +82,10 @@ const peers = [];
     console.log('PASS: login rules/privacy buttons, draft documents, native modal, close and focus restoration');
     await evaluate(`document.querySelector('[data-mode="register"]').click()`);
     await sleep(650);
+    assert.equal(await evaluate(`(() => { const input = document.querySelector('.account-panel input[name=username]');
+        input.value = 'Игрок'; return input.checkValidity(); })()`), false);
+    assert.equal(await evaluate(`(() => { const input = document.querySelector('.account-panel input[name=username]');
+        input.value = 'שלוםTest'; return input.checkValidity(); })()`), true);
     await evaluate(`
         const form = document.querySelector('.account-panel form');
         form.elements.username.value = 'ReleaseTester';

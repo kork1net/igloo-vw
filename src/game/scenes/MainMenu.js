@@ -154,6 +154,13 @@ export class MainMenu extends Scene {
             root.dataset.mode = mode;
             const register = mode === 'register';
             username.minLength = register ? 4 : 3;
+            if (register) {
+                username.pattern = '[A-Za-zא-ת0-9]{4,20}';
+                username.title = '4-20 תווים: אותיות בעברית ובאנגלית וספרות בלבד, ללא מקפים או סימנים.';
+            } else {
+                username.removeAttribute('pattern');
+                username.removeAttribute('title');
+            }
             preview.hidden = !register;
             for (const tab of tabs) tab.setAttribute('aria-selected', String(tab.dataset.mode === mode));
             root.querySelector('.account-confirm').hidden = !register;
@@ -162,7 +169,7 @@ export class MainMenu extends Scene {
             password.value = confirm.value = '';
             status.textContent = '';
             root.querySelector('.account-hint').textContent = register
-                ? 'שם: 4-20 אותיות או ספרות, מקף או קו תחתון. סיסמה: לפחות 8 תווים.'
+                ? 'שם: 4-20 אותיות בעברית ובאנגלית או ספרות, ללא מקפים או סימנים. סיסמה: לפחות 8 תווים.'
                 : 'כבר נרשמתם? התחברו עם שם המשתמש והסיסמה שלכם.';
             setBusy(false);
             if (!wasVisible || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;

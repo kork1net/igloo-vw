@@ -294,6 +294,7 @@ export class BaseRoom extends Scene {
         this.load.image('settings-button', 'assets/ui/settings-button.png');
         this.load.image('quest-button', 'assets/ui/quest-button.png');
         this.load.image('trade-symbol', 'assets/ui/trade-symbol.png');
+        this.load.image('report-button', 'assets/ui/report-button.png');
         this.load.image('exclusive-scroll', 'assets/ui/scroll.png');
         this.load.image('super-coin-symbol', 'assets/ui/super-coin-symbol.png');
         this.load.image('catching-snow-background', 'assets/ui/catching-snow-background.png');
@@ -578,6 +579,7 @@ export class BaseRoom extends Scene {
         trade.setScale(84 / trade.height);
         trade.setData('tradeRequest', true);
         this.addButtonHover(trade);
+        this.addButtonTooltip(trade, 'החלפה');
         trade.on('pointerdown', (pointer, localX, localY, event) => {
             event.stopPropagation();
             const targetId = remotePlayer.id || [...this.multiplayer.remotePlayers].find(([, player]) => player === remotePlayer)?.[0];
@@ -586,11 +588,11 @@ export class BaseRoom extends Scene {
                 if (this.sys.isActive()) this.showItemNotice(error.message);
             });
         });
-        const report = add(this.add.text(centerX - 148, centerY + 179, 'דיווח', {
-            fontFamily: 'Rubik, Arial, sans-serif', resolution: 2, fontSize: '16px', fontStyle: 'bold',
-            color: '#855342', backgroundColor: '#fff0db', padding: { x: 12, y: 8 }
-        }).setOrigin(0.5).setInteractive({ useHandCursor: true }));
+        const report = add(this.add.image(centerX - 148, centerY + 179, 'report-button')
+            .setInteractive({ useHandCursor: true, pixelPerfect: true, alphaTolerance: 1 }));
+        report.setScale(70 / report.height);
         this.addButtonHover(report);
+        this.addButtonTooltip(report, 'דיווח');
         report.on('pointerdown', (pointer, localX, localY, event) => {
             event.stopPropagation(); this.sound.play('wood-tap-ui'); this.closePlayerCard(false);
             openReport(this, remotePlayer.username);
@@ -935,6 +937,27 @@ export class BaseRoom extends Scene {
             }
         }
         openWindow(this, panel, overlay, animate);
+    }
+
+    addButtonTooltip(button, text) {
+        const tooltip = this.add.text(0, 0, text, {
+            fontFamily: 'Rubik, Arial, sans-serif', fontSize: '13px', resolution: 2,
+            color: '#ffffff', backgroundColor: '#17324d', padding: { x: 8, y: 5 }
+        }).setDepth(1000).setScrollFactor(0).setVisible(false);
+        const move = pointer => tooltip.setPosition(
+            Math.max(4, Math.min(pointer.x + 14, this.scale.width - tooltip.width - 4)),
+            Math.max(4, Math.min(pointer.y + 16, this.scale.height - tooltip.height - 4)));
+        const hide = () => tooltip.setVisible(false);
+        button.on('pointerover', pointer => { move(pointer); tooltip.setVisible(true); });
+        button.on('pointermove', move);
+        button.on('pointerout', hide);
+        button.on('pointerdown', hide);
+        const cleanup = () => {
+            this.events.off('shutdown', cleanup);
+            tooltip.destroy();
+        };
+        button.once('destroy', cleanup);
+        this.events.once('shutdown', cleanup);
     }
 
     addButtonHover(button, targets) {

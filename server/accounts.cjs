@@ -41,7 +41,7 @@ class Accounts {
         }
         const username = data.username.normalize('NFKC').trim();
         if (!/^[\p{L}\p{N}_-]{3,20}$/u.test(username) || [...username].length < minNameLength) {
-            throw new AccountError(`שם המשתמש צריך להכיל ${minNameLength}-20 אותיות, ספרות, מקף או קו תחתון.`);
+            throw new AccountError(`שם המשתמש צריך להכיל ${minNameLength}-20 תווים תקינים.`);
         }
         if (data.password.length < 8 || data.password.length > 128) {
             throw new AccountError('הסיסמה צריכה להכיל 8-128 תווים.');
@@ -60,6 +60,9 @@ class Accounts {
     }
 
     async register(data) {
+        if (typeof data?.username === 'string' && !/^[A-Za-zא-ת0-9]+$/u.test(data.username.trim())) {
+            throw new AccountError('שם המשתמש יכול להכיל אותיות בעברית ובאנגלית בלבד וספרות, ללא מקפים או סימנים.');
+        }
         const { username, key, password } = this.credentials(data, 4);
         const starterColor = data.starterColor ?? starterColors[0];
         const gender = data.gender ?? 'male';
