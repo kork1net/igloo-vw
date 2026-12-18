@@ -588,7 +588,7 @@ export class BaseRoom extends Scene {
                 if (this.sys.isActive()) this.showItemNotice(error.message);
             });
         });
-        const report = add(this.add.image(centerX - 166, centerY + 187, 'report-button')
+        const report = add(this.add.image(centerX - 162, centerY + 183, 'report-button')
             .setInteractive({ useHandCursor: true, pixelPerfect: true, alphaTolerance: 1 }));
         report.setScale(74 / report.height);
         this.addButtonHover(report);

@@ -68,6 +68,17 @@ const peers = [];
     };
     await send('Page.navigate', { url: origin });
     await until('!!document.querySelector(".account-panel")');
+    await evaluate('document.querySelector(".account-store-button").click()');
+    await until('!!document.querySelector(".main-menu-shop[open]")');
+    assert.equal(await evaluate('document.querySelector(".main-menu-shop").matches(":modal")'), true);
+    assert.equal(await evaluate('document.querySelectorAll(".main-menu-shop-package").length'), 3);
+    assert.equal(await evaluate('document.querySelectorAll(".main-menu-shop-package button:disabled").length'), 3);
+    assert.ok(await evaluate('document.querySelector(".main-menu-shop-notice").textContent.includes("אינה זמינה")'));
+    assert.equal(await evaluate('document.querySelectorAll(".main-menu-shop input").length'), 0);
+    await evaluate('document.querySelector(".main-menu-shop .legal-document-close").click()');
+    await until('!document.querySelector(".main-menu-shop")');
+    assert.equal(await evaluate('document.activeElement.className'), 'account-store-button');
+    console.log('PASS: public store preview, packages, disabled checkout, no payment fields and focus restoration');
     for (const kind of ['rules', 'privacy']) {
         await evaluate(`document.querySelector('[data-document="${kind}"]').click()`);
         await until('!!document.querySelector(".legal-document[open]")');
@@ -169,7 +180,7 @@ const peers = [];
         await sleep(400);
         await clickWorld(742, 500);
         await sleep(450);
-        await clickWorld(474, 522);
+        await clickWorld(478, 518);
         await until('!!document.querySelector("[data-moderation-owner=reportModal]")');
         await evaluate(`(() => {
             const form = document.querySelector('[data-moderation-owner=reportModal] form');

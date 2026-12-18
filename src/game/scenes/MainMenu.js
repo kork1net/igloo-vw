@@ -5,6 +5,7 @@ import rooms from '../../../shared/rooms.json';
 import { getClothingItem } from '../items/Clothing';
 import { createSnowOverlay } from '../ui/Snow';
 import { openLegalDocument } from '../ui/LegalDocuments';
+import { openMainMenuShop } from '../ui/MainMenuShop';
 
 export class MainMenu extends Scene {
     constructor() { super('MainMenu'); }
@@ -48,6 +49,7 @@ export class MainMenu extends Scene {
                     <label><input type="radio" name="gender" value="female" /> נקבה</label>
                 </fieldset>
             </aside></div>
+            <button class="account-store-button" type="button"><img src="assets/ui/super-coin-symbol.png" alt="" />חנות המשחק</button>
             <nav class="account-legal" aria-label="מידע על המשחק">
                 <button type="button" data-document="rules">כללי המשחק</button>
                 <button type="button" data-document="privacy">מדיניות פרטיות</button>
@@ -65,6 +67,8 @@ export class MainMenu extends Scene {
         const status = root.querySelector('.account-status');
         const submit = root.querySelector('.account-submit');
         const tabs = [...root.querySelectorAll('[data-mode]')];
+        const shopButton = root.querySelector('.account-store-button');
+        shopButton.addEventListener('click', () => openMainMenuShop(this, shopButton));
         root.querySelectorAll('[data-document]').forEach(button => {
             button.addEventListener('click', () => openLegalDocument(this, button.dataset.document, button));
         });

@@ -191,6 +191,23 @@ html, body {
 .legal-document article p { margin: 0 0 12px; white-space: pre-line; }
 .legal-document h3 { font-size: 19px; margin: 20px 0 8px; }
 .legal-document article a { color: #205d99; overflow-wrap: anywhere; }
+.account-panel .account-store-button { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 12px auto 2px; padding: 8px 22px; border: 2px solid #bc8a40; background: #fff0c8; color: #724d20; font: 700 15px Rubik, Arial, sans-serif; cursor: pointer; box-shadow: 0 3px 0 #b78e50; }
+.account-store-button img { width: 26px; height: auto; image-rendering: pixelated; }
+.main-menu-shop { box-sizing: border-box; width: min(840px, calc(100% - 36px)); max-height: 90dvh; padding: 26px; color: #65451f; font: 15px/1.7 Rubik, Arial, sans-serif; overflow-y: auto; overscroll-behavior: contain; }
+.main-menu-shop::backdrop { background: #17324d99; }
+.main-menu-shop header { display: flex; justify-content: space-between; align-items: center; gap: 18px; }
+.main-menu-shop h2 { margin: 0; font-size: 30px; color: #926020; }
+.main-menu-shop-eyebrow { color: #91754f; font-size: 12px; }
+.main-menu-shop-intro { margin: 6px 0 14px; }
+.main-menu-shop-notice { padding: 10px 14px; background: #fff0c7; border-right: 3px solid #cb9b45; font-size: 13px; }
+.main-menu-shop-packages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 22px; }
+.main-menu-shop-package { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 20px 12px; background: #fff8e9; border: 2px solid #cba465; box-shadow: 0 4px 0 #b58a4c55; }
+.main-menu-shop-package h3 { margin: 0 0 12px; font-size: 16px; }
+.main-menu-shop-package strong { font-size: 34px; color: #c53148; line-height: 1.2; margin-top: 12px; }
+.main-menu-shop-price { margin: 8px 0; font-size: 23px; font-weight: 700; }
+.main-menu-shop-package button { width: 100%; padding: 8px; border: 1px solid #b4a793; color: #756b60; background: #e9e3d7; font: 600 14px Rubik, Arial, sans-serif; cursor: not-allowed; }
+.main-menu-shop-footer { font-size: 12px; color: #76614a; margin: 20px 0 0; }
+@media (max-width: 580px) { .main-menu-shop-packages { grid-template-columns: 1fr; } }
 .account-panel input {
     display: block; box-sizing: border-box; width: 100%; padding: 11px 12px;
     margin-top: 7px; border: 1px solid #b6cddd; border-radius: 9px;
