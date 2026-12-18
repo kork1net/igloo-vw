@@ -4,6 +4,8 @@
   "hairPrice": 90,
   "colorPrice": 150,
   "itemPrices": {
+    "shirt/red-dress--white": 55,
+    "shirt/red-dress--black": 55,
     "shirt/black-shirt": 55,
     "shirt/simple-red-shirt--black": 55,
     "pants/blue-jeans--black": 55,

@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: igloo-vw
+    runtime: node
+    plan: starter
+    numInstances: 1
+    buildCommand: npm ci --include=dev && npm run build-nolog
+    startCommand: npm start
+    healthCheckPath: /healthz
+    disk:
+      name: igloo-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: VW_DATA_DIR
+        value: /var/data/igloo
+      - key: VW_ADMIN_IDS
+        sync: false

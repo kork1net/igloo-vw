@@ -3,6 +3,8 @@
   "variants": [
     { "id": "blue", "name": "שמלה כחולה", "hue": -150 },
     { "id": "green", "name": "שמלה ירוקה", "hue": 120 },
-    { "id": "purple", "name": "שמלה סגולה", "hue": -75 }
+    { "id": "purple", "name": "שמלה סגולה", "hue": -75 },
+    { "id": "white", "name": "שמלה לבנה", "palette": { "#ed4949": "#e4edf5", "#ff5e5e": "#fafcff", "#bc2300": "#8197ab" } },
+    { "id": "black", "name": "שמלה שחורה", "palette": { "#ed4949": "#303541", "#ff5e5e": "#4a5261", "#bc2300": "#141923" } }
   ]
 }

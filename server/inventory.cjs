@@ -31,7 +31,7 @@ class Inventories {
     newProfile(user, revision = 0) {
         const starterColor = starterColors.includes(user.starterColor) ? user.starterColor : WHITE;
         return { version: 2, items: [starterColor], quantities: { [starterColor]: 1 },
-            equipped: { bodyColor: starterColor }, currency: economy.startingCurrency,
+            equipped: { bodyColor: starterColor }, currency: economy.startingCurrency, superCoins: 0,
             purchasedItems: [], revision };
     }
 
@@ -119,10 +119,12 @@ class Inventories {
                 : catalog.items.find(item => item.slot === 'bodyColor' && owned.has(item.id))?.id || null;
         }
         const rankingPoints = profile.rankingPoints || 0;
+        const superCoins = profile.superCoins ?? 0;
+        if (!Number.isSafeInteger(superCoins) || superCoins < 0) throw new Error('Invalid super coin balance');
         const quantities = this.quantities(profile);
         return { lastRoom: rooms.includes(profile.lastRoom) ? profile.lastRoom : 'Game',
             items, quantities: Object.fromEntries(items.map(id => [id, user.isAdmin ? null : quantities[id]])),
-            unlimitedItems: user.isAdmin === true, maxItemQuantity, equipped, currency: profile.currency, revision: profile.revision || 0,
+            unlimitedItems: user.isAdmin === true, maxItemQuantity, equipped, currency: profile.currency, superCoins, revision: profile.revision || 0,
             rankingPoints, ...rankForPoints(rankingPoints, user.isAdmin), snowBest: profile.snowBest || 0,
             adminGifts: (profile.adminGrants || []).filter(gift => !gift.acknowledged),
             secrets: { cafePictureCup: Boolean(profile.secrets?.['cafe-picture-cup']) },
@@ -166,8 +168,10 @@ class Inventories {
         }
         const inventory = this.snapshot(user, catalog);
         if (user.isAdmin) throw new InventoryError('למנהלים כבר יש כמות אינסופית מכל הפריטים.');
-        if (inventory.currency < offer.price) {
+        const currency = catalogId === 'exclusive' ? 'superCoins' : 'currency';
+        if (inventory[currency] < offer.price) {
             const error = new InventoryError('אין לך מספיק מטבעות.');
+            if (currency === 'superCoins') error.message = 'אין לכם מספיק סופר קוינס.';
             error.code = 'INSUFFICIENT_FUNDS';
             throw error;
         }
@@ -176,7 +180,7 @@ class Inventories {
         this.persist(user, { ...profile, ...this.addItem(profile, itemId),
             purchasedItems: [...new Set([...previousPurchases, itemId])],
             quests: residentQuests.advance(profile, 'purchaseNew', 1, residentQuests.capture(profile)),
-            currency: inventory.currency - offer.price, revision: inventory.revision + 1 });
+            [currency]: inventory[currency] - offer.price, revision: inventory.revision + 1 });
         return this.snapshot(user, catalog);
     }
 
@@ -388,7 +392,7 @@ class Inventories {
         if (!request || typeof request.id !== 'string' || !/^[a-zA-Z0-9_-]{8,80}$/.test(request.id)
             || !['add', 'remove'].includes(request.operation ?? 'add')
             || (request.operation === 'remove' && request.scope === 'room')
-            || !['currency', 'rankingPoints', 'both'].includes(request.kind)
+            || !['currency', 'rankingPoints', 'both', 'superCoins'].includes(request.kind)
             || !Number.isSafeInteger(request.amount) || request.amount < 1 || request.amount > 1000000
             || (request.kind === 'both' && (!Number.isSafeInteger(request.rankingAmount)
                 || request.rankingAmount < 1 || request.rankingAmount > 1000000))) {
@@ -408,7 +412,10 @@ class Inventories {
                 || (previous.rankingAmount || 0) !== rankingAmount) throw new InventoryError('מזהה הבקשה כבר שימש למתנה אחרת.');
             return previous;
         }
-        const money = request.kind === 'rankingPoints' ? 0 : request.amount;
+        const money = ['currency', 'both'].includes(request.kind) ? request.amount : 0;
+        const superAmount = request.kind === 'superCoins' ? request.amount : 0;
+        const superCoins = operation === 'remove' ? -Math.min(profile.superCoins || 0, superAmount) : superAmount;
+        const superTotal = (profile.superCoins || 0) + superCoins;
         const points = request.kind === 'both' ? rankingAmount : request.kind === 'rankingPoints' ? request.amount : 0;
         const currency = operation === 'remove' ? -Math.min(profile.currency, money) : money;
         const rankingPoints = operation === 'remove' ? -Math.min(profile.rankingPoints || 0, points) : points;
@@ -416,9 +423,10 @@ class Inventories {
         const rankingTotal = (profile.rankingPoints || 0) + rankingPoints;
         if (!Number.isSafeInteger(moneyTotal) || !Number.isSafeInteger(rankingTotal)) throw new InventoryError('היתרה חורגת מהסכום המותר.');
         const gift = { id: request.id, senderId: sender.id, senderName: sender.username,
-            kind: request.kind, amount: request.amount, rankingAmount, currency, rankingPoints,
+            kind: request.kind, amount: request.amount, rankingAmount, currency, rankingPoints, superCoins,
             operation, createdAt: Date.now(), acknowledged: operation === 'remove' };
-        this.persist(user, { ...profile, currency: moneyTotal, rankingPoints: rankingTotal, adminGrants: [...history, gift],
+        if (!Number.isSafeInteger(superTotal)) throw new InventoryError('Invalid super coin balance');
+        this.persist(user, { ...profile, currency: moneyTotal, superCoins: superTotal, rankingPoints: rankingTotal, adminGrants: [...history, gift],
             revision: (profile.revision || 0) + 1 });
         return gift;
     }
@@ -461,16 +469,70 @@ class Inventories {
     }
 
     shopCatalog(catalog, catalogId = 'main') {
-        if (!['main', 'hair', 'colors'].includes(catalogId)) throw new InventoryError('קטלוג לא תקין.');
+        if (!['main', 'hair', 'colors', 'exclusive'].includes(catalogId)) throw new InventoryError('קטלוג לא תקין.');
         // Read the explicit allowlist again so newly approved items do not wait
         // for a server restart. Unlisted assets still never go on sale.
         const filename = catalogId === 'main' ? shopCatalogFile
-            : path.join(__dirname, catalogId === 'hair' ? 'hair-catalog.json' : 'color-catalog.json');
+            : path.join(__dirname, catalogId === 'exclusive' ? 'exclusive-catalog.json' : catalogId === 'hair' ? 'hair-catalog.json' : 'color-catalog.json');
         const price = catalogId === 'hair' ? economy.hairPrice
-            : catalogId === 'colors' ? economy.colorPrice : economy.itemPrice;
+            : catalogId === 'colors' ? economy.colorPrice : catalogId === 'exclusive' ? 5 : economy.itemPrice;
         const shopItems = JSON.parse(fs.readFileSync(filename, 'utf8'));
         return catalog.items.filter(item => shopItems.includes(item.id))
-            .map(item => ({ id: item.id, price: economy.itemPrices?.[item.id] ?? price }));
+            .map(item => ({ id: item.id, price: catalogId === 'exclusive' ? price : economy.itemPrices?.[item.id] ?? price,
+                ...(catalogId === 'exclusive' ? { currency: 'superCoins' } : {}) }));
+    }
+
+    paymentView(user) {
+        const profile = this.load(user);
+        const packages = JSON.parse(fs.readFileSync(path.join(__dirname, 'super-coin-packages.json'), 'utf8'));
+        return { mode: 'simulation', packages, balance: profile.demoSuperCoins || 0,
+            transactions: (profile.paymentTransactions || []).slice(-30).reverse() };
+    }
+
+    createDemoPayment(user, request) {
+        if (!request || typeof request.id !== 'string' || !/^[a-zA-Z0-9_-]{8,80}$/.test(request.id)) {
+            throw new InventoryError('בקשת עסקה לא תקינה.');
+        }
+        const profile = this.load(user);
+        const history = profile.paymentTransactions || [];
+        const previous = history.find(entry => entry.id === request.id);
+        if (previous) {
+            if (previous.packageId !== request.packageId) throw new InventoryError('מזהה העסקה כבר בשימוש.');
+            return previous;
+        }
+        const pack = this.paymentView(user).packages.find(entry => entry.id === request.packageId);
+        if (!pack) throw new InventoryError('החבילה אינה זמינה.');
+        if (history.length >= 1000) throw new InventoryError('הגעתם למגבלת עסקאות הבדיקה.');
+        const transaction = { id: request.id, userId: user.id, mode: 'simulation', packageId: pack.id,
+            coins: pack.coins, priceMinor: pack.priceMinor, currency: pack.currency,
+            status: 'pending', createdAt: Date.now() };
+        this.persist(user, { ...profile, paymentTransactions: [...history, transaction],
+            revision: (profile.revision || 0) + 1 });
+        return transaction;
+    }
+
+    simulatePayment(user, request) {
+        if (!request || !['completed', 'failed', 'cancelled'].includes(request.outcome)) {
+            throw new InventoryError('תוצאת בדיקה לא תקינה.');
+        }
+        const profile = this.load(user);
+        const history = profile.paymentTransactions || [];
+        const transaction = history.find(entry => entry.id === request.id);
+        if (!transaction || transaction.userId !== user.id || transaction.mode !== 'simulation') {
+            throw new InventoryError('עסקת הבדיקה לא נמצאה.');
+        }
+        if (transaction.status !== 'pending') {
+            if (transaction.status !== request.outcome) throw new InventoryError('העסקה כבר הסתיימה.');
+            return transaction;
+        }
+        const balance = (profile.demoSuperCoins || 0) + (request.outcome === 'completed' ? transaction.coins : 0);
+        if (!Number.isSafeInteger(balance) || balance < 0) throw new InventoryError('יתרת הבדיקה אינה תקינה.');
+        const updated = { ...transaction, status: request.outcome, finishedAt: Date.now() };
+        // Receipt and credit commit together; retries cannot credit a second time.
+        this.persist(user, { ...profile, demoSuperCoins: balance,
+            paymentTransactions: history.map(entry => entry.id === updated.id ? updated : entry),
+            revision: (profile.revision || 0) + 1 });
+        return updated;
     }
 }
 

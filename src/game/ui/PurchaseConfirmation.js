@@ -3,7 +3,7 @@ import { createQuestButton } from './QuestButton';
 import { createCoinIcon } from './CoinIcon';
 import { createTradeItemImage } from './TradeImages';
 
-export function openPurchaseConfirmation(scene, item, price, onConfirm) {
+export function openPurchaseConfirmation(scene, item, price, onConfirm, currency = 'currency') {
     if (scene.purchaseModal) return scene.purchaseModal;
     const overlay = document.createElement('div');
     overlay.className = 'resident-screen purchase-confirm-screen';
@@ -21,7 +21,7 @@ export function openPurchaseConfirmation(scene, item, price, onConfirm) {
     overlay.querySelector('.purchase-confirm-item').append(createTradeItemImage(scene, item.id));
     const amount = document.createElement('strong');
     amount.textContent = price.toLocaleString();
-    overlay.querySelector('.purchase-confirm-price').append(createCoinIcon(32), amount);
+    overlay.querySelector('.purchase-confirm-price').append(createCoinIcon(32, currency), amount);
 
     let busy = false, closeModal;
     const status = overlay.querySelector('.purchase-confirm-status');

@@ -64,6 +64,7 @@ export class MainMenu extends Scene {
         let active = true;
         let busy = false;
         let mode = 'login';
+        let modeAnimations = [];
         let starterColor = registration.starterColors[0];
         const preview = root.querySelector('.registration-preview');
         const previewName = root.querySelector('.registration-preview-name');
@@ -132,6 +133,15 @@ export class MainMenu extends Scene {
             buttonImage.height = 86;
         };
         const setMode = value => {
+            if (busy || root.dataset.mode === value) return;
+            const previousBounds = root.getBoundingClientRect();
+            const logo = root.querySelector('.account-logo');
+            const previousLogoStyle = getComputedStyle(logo);
+            const previousLogo = { width: previousLogoStyle.width, height: previousLogoStyle.height };
+            const wasVisible = Boolean(root.dataset.mode);
+            modeAnimations.forEach(animation => animation.cancel());
+            modeAnimations = [];
+            root.classList.remove('account-switching');
             mode = value;
             root.dataset.mode = mode;
             const register = mode === 'register';
@@ -147,6 +157,31 @@ export class MainMenu extends Scene {
                 ? 'שם: 4-20 אותיות או ספרות, מקף או קו תחתון. סיסמה: לפחות 8 תווים.'
                 : 'כבר נרשמתם? התחברו עם שם המשתמש והסיסמה שלכם.';
             setBusy(false);
+            if (!wasVisible || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            const nextBounds = root.getBoundingClientRect();
+            const nextLogoStyle = getComputedStyle(logo);
+            const nextLogo = { width: nextLogoStyle.width, height: nextLogoStyle.height };
+            const easing = 'cubic-bezier(0.22, 1, 0.36, 1)';
+            root.classList.add('account-switching');
+            const resize = root.animate([
+                { width: `${previousBounds.width}px`, height: `${previousBounds.height}px` },
+                { width: `${nextBounds.width}px`, height: `${nextBounds.height}px` }
+            ], { duration: 520, easing });
+            modeAnimations.push(resize);
+            modeAnimations.push(logo.animate([
+                { ...previousLogo, maxHeight: previousLogo.height },
+                { ...nextLogo, maxHeight: nextLogo.height }
+            ], { duration: 520, easing }));
+            resize.finished.then(() => root.classList.remove('account-switching')).catch(() => {});
+            const direction = register ? -1 : 1;
+            const reveal = (element, distance, delay) => {
+                modeAnimations.push(element.animate([
+                    { opacity: 0, transform: `translateY(10px) translateX(${direction * distance}px)` },
+                    { opacity: 1, transform: 'translateY(0) translateX(0)' }
+                ], { duration: 440, delay, easing, fill: 'backwards' }));
+            };
+            reveal(form, 18, 45);
+            if (register) reveal(preview, 32, 110);
         };
         const enterGame = result => {
             saveToken(result.token);
@@ -183,6 +218,7 @@ export class MainMenu extends Scene {
         });
         this.events.once('shutdown', () => {
             active = false;
+            modeAnimations.forEach(animation => animation.cancel());
             controller.abort();
             image.onload = null;
             eyelashesImage.onload = null;

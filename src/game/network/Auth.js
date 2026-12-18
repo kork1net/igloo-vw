@@ -1,6 +1,7 @@
 import { io } from 'socket.io-client';
 
-export const SERVER_URL = 'http://localhost:3001';
+export const SERVER_URL = import.meta.env.VITE_SERVER_URL
+    || (import.meta.env.DEV ? `http://${window.location.hostname}:3001` : window.location.origin);
 const TOKEN_KEY = 'vw.session';
 export function savedToken() {
     try { return sessionStorage.getItem(TOKEN_KEY); } catch { return null; }

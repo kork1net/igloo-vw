@@ -86,7 +86,7 @@ function request(socket, name, data) {
     assert.equal(players[game.id].level, 1);
     const admin = await request(account, 'auth:register', { username: 'Koko', password });
     assert.equal(admin.user.isAdmin, true);
-    assert.equal(admin.inventory.level, 5);
+    assert.equal(admin.inventory.level, 6);
     assert.equal(admin.inventory.rankingPoints, 0);
     assert.equal(admin.inventory.pointsToNextLevel, 0);
     const catalog = require('../scripts/item-catalog.cjs').buildCatalog();
@@ -94,7 +94,7 @@ function request(socket, name, data) {
     const adminSocket = await client({ token: admin.token, room: 'Game' });
     const adminPlayers = await event(adminSocket, 'currentPlayers');
     assert.equal(adminPlayers[adminSocket.id].isAdmin, true);
-    assert.equal(adminPlayers[adminSocket.id].level, 5);
+    assert.equal(adminPlayers[adminSocket.id].level, 6);
     const observer = await client({ token: registered.token, room: 'Game' });
     await event(observer, 'currentPlayers');
     assert.equal((await request(game, 'admin:items', {})).ok, false);
@@ -127,13 +127,14 @@ function request(socket, name, data) {
     assert.equal((await cafeMove).id, cafe.id);
     assert.equal((await request(cafe, 'shop:catalog', {})).ok, false);
     assert.equal((await request(cafe, 'snow:start', {})).ok, false);
-    const shirt = catalog.items.find(item => item.slot === 'shirt').id;
+    const shirt = 'shirt/blue-shirt';
     assert.equal((await request(game, 'inventory:equip', { itemId: shirt, equip: true })).ok, false);
     assert.equal((await request(game, 'shop:purchase', { itemId: shirt })).ok, false);
     const listing = await request(shop, 'shop:catalog', {});
     assert.equal(listing.ok, true);
-    assert.ok(listing.items.every(item => item.price === 10));
-    assert.ok(listing.items.some(item => item.id === 'body-color/white'));
+    assert.ok(listing.items.every(item => item.price === (economy.itemPrices?.[item.id] ?? economy.itemPrice)));
+    assert.ok(!listing.items.some(item => item.id.startsWith('body-color/')));
+    assert.ok((await request(shop, 'shop:catalog', { catalogId: 'colors' })).items.some(item => item.id === 'body-color/white'));
     for (const id of ['shirt/red-dress', 'shirt/red-dress--blue', 'shirt/red-dress--green', 'shirt/red-dress--purple']) {
         assert.ok(listing.items.some(item => item.id === id));
     }
@@ -191,7 +192,7 @@ function request(socket, name, data) {
     assert.equal((await request(game, 'quest:accept', { chainId: 'invalid' })).ok, false);
     assert.equal((await request(game, 'quest:accept', { chainId: 'leo-welcome' })).ok, true);
     const questSync = event(observer, 'inventoryUpdated', inventory => inventory.quests?.['leo-welcome']?.claimedSteps === 1);
-    const questReward = await request(game, 'quest:claim', { chainId: 'leo-welcome', stepId: 'first-purchase', coins: 999999 });
+    const questReward = await request(shop, 'quest:claim', { chainId: 'leo-welcome', stepId: 'meet-rani', coins: 999999 });
     assert.equal(questReward.ok, true);
     assert.deepEqual(questReward.questReward, { coins: 5, rankingPoints: 5, itemId: null });
     assert.equal(questReward.inventory.currency, afterCancel.inventory.currency + 5);

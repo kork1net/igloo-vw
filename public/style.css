@@ -104,6 +104,7 @@ html, body {
 }
 .account-panel header { text-align: center; margin-bottom: 22px; }
 .account-panel[data-mode="register"] { width: 760px; }
+.account-panel.account-switching { overflow: hidden; }
 .account-layout { display: grid; grid-template-columns: 1fr; gap: 28px; }
 .account-panel[data-mode="register"] .account-layout { grid-template-columns: minmax(0, 1fr) 260px; align-items: center; }
 .registration-preview { padding: 20px 16px; border: 2px solid #b6d0e2; border-radius: 16px; background: #edf6fc; text-align: center; }
@@ -169,16 +170,8 @@ html, body {
 .account-panel .account-tabs button:not(:disabled):hover { scale: 1.025; filter: brightness(1.15); }
 .account-panel .account-tabs button:not(:disabled):active { scale: 0.97; }
 .account-tabs button:focus-visible { outline: 2px solid #fff; outline-offset: -6px; }
-.account-tabs button::after {
-    content: ''; position: absolute; bottom: 5px; left: 38%; right: 38%; height: 2px;
-    background: #f3fcff; box-shadow: 0 0 5px #c0f1ff;
-    opacity: 0; transform: scaleX(0.4);
-    transition: opacity 0.25s ease, transform 0.25s ease;
-    pointer-events: none;
-}
-.account-tabs button[aria-selected="true"]::after { opacity: 0.95; transform: scaleX(1); }
 @media (prefers-reduced-motion: reduce) {
-    .account-tabs::before, .account-tabs button, .account-tabs button::after { transition: none; }
+    .account-tabs::before, .account-tabs button { transition: none; }
 }
 .account-panel label { display: block; font-size: 15px; font-weight: bold; margin-bottom: 14px; }
 .account-panel [hidden] { display: none; }
@@ -466,6 +459,38 @@ html, body {
 .quest-prize-coins { background: #d8f1ff; border-color: #68acd1; }
 .quest-prize-coins .quest-prize-symbol { color: #e5ae32; }
 .coin-icon { display: inline-block; object-fit: contain; vertical-align: middle; image-rendering: pixelated; }
+.super-shop-dialogue { width: 750px; color: #694b28; }
+.super-shop-dialogue h2 { margin: 0 0 12px; color: #94651e; }
+.super-shop-demo { padding: 10px; background: #fff1c9; color: #863a25; font-weight: 700; text-align: center; }
+.super-shop-explanation { font-size: 14px; line-height: 1.7; }
+.super-shop-balance { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 16px; }
+.super-shop-packages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 12px 4px; }
+.super-shop-package { display: flex; flex-direction: column; align-items: center; gap: 16px; background: #fff7e2; padding: 24px 10px 16px; border: 4px solid transparent; border-image: url('assets/ui/quest-entry-frame.svg') 4 fill / 4px / 0 stretch; }
+.super-shop-package > strong { font-size: 28px; color: #c82e3f; }
+.super-shop-package > span:not(.super-coin-effect) { font-size: 14px; }
+.super-shop-dialogue .super-shop-button { padding: 9px 12px; border: 2px solid #b08745; background: #f7dfaa; color: #60451f; font: 600 14px Rubik, sans-serif; border-radius: 4px; cursor: pointer; }
+.super-shop-dialogue .super-shop-button:hover { scale: 1.02; background: #ffecc3; }
+.super-shop-button:disabled { opacity: 0.55; cursor: wait; }
+.super-shop-outcomes { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 18px 0; }
+.super-shop-summary { font-weight: 600; text-align: center; padding: 20px; background: #fff7e2; }
+.super-shop-history { margin-top: 20px; font-size: 13px; }
+.super-shop-history summary { cursor: pointer; font-weight: 600; margin-bottom: 10px; }
+.super-shop-history > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #d8c7a6; }
+.super-shop-status { min-height: 24px; color: #a83838; }
+@media (max-width: 580px) { .super-shop-packages { grid-template-columns: 1fr; } }
+.super-coin-effect { position: relative; display: inline-block; flex-shrink: 0; vertical-align: middle; isolation: isolate; animation: super-coin-pulse 2s ease-in-out infinite; }
+.super-coin-effect > .coin-icon { display: block; width: 100%; height: 100%; }
+.super-coin-effect::before { content: ''; position: absolute; inset: -25%; z-index: -1; background: radial-gradient(ellipse, #ff556d70 0%, #e6304d35 40%, transparent 70%); animation: super-coin-aura 1.8s ease-in-out infinite alternate; pointer-events: none; }
+.super-coin-sheen { position: absolute; inset: 0; pointer-events: none; mask: url('assets/ui/super-coin-symbol.png') center / contain no-repeat; -webkit-mask: url('assets/ui/super-coin-symbol.png') center / contain no-repeat; background: linear-gradient(115deg, transparent 44%, #fff9e8e6 48%, #ffffff 50%, transparent 55%) 150% 0 / 300% 100% no-repeat; animation: super-coin-sweep 2.6s linear infinite; }
+.super-coin-sparkle { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; pointer-events: none; background: #fff9df; clip-path: polygon(35% 0,65% 0,65% 35%,100% 35%,100% 65%,65% 65%,65% 100%,35% 100%,35% 65%,0 65%,0 35%,35% 35%); offset-path: ellipse(65% 55% at 0 0); offset-distance: calc(var(--sparkle-index) * 16.666%); animation: super-coin-sparkle 2s ease-in-out infinite; animation-delay: calc(var(--sparkle-index) * -0.33s); }
+@keyframes super-coin-pulse { 50% { transform: scale(1.15); } }
+@keyframes super-coin-aura { to { opacity: 0.5; transform: scale(1.1); } }
+@keyframes super-coin-sweep { 0% { background-position: 150% 0; } 10%, 100% { background-position: -50% 0; } }
+@keyframes super-coin-sparkle { 0%, 100% { opacity: 0.1; scale: 0.6; } 50% { opacity: 1; scale: 1.3; } }
+@media (prefers-reduced-motion: reduce) {
+    .super-coin-effect, .super-coin-effect::before, .super-coin-sheen, .super-coin-sparkle { animation: none; }
+    .super-coin-sheen { display: none; }
+}
 .admin-grant-screen { z-index: 50; }
 .admin-grant-dialogue { width: 520px; }
 .admin-grant-form { display: grid; gap: 14px; text-align: right; }

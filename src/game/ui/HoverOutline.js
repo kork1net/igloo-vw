@@ -1,8 +1,8 @@
 // A solid alpha silhouette, rather than a blurred glow. Source artwork is untouched.
-export function addHoverOutline(scene, sprite) {
+export function addHoverOutline(scene, sprite, { color = '#ffffff', thickness = 2, persistent = false, fadeDuration = 180 } = {}) {
     const frame = sprite.frame;
-    const radius = Math.max(1, Math.ceil(2 / Math.abs(sprite.scaleX)));
-    const key = `outline:${sprite.texture.key}:${frame.name}:${radius}`;
+    const radius = Math.max(1, Math.ceil(thickness / Math.abs(sprite.scaleX)));
+    const key = `outline:${sprite.texture.key}:${frame.name}:${radius}:${color}`;
     const width = frame.cutWidth, height = frame.cutHeight;
     if (!scene.textures.exists(key)) {
         const canvas = document.createElement('canvas');
@@ -17,7 +17,7 @@ export function addHoverOutline(scene, sprite) {
             }
         }
         context.globalCompositeOperation = 'source-in';
-        context.fillStyle = '#ffffff';
+        context.fillStyle = color;
         context.fillRect(0, 0, canvas.width, canvas.height);
         context.globalCompositeOperation = 'destination-out';
         draw(radius, radius);
@@ -28,17 +28,19 @@ export function addHoverOutline(scene, sprite) {
             (radius + sprite.originY * height) / (height + radius * 2))
         .setScale(sprite.scaleX, sprite.scaleY)
         .setFlipX(sprite.flipX).setFlipY(sprite.flipY)
-        .setDepth(sprite.depth).setAlpha(0);
+        .setDepth(sprite.depth).setAlpha(persistent ? 1 : 0);
     if (sprite.parentContainer) {
         sprite.parentContainer.addAt(outline, sprite.parentContainer.getIndex(sprite));
     }
     let tween;
     const fade = alpha => {
         tween?.stop();
-        tween = scene.tweens.add({ targets: outline, alpha, duration: 180, ease: 'Sine.easeInOut' });
+        tween = scene.tweens.add({ targets: outline, alpha, duration: fadeDuration, ease: 'Sine.easeInOut' });
     };
-    sprite.on('pointerover', () => fade(1));
-    sprite.on('pointerout', () => fade(0));
+    if (!persistent) {
+        sprite.on('pointerover', () => fade(1));
+        sprite.on('pointerout', () => fade(0));
+    }
     sprite.once('destroy', () => { tween?.stop(); outline.destroy(); });
     return outline;
 }

@@ -49,7 +49,7 @@ export function openQuestConversation(resident, chainId) {
             story.textContent = personalize(chain.introduction);
             button('accept', () => submit('quest:accept'));
         } else {
-            story.textContent = personalize(step.ready ? step.completion : step.story);
+            story.textContent = personalize(step.story);
             objective.textContent = `${step.description}\n${step.progressText}`;
             if (step.ready) button('claim', () => submit('quest:claim', step));
             else {
@@ -89,7 +89,8 @@ export function openQuestConversation(resident, chainId) {
                 coins: step.coins, rankingPoints: step.rankingPoints, itemId: step.itemReward
             }, () => {
                 rewardWindow = null;
-                if (!chain.completed) { celebration = false; render(); }
+                // Keep the resident's completion dialogue visible after the rewards.
+                // Only the conversation's continue button advances to the next step.
                 actions.querySelector('button')?.focus();
             });
         } catch (error) {

@@ -103,6 +103,9 @@ export class Game extends BaseRoom {
         // Sorting line: 75% of the way down the fountain image.
         this.fountainDepthLine = this.fountain.y - this.fountain.displayHeight * 0.25;
         setWorldDepth(this.fountain, this.fountainDepthLine, height);
+        this.fountainOutline = addHoverOutline(this, this.fountain, {
+            color: '#355775', thickness: 2, persistent: true
+        });
 
         // Door art shares the building canvas; its visible center is at source x=187.
         this.shopEntrancePoint = {

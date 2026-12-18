@@ -1,0 +1,5 @@
+[
+  { "id": "small", "coins": 10, "priceMinor": 990, "currency": "ILS" },
+  { "id": "medium", "coins": 25, "priceMinor": 1990, "currency": "ILS" },
+  { "id": "large", "coins": 60, "priceMinor": 3990, "currency": "ILS" }
+]

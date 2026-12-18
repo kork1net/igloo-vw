@@ -103,7 +103,7 @@ export function openAdminGrants(scene) {
         <label>פעולה<select name="operation"><option value="add">הענקה</option><option value="remove">הפחתה</option></select></label>
         <label>יעד הפעולה<select name="scope"><option value="player">שחקן מסוים</option><option value="room">כל השחקנים בחדר</option></select></label>
         <label class="admin-recipient">שם השחקן<input name="username" required maxlength="20" autocomplete="off" /></label>
-        <label>סוג היתרה<select name="kind"><option value="currency">כסף</option><option value="rankingPoints">נקודות דירוג</option><option value="both">כסף ונקודות דירוג</option></select></label>
+        <label>סוג היתרה<select name="kind"><option value="currency">כסף</option><option value="superCoins">סופר קוין</option><option value="rankingPoints">נקודות דירוג</option><option value="both">כסף ונקודות דירוג</option></select></label>
         <label class="admin-primary-amount"><span class="admin-amount-label">סכום כסף</span><input name="amount" type="number" min="1" max="1000000" step="1" required /></label>
         <label class="admin-ranking-amount" hidden>נקודות דירוג<input name="rankingAmount" type="number" min="1" max="1000000" step="1" disabled /></label>
         <p class="admin-grant-hint"></p>
@@ -127,7 +127,8 @@ export function openAdminGrants(scene) {
         form.querySelector('.admin-ranking-amount').hidden = !both;
         form.elements.rankingAmount.disabled = !both;
         form.elements.rankingAmount.required = both;
-        form.querySelector('.admin-amount-label').textContent = form.elements.kind.value === 'rankingPoints' ? 'נקודות דירוג' : 'סכום כסף';
+        form.querySelector('.admin-amount-label').textContent = form.elements.kind.value === 'superCoins' ? 'סופר קוינס'
+            : form.elements.kind.value === 'rankingPoints' ? 'נקודות דירוג' : 'סכום כסף';
         submit.setAttribute('aria-label', removing ? 'הפחתת יתרה' : 'שליחת מתנה');
         submit.title = submit.getAttribute('aria-label');
         form.querySelector('.admin-grant-hint').textContent = removing
@@ -184,7 +185,8 @@ export function showPendingAdminGift(scene) {
     const content = overlay.querySelector('.admin-grant-content');
     const money = gift.currency ?? (gift.kind === 'currency' ? gift.amount : 0);
     const points = gift.rankingPoints ?? (gift.kind === 'rankingPoints' ? gift.amount : 0);
-    for (const [value, icon] of [[money, createCoinIcon], [points, createRankingIcon]]) {
+    for (const [value, icon] of [[money, createCoinIcon], [points, createRankingIcon],
+        [gift.superCoins || 0, size => createCoinIcon(size, 'superCoins')]]) {
         if (!value) continue;
         const amount = document.createElement('div'); amount.className = 'admin-gift-amount';
         const number = document.createElement('strong'); number.textContent = value.toLocaleString();

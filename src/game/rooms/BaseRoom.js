@@ -1,6 +1,9 @@
 import rankSettings from '../../../shared/rank-settings.json';
 import { openSettings } from '../ui/Settings';
+import { addSuperCoinEffect } from '../ui/SuperCoinEffect';
+import { openSuperCoinShop } from '../ui/SuperCoinShop';
 import { openActiveQuests } from '../ui/ActiveQuests';
+import { addHoverOutline } from '../ui/HoverOutline';
 import { getClothingItem, normalizeEquipment, loadClothing, ClothingLayers, getClothingTexture, applyClothingColor, inventoryCategories } from '../items/Clothing';
 import { Scene } from 'phaser';
 import { Player } from '../objects/Player';
@@ -133,6 +136,42 @@ export class BaseRoom extends Scene {
                 this.multiplayer.logout();
             });
         this.addButtonHover(logoutButton);
+        const exclusiveButton = this.add.image(14, 14, 'exclusive-scroll')
+            .setOrigin(0, 0).setScale(68 / this.textures.get('exclusive-scroll').getSourceImage().height)
+            .setDepth(100).setScrollFactor(0).setInteractive({ useHandCursor: true });
+        this.addButtonHover(exclusiveButton);
+        const exclusiveGlow = addHoverOutline(this, exclusiveButton, {
+            color: '#ffd66b', thickness: 3, fadeDuration: 360
+        });
+        const exclusiveDollar = this.add.text(0, 0, '$', {
+            fontFamily: 'Arial, sans-serif', fontSize: '25px', fontStyle: 'bold',
+            color: '#fff0b0', stroke: '#80521e', strokeThickness: 4,
+            shadow: { offsetX: 1, offsetY: 2, color: '#573919', blur: 0, fill: true, stroke: false },
+            resolution: 2
+        }).setOrigin(0.5).setDepth(102).setScrollFactor(0);
+        const exclusiveBaseScale = exclusiveButton.scaleX;
+        const followExclusiveGlow = () => {
+            exclusiveGlow.setPosition(exclusiveButton.x, exclusiveButton.y)
+                .setScale(exclusiveButton.scaleX, exclusiveButton.scaleY);
+            exclusiveDollar.setPosition(exclusiveButton.x + exclusiveButton.displayWidth * 0.9,
+                exclusiveButton.y + exclusiveButton.displayHeight * 0.72)
+                .setScale(exclusiveButton.scaleX / exclusiveBaseScale);
+        };
+        followExclusiveGlow();
+        this.events.on('update', followExclusiveGlow);
+        exclusiveButton.once('destroy', () => {
+            this.events.off('update', followExclusiveGlow);
+            exclusiveDollar.destroy();
+        });
+        exclusiveButton.on('pointerdown', (pointer, localX, localY, event) => {
+            event.stopPropagation();
+            this.sound.play('wood-tap-ui');
+            this.emojiMenu?.setVisible(false);
+            this.openShopCatalog('exclusive');
+        });
+        const exclusiveFloat = this.tweens.add({ targets: exclusiveButton, y: 8,
+            duration: 1000, ease: 'Sine.easeInOut', yoyo: true, repeat: -1 });
+        exclusiveButton.once('destroy', () => exclusiveFloat.stop());
         const logoutFloat = this.tweens.add({
             targets: logoutButton,
             y: 8,
@@ -241,6 +280,9 @@ export class BaseRoom extends Scene {
         this.load.image('page-arrow-left', 'assets/ui/arrowLeft-button.png');
         this.load.image('settings-button', 'assets/ui/settings-button.png');
         this.load.image('quest-button', 'assets/ui/quest-button.png');
+        this.load.image('trade-symbol', 'assets/ui/trade-symbol.png');
+        this.load.image('exclusive-scroll', 'assets/ui/scroll.png');
+        this.load.image('super-coin-symbol', 'assets/ui/super-coin-symbol.png');
         this.load.image('catching-snow-background', 'assets/ui/catching-snow-background.png');
         this.load.image('catching-snow-basket', 'assets/ui/catching-snow-basket.png');
         this.load.image('coin-symbol', 'assets/ui/coin-symbol.png');
@@ -362,6 +404,32 @@ export class BaseRoom extends Scene {
             .setScale(buttonHeight / this.textures.get('quest-button').getSourceImage().height)
             .setInteractive({ useHandCursor: true }).setDepth(101).setScrollFactor(0);
         this.addButtonHover(questButton);
+        const questReadyMark = this.add.image(questButton.x, barY - buttonHeight / 2 - 9, 'quest-mark')
+            .setDepth(102).setScrollFactor(0);
+        questReadyMark.setScale(22 / questReadyMark.height);
+        const questReadyOutline = addHoverOutline(this, questReadyMark).setAlpha(1);
+        const questMarkFloat = this.tweens.add({
+            targets: [questReadyMark, questReadyOutline],
+            y: questReadyMark.y - 4,
+            duration: 1000,
+            ease: 'Sine.easeInOut',
+            yoyo: true,
+            repeat: -1
+        });
+        questReadyMark.once('destroy', () => questMarkFloat.stop());
+        const refreshQuestReadyMark = () => {
+            const quests = this.registry.get('inventory')?.quests || {};
+            const ready = Object.values(quests).some(chain =>
+                chain.started && !chain.completed && chain.steps?.[chain.claimedSteps]?.ready
+            );
+            questReadyMark.setVisible(ready);
+            questReadyOutline.setVisible(ready);
+        };
+        refreshQuestReadyMark();
+        this.registry.events.on('changedata-inventory', refreshQuestReadyMark);
+        this.events.once('shutdown', () => {
+            this.registry.events.off('changedata-inventory', refreshQuestReadyMark);
+        });
         questButton.on('pointerdown', (pointer, localX, localY, event) => {
             event.stopPropagation();
             this.emojiMenu?.setVisible(false);
@@ -493,28 +561,9 @@ export class BaseRoom extends Scene {
         const levelBadge = add(this.add.image(centerX, centerY + 184, 'levels-symbols', 0)
             .setDisplaySize(80, 80));
         addLevelBadgePulse(this, levelBadge);
-        const trade = add(this.add.container(centerX + 120, centerY + 185)
-            .setSize(112, 62).setInteractive({ useHandCursor: true }));
-        const tradeFrame = this.add.nineslice(0, 0, 'quest-entry-frame', undefined, 112, 62, 4, 4, 4, 4)
-            .setTint(0xa9dcff);
-        const tradeIcon = this.add.graphics();
-        tradeIcon.fillStyle(0x337ca6);
-        tradeIcon.fillRect(-17, -17, 30, 3);
-        tradeIcon.fillRect(10, -21, 3, 11);
-        tradeIcon.fillRect(13, -19, 3, 7);
-        tradeIcon.fillRect(16, -17, 3, 3);
-        tradeIcon.fillStyle(0x6eacd0);
-        tradeIcon.fillRect(-13, -7, 30, 3);
-        tradeIcon.fillRect(-13, -11, 3, 11);
-        tradeIcon.fillRect(-16, -9, 3, 7);
-        tradeIcon.fillRect(-19, -7, 3, 3);
-        const tradeLabel = this.add.text(0, 15, 'החלפה', {
-            fontFamily: 'Rubik, Arial, sans-serif', resolution: 2, fontSize: '17px',
-            fontStyle: 'bold', color: '#244d70'
-        }).setOrigin(0.5);
-        trade.add([tradeFrame, tradeIcon, tradeLabel]);
-        trade.on('pointerover', () => tradeFrame.setTint(0xffffff));
-        trade.on('pointerout', () => tradeFrame.setTint(0xa9dcff));
+        const trade = add(this.add.image(centerX + 150, centerY + 179, 'trade-symbol')
+            .setInteractive({ useHandCursor: true, pixelPerfect: true, alphaTolerance: 1 }));
+        trade.setScale(84 / trade.height);
         trade.setData('tradeRequest', true);
         this.addButtonHover(trade);
         trade.on('pointerdown', (pointer, localX, localY, event) => {
@@ -585,13 +634,44 @@ export class BaseRoom extends Scene {
         const topTrim = this.catalogOpen ? 70 : 0;
         const panelY = centerY + topTrim / 2;
         const panelHeight = 620 - topTrim;
-        add(this.add.nineslice(centerX, panelY, this.catalogOpen ? 'window-frame' : 'inventory-window-frame',
+        const windowFrame = add(this.add.nineslice(centerX, panelY, this.catalogOpen ? 'window-frame' : 'inventory-window-frame',
             undefined, 860, panelHeight, 16, 16, 16, 16));
+        const exclusiveCatalog = this.catalogOpen && this.activeCatalogId === 'exclusive';
+        if (exclusiveCatalog) {
+            windowFrame.setTint(0xffdc8b);
+            const backdrop = add(this.add.graphics());
+            const left = centerX - 410, top = Math.round(panelY - panelHeight / 2 + 20);
+            const innerHeight = panelHeight - 40;
+            const shades = [0xffeab2, 0xf8dda0, 0xefcf87, 0xe6bf70, 0xdcb05e];
+            shades.forEach((color, index) => {
+                const start = Math.floor(index * innerHeight / shades.length);
+                const end = Math.floor((index + 1) * innerHeight / shades.length);
+                backdrop.fillStyle(color, 1).fillRect(left, top + start, 820, end - start);
+            });
+            // Broad inset surfaces replace the decorative corner lines.
+            backdrop.fillStyle(0x815521, 0.2).fillRoundedRect(centerX - 130, centerY - 142, 522, 428, 12);
+            backdrop.fillStyle(0xfffcf4, 1).fillRoundedRect(centerX - 134, centerY - 148, 522, 428, 12);
+            backdrop.fillStyle(0xffefd0, 0.7).fillRoundedRect(centerX - 126, centerY - 140, 506, 72, 8);
+            text(centerX + 117, centerY - 183, 'החנות האקסקלוסיבית', 24)
+                .setStyle({ fontFamily: 'Rubik, Arial, sans-serif', fontStyle: 'bold', fontSize: '30px',
+                    color: '#fff9e6', stroke: '#86561e', strokeThickness: 4,
+                    shadow: { offsetX: 0, offsetY: 3, color: '#b58336', blur: 0, fill: true, stroke: false } });
+            for (const side of [-1, 1]) {
+                const sparkle = text(centerX + side * 365, centerY - 195, '✦', 26).setColor('#d9aa48');
+                const pulse = this.tweens.add({ targets: sparkle, alpha: 0.35, scale: 0.8,
+                    duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+                sparkle.once('destroy', () => pulse.stop());
+            }
+        }
+        if (this.catalogOpen && !exclusiveCatalog) {
+            add(this.add.graphics()).fillStyle(0xf5faff, 1)
+                .fillRoundedRect(centerX - 134, centerY - 148, 522, 428, 12);
+        }
         if (!this.catalogOpen) addInventoryBackdrop(this, panel, centerX, centerY);
         add(this.add.rectangle(centerX, panelY, 860, panelHeight, 0x000000, 0)
             .setInteractive()).on('pointerdown', stopClick);
-        if (this.registry.get('auth')?.user?.isAdmin) {
-            const reset = text(centerX - 280, centerY - (this.catalogOpen ? 215 : 202), 'איפוס שחקן', 17)
+        if (this.registry.get('auth')?.user?.isAdmin && !(this.catalogOpen && this.activeCatalogId === 'exclusive')) {
+            const reset = text(centerX - 260, centerY - (this.catalogOpen ? 215 : 266), 'איפוס שחקן', 17)
                 .setInteractive({ useHandCursor: true });
             this.addButtonHover(reset);
             reset.on('pointerdown', (pointer, localX, localY, event) => {
@@ -599,7 +679,7 @@ export class BaseRoom extends Scene {
                 this.sound.play('wood-tap-ui');
                 openAdminReset(this);
             });
-            const grants = text(centerX - (this.catalogOpen ? 40 : 280), centerY - (this.catalogOpen ? 215 : 228), 'מתנות לשחקנים', 17)
+            const grants = text(centerX, centerY - (this.catalogOpen ? 215 : 266), 'מתנות לשחקנים', 17)
                 .setInteractive({ useHandCursor: true });
             this.addButtonHover(grants);
             grants.on('pointerdown', (pointer, localX, localY, event) => {
@@ -607,7 +687,7 @@ export class BaseRoom extends Scene {
                 this.sound.play('wood-tap-ui');
                 openAdminGrants(this);
             });
-            const manage = text(centerX + (this.catalogOpen ? 210 : -280), centerY - (this.catalogOpen ? 215 : 260), 'ניהול נדירות', 17)
+            const manage = text(centerX + 260, centerY - (this.catalogOpen ? 215 : 266), 'ניהול נדירות', 17)
                 .setInteractive({ useHandCursor: true });
             this.addButtonHover(manage);
             manage.on('pointerdown', (pointer, localX, localY, event) => {
@@ -630,8 +710,9 @@ export class BaseRoom extends Scene {
         const categorySize = Math.min(76, categorySpacing);
         categories.forEach((entry, index) => {
             const frameIndex = inventoryCategories.indexOf(entry);
-            const x = centerX + 360 - index * categorySpacing;
-            const button = add(this.add.image(x, centerY - (this.catalogOpen ? 153 : 220), 'inventory-symbols', frameIndex)
+            const x = this.catalogOpen ? centerX + 127 + ((categories.length - 1) / 2 - index) * categorySpacing
+                : centerX + 360 - index * categorySpacing;
+            const button = add(this.add.image(x, centerY - (this.catalogOpen ? 108 : 220), 'inventory-symbols', frameIndex)
                 .setDisplaySize(categorySize, categorySize).setData('categoryId', entry.id)
                 .setInteractive({ useHandCursor: true }));
             if (entry.id === category.id) {
@@ -650,8 +731,13 @@ export class BaseRoom extends Scene {
         });
 
         const previewX = centerX - 280;
-        add(this.add.nineslice(previewX, centerY + 20, 'window-frame',
+        const previewFrame = add(this.add.nineslice(previewX, centerY + 20, 'window-frame',
             undefined, 230, 310, 16, 16, 16, 16));
+        if (exclusiveCatalog) {
+            previewFrame.setTint(0xffdc8b);
+            add(this.add.graphics()).fillStyle(0xffedbe, 1)
+                .fillRoundedRect(previewX - 98, centerY - 118, 196, 276, 6);
+        }
         const previewName = text(previewX, centerY - 105, this.player.username, 24).setStyle({
             fontStyle: 'bold', color: '#244d70', stroke: '#f3faff', strokeThickness: 3,
             shadow: { offsetX: 2, offsetY: 2, color: '#68acd1', blur: 0, fill: true, stroke: false }
@@ -675,9 +761,27 @@ export class BaseRoom extends Scene {
         }
         const metricStyle = { fontStyle: 'bold', color: '#244d70', stroke: '#f3faff', strokeThickness: 2,
             shadow: { offsetX: 1, offsetY: 1, color: '#68acd1', blur: 0, fill: true, stroke: false } };
-        const balance = text(previewX + 22, centerY - 174, inventory.currency.toLocaleString(), 34).setStyle(metricStyle);
+        const balance = text(previewX + 22, centerY - 174,
+            (exclusiveCatalog ? inventory.superCoins || 0 : inventory.currency).toLocaleString(), 34)
+            .setStyle(exclusiveCatalog ? { ...metricStyle, color: '#c82e3f', stroke: '#fff4d2' } : metricStyle);
         if (balance.width > 160) balance.setScale(160 / balance.width);
-        add(this.add.image(previewX - balance.displayWidth / 2 - 12, centerY - 174, 'coin-symbol').setDisplaySize(48, 48 * 50 / 48));
+        const currencyIcon = add(this.add.image(previewX - balance.displayWidth / 2 - 12, centerY - 174,
+            exclusiveCatalog ? 'super-coin-symbol' : 'coin-symbol'));
+        currencyIcon.setScale((exclusiveCatalog ? 42 : 40) / currencyIcon.height);
+        if (exclusiveCatalog) addSuperCoinEffect(this, panel, currencyIcon);
+        if (exclusiveCatalog && import.meta.env.DEV) {
+            const openPackages = (pointer, localX, localY, event) => {
+                event.stopPropagation();
+                this.sound.play('wood-tap-ui');
+                openSuperCoinShop(this);
+            };
+            currencyIcon.setInteractive({ useHandCursor: true }).on('pointerdown', openPackages);
+            balance.setInteractive({ useHandCursor: true }).on('pointerdown', openPackages);
+            const packages = text(previewX, centerY - 213, 'חבילות סופר קוינס - הדמיה', 13)
+                .setColor('#875526').setInteractive({ useHandCursor: true });
+            packages.on('pointerdown', openPackages);
+            this.addButtonHover(packages);
+        }
         const level = Math.max(1, Math.min(rankSettings.maxLevel, inventory.level || 1));
         if (!this.catalogOpen) addRankingEffect(this, panel, previewX, centerY, level);
         const levelBadge = add(this.add.image(previewX - 84, centerY + 224, 'levels-symbols', level - 1)
@@ -700,8 +804,20 @@ export class BaseRoom extends Scene {
         }
         items.slice(this.inventoryPage * pageSize, (this.inventoryPage + 1) * pageSize)
             .forEach((item, index) => {
-                const x = centerX + 250 - (index % 3) * 140;
-                const y = centerY - (this.catalogOpen ? 45 : 108) + Math.floor(index / 3) * 145;
+                const rowCount = Math.min(3, items.slice(this.inventoryPage * pageSize, (this.inventoryPage + 1) * pageSize).length - Math.floor(index / 3) * 3);
+                const x = this.catalogOpen ? centerX + 127 + ((rowCount - 1) / 2 - index % 3) * 140
+                    : centerX + 250 - (index % 3) * 140;
+                const y = centerY + (exclusiveCatalog ? 27 : this.catalogOpen ? -8 : -108) + Math.floor(index / 3) * 145;
+                if (exclusiveCatalog) {
+                    const limitedLabel = text(x, y - 77, 'זמין לזמן מוגבל!', 14).setStyle({
+                        fontStyle: 'bold', color: '#b33932', stroke: '#fff8df', strokeThickness: 3
+                    });
+                    const limitedPulse = this.tweens.add({
+                        targets: limitedLabel, scale: 1.06, duration: 900,
+                        ease: 'Sine.easeInOut', yoyo: true, repeat: -1
+                    });
+                    limitedLabel.once('destroy', () => limitedPulse.stop());
+                }
                 const owned = inventory.items.includes(item.id);
                 const selected = (this.catalogOpen ? this.catalogPreviewEquipment : inventory.equipped)?.[item.slot] === item.id;
                 const rarity = this.registry.get('itemRarities')?.[item.id] || 'C';
@@ -735,7 +851,10 @@ export class BaseRoom extends Scene {
                     buyButton.setData('purchaseItemId', item.id);
                     const buyLabel = text(x + (canBuy ? 10 : 0), y + 73, canBuy ? `קנייה · ${price}` : unlimited ? 'ברשותך' : 'מקסימום 20', 12)
                         .setColor(canBuy ? '#ffffff' : '#b2e49b');
-                    const coin = canBuy ? add(this.add.image(x - 43, y + 73, 'coin-symbol').setDisplaySize(20, 20 * 50 / 48)) : null;
+                    const coin = canBuy ? add(this.add.image(x - 43, y + 73,
+                        exclusiveCatalog ? 'super-coin-symbol' : 'coin-symbol')) : null;
+                    if (coin) coin.setScale(20 / coin.height);
+                    if (coin && exclusiveCatalog) addSuperCoinEffect(this, panel, coin);
                     if (canBuy) {
                         buyButton.setInteractive({ useHandCursor: true });
                         this.addButtonHover(buyButton, [buyButton, buyLabel, coin]);
@@ -759,10 +878,10 @@ export class BaseRoom extends Scene {
                 });
             });
         if (pages > 1) {
-            const pageY = centerY + (this.catalogOpen ? 222 : 280);
+            const pageY = centerY + (this.catalogOpen ? 252 : 280);
             for (const [offset, change] of [[-32, 1], [32, -1]]) {
                 const enabled = this.inventoryPage + change >= 0 && this.inventoryPage + change < pages;
-                const control = add(this.add.image(centerX + 110 + offset, pageY, 'page-arrow-left'))
+                const control = add(this.add.image(centerX + (this.catalogOpen ? 127 : 110) + offset, pageY, 'page-arrow-left'))
                     .setFlipX(change === -1)
                     .setData('paginationChange', change).setData('paginationEnabled', enabled);
                 control.setScale(54 / control.width);
@@ -802,7 +921,7 @@ export class BaseRoom extends Scene {
     }
 
     async openShopCatalog(catalogId = 'main') {
-        if (this.sys.settings.key !== 'Shop' || this.catalogLoading) return;
+        if ((this.sys.settings.key !== 'Shop' && catalogId !== 'exclusive') || this.catalogLoading) return;
         this.catalogLoading = true;
         try {
             const result = await this.multiplayer.requestInventory('shop:catalog', { catalogId });
@@ -836,7 +955,7 @@ export class BaseRoom extends Scene {
                     this.showItemNotice('הפריט נוסף לתיק החפצים!');
                 }
             } finally { this.inventoryActionPending = false; }
-        });
+        }, offer.currency || 'currency');
     }
 
     showItemNotice(message) {

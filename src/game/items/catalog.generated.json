@@ -745,6 +745,23 @@
       "walkTextures": {}
     },
     {
+      "id": "shirt/red-dress--black",
+      "slot": "shirt",
+      "name": "שמלה שחורה",
+      "texture": "clothing:shirt/red-dress",
+      "path": "assets/items/shirt/red-dress.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "shirt/red-dress",
+      "hue": 0,
+      "palette": {
+        "#ed4949": "#303541",
+        "#ff5e5e": "#4a5261",
+        "#bc2300": "#141923"
+      }
+    },
+    {
       "id": "shirt/red-dress--blue",
       "slot": "shirt",
       "name": "שמלה כחולה",
@@ -779,6 +796,23 @@
       "walkTextures": {},
       "sourceItem": "shirt/red-dress",
       "hue": -75
+    },
+    {
+      "id": "shirt/red-dress--white",
+      "slot": "shirt",
+      "name": "שמלה לבנה",
+      "texture": "clothing:shirt/red-dress",
+      "path": "assets/items/shirt/red-dress.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "shirt/red-dress",
+      "hue": 0,
+      "palette": {
+        "#ed4949": "#e4edf5",
+        "#ff5e5e": "#fafcff",
+        "#bc2300": "#8197ab"
+      }
     },
     {
       "id": "shirt/red-shirt",

@@ -1,9 +1,11 @@
 
 
 const { Server } = require('socket.io');
+const { configureHosting, createGameServer } = require('./hosting.cjs');
+const hosting = configureHosting();
 const { buildCatalog } = require('../scripts/item-catalog.cjs');
 const { Accounts, handleAccountSocket } = require('./accounts.cjs');
-const accounts = new Accounts(process.env.VW_ACCOUNTS_FILE);
+const accounts = new Accounts(hosting.accountsFile);
 const { getSquareColliders, getShopInteriorColliders, resolveMovement } = require('../shared/collision.js');
 const square = require('../shared/square.json');
 const emojiConfig = require('../shared/emojis.json');
@@ -12,17 +14,16 @@ const shopInteriorColliders = getShopInteriorColliders();
 const residentQuests = require('./resident-quests.cjs');
 const { QuestGround } = require('./quest-ground.cjs');
 const { QuestEditor } = require('./quest-editor.cjs');
-const questEditor = new QuestEditor(process.env.VW_QUESTS_DIR);
+const questEditor = new QuestEditor(hosting.questsDirectory);
+if (hosting.dataDirectory) questEditor.list('leo');
 const { SnowGames } = require('./snow-game.cjs');
 const snowGames = new SnowGames();
 const { CoffeeGames } = require('./coffee-game.cjs');
 const coffeeGames = new CoffeeGames();
 const { Rarities } = require('./rarities.cjs');
-const rarities = new Rarities(process.env.VW_RARITIES_FILE
-    || (process.env.VW_ACCOUNTS_FILE ? process.env.VW_ACCOUNTS_FILE + '.rarities.json' : undefined));
+const rarities = new Rarities(hosting.raritiesFile);
 const { Inventories, InventoryError } = require('./inventory.cjs');
-const inventories = new Inventories(process.env.VW_PLAYERS_DIR
-    || (process.env.VW_ACCOUNTS_FILE ? process.env.VW_ACCOUNTS_FILE + '.players' : undefined));
+const inventories = new Inventories(hosting.playersDirectory);
 
 let clothingCatalog = buildCatalog();
 let catalogUpdatedAt = Date.now();
@@ -36,12 +37,7 @@ function getCatalog() {
     return clothingCatalog;
 }
 
-const port = Number(process.env.VW_PORT || 3001);
-const io = new Server(port, {
-    cors: {
-        origin: true
-    }
-});
+const io = createGameServer(Server, hosting);
 
 const players = new Map();
 const vanishedAdmins = new Set();
@@ -380,6 +376,21 @@ io.on('connection', (socket) => {
     });
     socket.on('admin:ackGift', (request, reply) => inventoryAction(
         () => inventories.acknowledgeGift(user, request?.id, request?.senderId), reply));
+    for (const [event, action] of [
+        ['payments:catalog', () => {}],
+        ['payments:create', request => inventories.createDemoPayment(user, request)],
+        ['payments:simulate', request => inventories.simulatePayment(user, request)]
+    ]) {
+        socket.on(event, (request, reply) => {
+            if (typeof reply !== 'function') return;
+            if (hosting.production) {
+                reply({ ok: false, error: 'תשלומי הדמיה אינם זמינים בשרת הציבורי.' }); return;
+            }
+            let transaction;
+            inventoryAction(() => { transaction = action(request); }, result => reply({ ...result,
+                ...(result.ok ? { payments: inventories.paymentView(user), transaction } : {}) }));
+        });
+    }
 
     const questGround = new QuestGround(roomColliders, resolveMovement);
     for (const action of ['quest:ground', 'quest:collect']) {
@@ -424,13 +435,13 @@ io.on('connection', (socket) => {
         inventories.equip(user, request.itemId, request.equip, getCatalog());
     }, acknowledge));
     socket.on('shop:purchase', (request, acknowledge) => inventoryAction(() => {
-        if (room !== 'Shop') throw new InventoryError('אפשר לרכוש פריטים רק מתוך החנות.');
+        if (room !== 'Shop' && request?.catalogId !== 'exclusive') throw new InventoryError('אפשר לרכוש פריטים רק מתוך החנות.');
         if (typeof request?.itemId !== 'string') throw new InventoryError('פריט לא תקין.');
         inventories.purchase(user, request.itemId, getCatalog(), request?.catalogId ?? 'main');
     }, acknowledge));
     socket.on('shop:catalog', (request, acknowledge) => {
         if (typeof acknowledge !== 'function') return;
-        if (room !== 'Shop') { acknowledge({ ok: false, error: 'הקטלוג זמין מתוך החנות בלבד.' }); return; }
+        if (room !== 'Shop' && request?.catalogId !== 'exclusive') { acknowledge({ ok: false, error: 'הקטלוג זמין מתוך החנות בלבד.' }); return; }
         try {
             const catalogId = request?.catalogId ?? 'main';
             acknowledge({ ok: true, catalogId, items: inventories.shopCatalog(getCatalog(), catalogId),
@@ -615,5 +626,4 @@ const catalogTimer = setInterval(() => {
 }, 1000);
 catalogTimer?.unref?.();
 
-console.log(`Multiplayer server running on port ${port}`);
 module.exports = { io };

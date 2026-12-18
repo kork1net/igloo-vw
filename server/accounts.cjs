@@ -8,7 +8,9 @@ const { starterColors } = require('../shared/registration.json');
 const adminNames = new Set(require('./admins.json').map(name => name.normalize('NFKC').toLowerCase()));
 function publicUser(user) {
     return { id: user.id, username: user.username, gender: user.gender === 'female' ? 'female' : 'male', starterColor: user.starterColor || starterColors[0],
-        isAdmin: adminNames.has(user.username.normalize('NFKC').toLowerCase()) };
+        isAdmin: process.env.NODE_ENV === 'production'
+            ? (process.env.VW_ADMIN_IDS || '').split(',').map(id => id.trim()).includes(user.id)
+            : adminNames.has(user.username.normalize('NFKC').toLowerCase()) };
 }
 
 class AccountError extends Error {}
