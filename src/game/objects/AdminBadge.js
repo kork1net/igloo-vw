@@ -9,7 +9,7 @@ export function createAdminBadge(scene, container, isAdmin, { showLabel = false 
         const label = scene.add.text(0, 53, 'מנהל', {
             fontFamily: 'Rubik, Arial, sans-serif', resolution: 2,
             fontSize: '11px', fontStyle: 'bold', color: '#3188ed',
-            stroke: '#ffffff', strokeThickness: 2
+            stroke: '#12396b', strokeThickness: 2
         }).setOrigin(0.5).setVisible(isAdmin === true);
         container.add(label);
         const updateLabel = () => label.setVisible(badge.visible);

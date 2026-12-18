@@ -6,6 +6,9 @@ const { containsProfanity } = require('./chat-filter.cjs');
 const staff = user => user?.isAdmin === true || user?.isModerator === true;
 const level = user => user?.isAdmin ? 2 : user?.isModerator ? 1 : 0;
 const active = (until, now) => until === -1 || until > now;
+const reportDay = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit'
+});
 
 class Moderation {
     constructor(filename = path.join(__dirname, 'data/moderation.json'), now = Date.now) {
@@ -42,6 +45,13 @@ class Moderation {
     report(reporter, target, room, request) {
         if (!target || reporter.id === target.id || !config.reasons.some(reason => reason.id === request?.reason)
             || typeof request.details !== 'string' || request.details.length > 1000 || !request.details.trim()) throw Error('בחרו סיבה והוסיפו תיאור קצר.');
+        const now = this.now();
+        const day = reportDay.format(now);
+        const dailyTargets = new Set(this.data.reports
+            .filter(report => report.reporterId === reporter.id && reportDay.format(report.createdAt) === day)
+            .map(report => report.targetId));
+        if (dailyTargets.has(target.id)) throw Error('כבר דיווחתם על השחקן הזה היום. אפשר לדווח עליו שוב מחר.');
+        if (dailyTargets.size >= 10) throw Error('אפשר לדווח על עד 10 שחקנים ביום. תוכלו לשלוח דיווחים נוספים מחר.');
         if (this.now() - (this.reportTimes.get(reporter.id) ?? -Infinity) < 60000) throw Error('אפשר לשלוח דיווח נוסף בעוד דקה.');
         const report = { id: randomUUID(), reporterId: reporter.id, reporterName: reporter.username,
             targetId: target.id, targetName: target.username, room, reason: request.reason,

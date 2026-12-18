@@ -6,21 +6,23 @@ const terms = [
 ];
 const compact = text => text.replace(/(\p{L})\1+/gu, '$1');
 const blocked = new Set(terms.map(compact));
+const maxLength = Math.max(...[...blocked].map(word => word.length)) + 1;
+const isBlocked = word => blocked.has(word) || (/^[והבל]/u.test(word) && blocked.has(word.slice(1)));
 
 function containsProfanity(message) {
     const normalized = message.normalize('NFKC').toLowerCase().replace(/[\p{M}\p{Cf}]/gu, '')
         .replace(/[013457]/g, digit => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' })[digit]);
     const candidates = normalized.replace(/[^\p{L}\p{N}\s]/gu, '').match(/\p{L}+/gu) || [];
-    const words = normalized.match(/\p{L}+/gu) || [];
-    for (let i = 0; i < words.length; i++) {
-        if ([...words[i]].length !== 1) continue;
-        let spelled = words[i];
-        while (i + 1 < words.length && [...words[i + 1]].length === 1) spelled += words[++i];
-        candidates.push(spelled);
+    // Join adjacent chunks, including mixed splits such as "fu ck" or "מנ יא ק".
+    // Match complete chunks rather than substrings inside legitimate words.
+    for (let start = 0; start < candidates.length; start++) {
+        let joined = '';
+        for (let end = start; end < candidates.length; end++) {
+            joined = compact(joined + candidates[end]);
+            if (joined.length > maxLength) break;
+            if (isBlocked(joined)) return true;
+        }
     }
-    return candidates.some(word => {
-        const canonical = compact(word);
-        return blocked.has(canonical) || (/^[והבל]/u.test(canonical) && blocked.has(canonical.slice(1)));
-    });
+    return false;
 }
 module.exports = { containsProfanity };

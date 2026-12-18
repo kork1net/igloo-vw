@@ -12,6 +12,33 @@ try {
     for (const good of ['שלום חברים', 'כוס קפה', 'מגזין', 'class', 'assignment', 'shitake', 'יש לי 150 מטבעות']) {
         assert.equal(containsProfanity(good), false, good);
     }
+    for (const bad of ['מנ יא ק', 'מ ניאק', 'מני אק', 'אתה מנ יא ק עכשיו', 'בן זו נה',
+        'fu ck', 'f uck', 'fu c k', 'hello sh it there', 'b i tch', 'מנ\tיא\nק', 'מנ. יא-ק']) {
+        assert.equal(containsProfanity(bad), true, bad);
+    }
+    for (const good of ['אני מכין כוס קפה', 'בן אדם נחמד', 'אפשר לקנות חולצה', 'a good class assignment']) {
+        assert.equal(containsProfanity(good), false, good);
+    }
+    // Persisted quotas apply to resolved reports too, and reset at Jerusalem midnight.
+    let dailyNow = Date.parse('2026-12-18T21:00:00Z');
+    const dailyFile = path.join(directory, 'daily.json');
+    let daily = new Moderation(dailyFile, () => dailyNow);
+    const dailyReporter = { id: 'daily-reporter', username: 'Daily' };
+    const dailyRequest = { reason: 'abuse', details: 'test' };
+    const dailyTarget = index => ({ id: `daily-target-${index}`, username: `Target${index}` });
+    const firstDaily = daily.report(dailyReporter, dailyTarget(0), 'Game', dailyRequest);
+    daily.resolve({ isAdmin: true, username: 'Admin' }, firstDaily);
+    dailyNow += 61000;
+    daily = new Moderation(dailyFile, () => dailyNow);
+    assert.throws(() => daily.report(dailyReporter, dailyTarget(0), 'Shop', dailyRequest), /כבר דיווחתם/);
+    for (let i = 1; i < 10; i++) {
+        daily.report(dailyReporter, dailyTarget(i), 'Game', dailyRequest);
+        dailyNow += 61000;
+    }
+    daily = new Moderation(dailyFile, () => dailyNow);
+    assert.throws(() => daily.report(dailyReporter, dailyTarget(10), 'Game', dailyRequest), /10/);
+    dailyNow = Date.parse('2026-12-18T22:00:00Z');
+    assert.ok(daily.report(dailyReporter, dailyTarget(0), 'Game', dailyRequest));
     let now = 1000;
     const filename = path.join(directory, 'moderation.json'), store = new Moderation(filename, () => now);
     const player = { id: 'player', username: 'Player' }, target = { id: 'target', username: 'Target' };
@@ -47,7 +74,7 @@ try {
     try { assert.throws(() => reloaded.sanction(mod, target, { action: 'ban', minutes: 5, reason: 'test' }), /disk failure/); }
     finally { fs.renameSync = originalRename; }
     assert.equal(reloaded.banMessage(target.id), null);
-    console.log('PASS: profanity normalization/false positives, staff hierarchy, private reports, cooldown, mute expiry, ban persistence, resolution and rollback');
+    console.log('PASS: split profanity/false positives, persisted daily report quotas/reset, staff hierarchy, private reports, cooldown, mute expiry, ban persistence, resolution and rollback');
 } finally {
     if (path.dirname(directory) !== os.tmpdir()) throw new Error('Unexpected directory');
     fs.rmSync(directory, { recursive: true, force: true });
