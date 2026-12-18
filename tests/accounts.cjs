@@ -79,7 +79,7 @@ function request(socket, name, data) {
 
     const anonymous = await client({});
     await event(anonymous, 'authRequired');
-    const game = await client({ token: login.token, room: 'Game', player: { username: 'Koko', isAdmin: true, level: 3 } });
+    let game = await client({ token: login.token, room: 'Game', player: { username: 'Koko', isAdmin: true, level: 3 } });
     const players = await event(game, 'currentPlayers');
     assert.equal(players[game.id].username, 'Alice');
     assert.equal(players[game.id].isAdmin, false);
@@ -95,7 +95,7 @@ function request(socket, name, data) {
     const adminPlayers = await event(adminSocket, 'currentPlayers');
     assert.equal(adminPlayers[adminSocket.id].isAdmin, true);
     assert.equal(adminPlayers[adminSocket.id].level, 6);
-    const observer = await client({ token: registered.token, room: 'Game' });
+    const observer = await client({ token: concurrent.find(result => result.ok).token, room: 'Game' });
     await event(observer, 'currentPlayers');
     assert.equal((await request(game, 'admin:items', {})).ok, false);
     assert.equal((await request(game, 'admin:setItemRarity', { itemId: 'body-color/blue', rarity: 'S' })).ok, false);
@@ -112,7 +112,10 @@ function request(socket, name, data) {
     const moved = event(observer, 'playerMoved');
     game.emit('playerMove', { x: 200, y: 200, username: 'Spoofed' });
     assert.equal((await moved).username, 'Alice');
-    const shop = await client({ token: login.token, room: 'Shop' });
+    const shirt = 'shirt/blue-shirt';
+    assert.equal((await request(game, 'inventory:equip', { itemId: shirt, equip: true })).ok, false);
+    assert.equal((await request(game, 'shop:purchase', { itemId: shirt })).ok, false);
+    let shop = await client({ token: login.token, room: 'Shop' });
     const shopPlayers = await event(shop, 'currentPlayers');
     assert.equal(shopPlayers[shop.id].username, 'Alice');
     assert.ok(!shopPlayers[game.id]);
@@ -120,16 +123,17 @@ function request(socket, name, data) {
     const cafePlayers = await event(cafe, 'currentPlayers');
     assert.equal(cafePlayers[cafe.id].room, 'Cafe');
     assert.ok(!cafePlayers[game.id] && !cafePlayers[shop.id]);
-    const cafeGuest = await client({ token: registered.token, room: 'Cafe' });
+    const bob = await request(account, 'auth:register', {
+        username: 'OtherPlayer', password, starterColor: 'body-color/pink', gender: 'female'
+    });
+    const cafeGuest = await client({ token: bob.token, room: 'Cafe' });
     assert.ok((await event(cafeGuest, 'currentPlayers'))[cafe.id]);
     const cafeMove = event(cafeGuest, 'playerMoved');
     cafe.emit('playerMove', { x: 700, y: 500 });
     assert.equal((await cafeMove).id, cafe.id);
     assert.equal((await request(cafe, 'shop:catalog', {})).ok, false);
     assert.equal((await request(cafe, 'snow:start', {})).ok, false);
-    const shirt = 'shirt/blue-shirt';
-    assert.equal((await request(game, 'inventory:equip', { itemId: shirt, equip: true })).ok, false);
-    assert.equal((await request(game, 'shop:purchase', { itemId: shirt })).ok, false);
+    shop = await client({ token: login.token, room: 'Shop' }); await event(shop, 'currentPlayers');
     const listing = await request(shop, 'shop:catalog', {});
     assert.equal(listing.ok, true);
     assert.ok(listing.items.every(item => item.price === (economy.itemPrices?.[item.id] ?? economy.itemPrice)));
@@ -138,7 +142,7 @@ function request(socket, name, data) {
     for (const id of ['shirt/red-dress', 'shirt/red-dress--blue', 'shirt/red-dress--green', 'shirt/red-dress--purple']) {
         assert.ok(listing.items.some(item => item.id === id));
     }
-    const synced = event(observer, 'inventoryUpdated');
+    const synced = event(shop, 'inventoryUpdated');
     const purchases = await Promise.all([
         request(shop, 'shop:purchase', { itemId: shirt, price: 0 }),
         request(shop, 'shop:purchase', { itemId: shirt, price: -100 })
@@ -153,9 +157,6 @@ function request(socket, name, data) {
     assert.equal(relogin.inventory.equipped.shirt, shirt);
     assert.equal(relogin.inventory.items.includes(shirt), true);
     assert.equal(relogin.inventory.currency, economy.startingCurrency - 2 * economy.itemPrice);
-    const bob = await request(account, 'auth:register', {
-        username: 'OtherPlayer', password, starterColor: 'body-color/pink', gender: 'female'
-    });
     assert.deepEqual(bob.inventory.items, ['body-color/pink']);
     assert.equal(bob.inventory.equipped.bodyColor, 'body-color/pink');
     assert.equal((await persisted.login({ username: 'alice', password })).user.starterColor, 'body-color/white');
@@ -165,18 +166,20 @@ function request(socket, name, data) {
     const female = await client({ token: bob.token, room: 'Game', player: { gender: 'male' } });
     const femalePlayers = await event(female, 'currentPlayers');
     assert.equal(femalePlayers[female.id].gender, 'female');
+    assert.equal((await request(shop, 'snow:start', {})).ok, false);
+    assert.equal((await request(shop, 'minigame:presence', { game: 'snow-catch', active: true })).ok, false);
+    assert.equal((await request(shop, 'quest:accept', { chainId: 'leo-welcome' })).ok, false);
+    game = await client({ token: login.token, room: 'Game' }); await event(game, 'currentPlayers');
     const movedAgain = event(observer, 'playerMoved');
     game.emit('playerMove', { x: 210, y: 210, currency: 999999, equipped: { shirt: null } });
     assert.equal((await movedAgain).equipped.shirt, shirt);
-    assert.equal((await request(shop, 'snow:start', {})).ok, false);
-    assert.equal((await request(shop, 'minigame:presence', { game: 'snow-catch', active: true })).ok, false);
     assert.equal((await request(game, 'minigame:presence', { game: 'unknown', active: true })).ok, false);
     const presence = event(observer, 'playerMoved');
     const snow = await request(game, 'snow:start', {});
     assert.equal((await presence).minigame, 'snow-catch');
     assert.equal(snow.ok, true);
     assert.equal(snow.state.phase, 'playing');
-    assert.equal((await request(observer, 'snow:start', {})).ok, false);
+    assert.equal((await request(observer, 'snow:state', { id: snow.state.id })).ok, false);
     const forged = await request(game, 'snow:state', { score: 1000000, coins: 1000000 });
     assert.equal(forged.state.score, 0);
     assert.equal(forged.state.result, null);
@@ -187,22 +190,23 @@ function request(socket, name, data) {
     const afterCancel = await request(account, 'auth:login', { username: 'Alice', password });
     assert.equal(afterCancel.inventory.currency, relogin.inventory.currency);
     assert.equal(afterCancel.inventory.rankingPoints, 0);
-    assert.equal((await request(shop, 'quest:accept', { chainId: 'leo-welcome' })).ok, false);
     assert.equal((await request(game, 'quest:claim', { chainId: 'leo-welcome', stepId: 'first-purchase' })).ok, false);
     assert.equal((await request(game, 'quest:accept', { chainId: 'invalid' })).ok, false);
     assert.equal((await request(game, 'quest:accept', { chainId: 'leo-welcome' })).ok, true);
-    const questSync = event(observer, 'inventoryUpdated', inventory => inventory.quests?.['leo-welcome']?.claimedSteps === 1);
+    shop = await client({ token: login.token, room: 'Shop' }); await event(shop, 'currentPlayers');
+    game = shop;
+    const questSync = event(shop, 'inventoryUpdated', inventory => inventory.quests?.['leo-welcome']?.claimedSteps === 1);
     const questReward = await request(shop, 'quest:claim', { chainId: 'leo-welcome', stepId: 'meet-rani', coins: 999999 });
     assert.equal(questReward.ok, true);
     assert.deepEqual(questReward.questReward, { coins: 5, rankingPoints: 5, itemId: null });
     assert.equal(questReward.inventory.currency, afterCancel.inventory.currency + 5);
     assert.equal(questReward.inventory.rankingPoints, 5);
     assert.equal((await questSync).quests['leo-welcome'].claimedSteps, 1);
-    assert.equal((await request(game, 'quest:claim', { chainId: 'leo-welcome', stepId: 'first-purchase' })).ok, false);
+    assert.equal((await request(observer, 'quest:claim', { chainId: 'leo-welcome', stepId: 'first-purchase' })).ok, false);
     assert.equal((await request(game, 'quest:claim', { chainId: 'leo-welcome', stepId: 'snow-catch' })).ok, false);
     assert.equal((await request(game, 'admin:grant', { id: 'grant-denied-001', username: 'Alice', kind: 'currency', amount: 10 })).ok, false);
     assert.equal((await request(adminSocket, 'admin:grant', { id: 'grant-unknown-001', username: 'MissingPlayer', kind: 'currency', amount: 10 })).ok, false);
-    const grantUpdate = event(observer, 'inventoryUpdated');
+    const grantUpdate = event(game, 'inventoryUpdated');
     const giftRequest = { id: 'grant-live-001', username: 'aLiCe', kind: 'currency', amount: 17, senderName: 'Spoofed' };
     const giftResult = await request(adminSocket, 'admin:grant', giftRequest);
     assert.equal(giftResult.ok, true);
@@ -215,6 +219,7 @@ function request(socket, name, data) {
     const acknowledgeGift = await request(game, 'admin:ackGift', { id: giftRequest.id, senderId: admin.user.id });
     assert.equal(acknowledgeGift.inventory.adminGifts.length, 0);
     assert.equal(acknowledgeGift.inventory.currency, giftedInventory.currency);
+    game = await client({ token: login.token, room: 'Game' }); await event(game, 'currentPlayers');
     const offline = await request(account, 'auth:register', { username: 'OfflineGift', password });
     assert.equal((await request(adminSocket, 'admin:grant', { id: 'grant-offline-001', username: offline.user.username, kind: 'rankingPoints', amount: 260 })).ok, true);
     const offlineLogin = await request(account, 'auth:resume', offline.token);
@@ -228,14 +233,14 @@ function request(socket, name, data) {
     assert.equal((await request(game, 'admin:grant', roomGift)).ok, false);
     const roomGrant = await request(adminSocket, 'admin:grant', roomGift);
     assert.equal(roomGrant.ok, true);
-    assert.equal(roomGrant.recipientCount, 3);
+    assert.equal(roomGrant.recipientCount, 4);
     const aliceGifted = await request(account, 'auth:resume', registered.token);
     assert.equal(aliceGifted.inventory.currency, giftedInventory.currency + 13);
     assert.equal(aliceGifted.inventory.rankingPoints, questReward.inventory.rankingPoints + 11);
     assert.equal((await request(account, 'auth:resume', shopOnly.token)).inventory.currency, shopOnly.inventory.currency);
     const latePlayer = await client({ token: offline.token, room: 'Game' });
     await event(latePlayer, 'currentPlayers');
-    assert.equal((await request(adminSocket, 'admin:grant', roomGift)).recipientCount, 3);
+    assert.equal((await request(adminSocket, 'admin:grant', roomGift)).recipientCount, 4);
     assert.equal((await request(account, 'auth:resume', offline.token)).inventory.rankingPoints, 260);
     await request(game, 'auth:logout');
     assert.equal((await request(account, 'auth:resume', login.token)).ok, false);

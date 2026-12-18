@@ -170,7 +170,7 @@ function handleAccountSocket(socket, accounts, inventoryForUser = () => undefine
         socket.on(`auth:${action}`, async (data, reply) => {
             if (typeof reply !== 'function') return;
             try {
-                accounts.limit(socket.handshake.address);
+                accounts.limit(socket.data?.clientIp || socket.handshake.address);
                 const result = await accounts[action](data);
                 reply({ ok: true, ...result, inventory: inventoryForUser(result.user) });
             } catch (error) {

@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { randomUUID } = require('node:crypto');
+const { randomUUID, randomBytes, createHmac } = require('node:crypto');
+const { normalizeIp } = require('./client-ip.cjs');
 const config = require('../shared/moderation.json');
 const { containsProfanity } = require('./chat-filter.cjs');
 const staff = user => user?.isAdmin === true || user?.isModerator === true;
@@ -15,6 +16,8 @@ class Moderation {
         this.filename = filename; this.now = now;
         this.data = fs.existsSync(filename) ? JSON.parse(fs.readFileSync(filename, 'utf8'))
             : { reports: [], sanctions: {}, actions: [] };
+        this.data = { ...this.data, networkKey: this.data.networkKey || randomBytes(32).toString('hex'),
+            networks: this.data.networks || {}, networkBans: this.data.networkBans || {} };
         this.reportTimes = new Map(); this.chatActivity = new Map(); this.messages = [];
     }
     save(next) {
@@ -28,6 +31,47 @@ class Moderation {
         if (!active(sanction?.banUntil, this.now())) return null;
         return sanction.banUntil === -1 ? 'החשבון מורחק מהמשחק ללא הגבלת זמן.'
             : `החשבון מורחק עד ${new Date(sanction.banUntil).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem' })}.`;
+    }
+    networkHash(address) {
+        const ip = normalizeIp(address);
+        return ip ? createHmac('sha256', this.data.networkKey).update(ip).digest('hex') : null;
+    }
+    networkBanMessage(address) {
+        const key = this.networkHash(address);
+        return key && this.data.networkBans[key] ? 'הגישה למשחק מהרשת הזו נחסמה. ניתן לפנות לצוות לבירור.' : null;
+    }
+    rememberNetwork(userId, address) {
+        const key = this.networkHash(address);
+        if (!key || this.data.networks[userId]?.key === key) return;
+        this.save({ ...this.data, networks: { ...this.data.networks, [userId]: { key, at: this.now() } } });
+    }
+    networkSanction(actor, target, request, protectedIds = []) {
+        if (!staff(actor) || !target || actor.id === target.id || level(actor) <= level(target)) {
+            throw Error('אין לכם הרשאה לטפל בשחקן הזה.');
+        }
+        const { action, reason, confirmed } = request || {};
+        if (!['ipban', 'ipunban'].includes(action) || typeof reason !== 'string' || !reason.trim() || reason.length > 300) {
+            throw Error('בחרו פעולה והזינו סיבה.');
+        }
+        const key = action === 'ipunban' ? this.data.sanctions[target.id]?.ipBanKey : this.data.networks[target.id]?.key;
+        if (!key) throw Error('אין כתובת רשת שמורה לפעולה הזו. על השחקן להתחבר לאחר עדכון המערכת.');
+        if (action === 'ipban') {
+            if (confirmed !== true) throw Error('יש לאשר שההרחקה חלה גם על משתמשים אחרים באותה רשת.');
+            if ([actor.id, ...protectedIds].some(id => id !== target.id && this.data.networks[id]?.key === key)) {
+                throw Error('אי אפשר לחסום כתובת רשת שמשותפת לאיש צוות אחר. השתמשו בהרחקת חשבון רגילה.');
+            }
+            if (this.data.networkBans[key]) throw Error('כתובת הרשת הזו כבר חסומה.');
+        } else if (!this.data.networkBans[key]) throw Error('לא נמצאה הרחקת IP פעילה.');
+        const networkBans = { ...this.data.networkBans };
+        const audit = { id: randomUUID(), actor: actor.username, actorId: actor.id, target: target.username,
+            targetId: target.id, action, until: action === 'ipban' ? -1 : 0, reason: reason.trim(), at: this.now() };
+        const sanctions = { ...this.data.sanctions };
+        if (action === 'ipban') {
+            networkBans[key] = { targetId: target.id, actorId: actor.id, reason: reason.trim(), at: this.now() };
+            sanctions[target.id] = { ...sanctions[target.id], banUntil: -1, ipBanKey: key };
+        } else delete networkBans[key];
+        this.save({ ...this.data, networkBans, sanctions, actions: [...this.data.actions, audit] });
+        return sanctions[target.id];
     }
     chat(user, room, message) {
         if (this.banMessage(user.id)) throw Error(this.banMessage(user.id));
@@ -97,6 +141,26 @@ class Moderation {
         if (!this.data.reports.some(report => report.id === id)) throw Error('הדיווח לא נמצא.');
         this.save({ ...this.data, reports: this.data.reports.map(report => report.id === id
             ? { ...report, status: 'resolved', resolvedBy: user.username, resolvedAt: this.now() } : report) });
+    }
+    announcement(user, room, request, recipientCount) {
+        if (!staff(user)) throw Error('הפעולה זמינה לצוות בלבד.');
+        if (!['room', 'all'].includes(request?.scope) || typeof request.message !== 'string'
+            || !request.message.trim() || request.message.length > 500 || typeof request.id !== 'string'
+            || !/^[a-zA-Z0-9_-]{8,80}$/.test(request.id)) throw Error('בחרו נמענים והזינו הודעה עד 500 תווים.');
+        const message = request.message.trim();
+        const previous = this.data.actions.findLast(action => action.action === 'announcement'
+            && action.actorId === user.id && action.requestId === request.id);
+        if (previous) {
+            if (previous.scope !== request.scope || previous.message !== message) throw Error('מזהה השליחה כבר בשימוש.');
+            return { value: previous, replayed: true };
+        }
+        const last = this.data.actions.findLast(action => action.action === 'announcement' && action.actorId === user.id);
+        if (last && this.now() - last.at < 5000) throw Error('המתינו 5 שניות בין הודעות צוות.');
+        const value = { id: randomUUID(), requestId: request.id, action: 'announcement', actorId: user.id,
+            actor: user.username, senderRole: user.isAdmin ? 'admin' : 'moderator',
+            message, scope: request.scope, room, recipientCount, at: this.now() };
+        this.save({ ...this.data, actions: [...this.data.actions, value] });
+        return { value, replayed: false };
     }
     sanction(actor, target, request) {
         if (!staff(actor) || !target || actor.id === target.id || level(actor) <= level(target)) throw Error('אין לכם הרשאה לטפל בשחקן הזה.');

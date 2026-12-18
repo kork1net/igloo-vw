@@ -17,8 +17,11 @@ async function client(auth) {
     try {
         const account = await client({ account: true });
         const result = await new Promise(resolve => account.emit('auth:register', { username: 'EmojiTester', password: 'emoji-test-123' }, resolve));
-        assert.equal(result.ok, true); account.disconnect();
-        const sender = await client({ token: result.token }), neighbor = await client({ token: result.token }), otherRoom = await client({ token: result.token, room: 'Shop' });
+        assert.equal(result.ok, true);
+        const register = username => new Promise(resolve => account.emit('auth:register', { username, password: 'emoji-test-123' }, resolve));
+        const nearbyAccount = await register('EmojiNeighbor'), elsewhereAccount = await register('EmojiElsewhere');
+        assert.equal(nearbyAccount.ok, true); assert.equal(elsewhereAccount.ok, true); account.disconnect();
+        const sender = await client({ token: result.token }), neighbor = await client({ token: nearbyAccount.token }), otherRoom = await client({ token: elsewhereAccount.token, room: 'Shop' });
         const own = [], nearby = [], elsewhere = [], chat = [];
         sender.on('playerEmoji', data => own.push(data)); neighbor.on('playerEmoji', data => nearby.push(data));
         otherRoom.on('playerEmoji', data => elsewhere.push(data)); neighbor.on('chatMessage', data => chat.push(data));

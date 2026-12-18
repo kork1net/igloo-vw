@@ -54,7 +54,7 @@ export function mountModal(scene, overlay, dismiss, ownerKey = 'adminModal') {
     scene.player.isMoving = false;
     scene.pendingTransition = null;
     Object.values(scene.player.cursors || {}).forEach(key => key.reset?.());
-    const close = (animate = true) => closeHtmlWindow(overlay, () => {
+    const close = (animate = true, onClosed) => closeHtmlWindow(overlay, () => {
         scene.events.off('shutdown', shutdown);
         state.layers = state.layers.filter(entry => entry !== layer);
         if (scene[ownerKey] === overlay) {
@@ -67,6 +67,7 @@ export function mountModal(scene, overlay, dismiss, ownerKey = 'adminModal') {
         const top = state.layers.at(-1)?.overlay;
         if (target?.isConnected && !target.closest('[inert]') && (!top || top.contains(target))) target.focus();
         if (top) scene.input.keyboard.enabled = false;
+        onClosed?.();
     }, animate);
     const shutdown = () => close(false);
     scene.events.once('shutdown', shutdown);

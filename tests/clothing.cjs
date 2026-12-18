@@ -181,6 +181,7 @@ try {
         require: name => name === 'socket.io' ? { Server }
         : name === './hosting.cjs' ? require('./helpers/hosting-memory.cjs')
         : name === './moderation.cjs' ? require('./helpers/moderation-memory.cjs')
+        : name === './client-ip.cjs' ? require('../server/client-ip.cjs')
         : name === '../shared/collision.js' ? require('../shared/collision.js')
         : name === '../shared/square.json' ? require('../shared/square.json')
         : name === './snow-game.cjs' ? require('../server/snow-game.cjs')

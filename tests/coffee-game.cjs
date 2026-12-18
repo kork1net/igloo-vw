@@ -123,8 +123,8 @@ const request = (socket, name, data) => new Promise((resolve, reject) =>
     const registered = await request(account, 'auth:register', { username: 'CoffeeTest', password: 'test-password-123' });
     const wrongRoom = client({ token: registered.token, room: 'Game' }); await event(wrongRoom, 'currentPlayers');
     assert.equal((await request(wrongRoom, 'coffee:start', {})).ok, false);
-    const cafe = client({ token: registered.token, room: 'Cafe' }); await event(cafe, 'currentPlayers');
     assert.equal((await request(wrongRoom, 'cafe:secretCup', {})).ok, false);
+    const cafe = client({ token: registered.token, room: 'Cafe' }); await event(cafe, 'currentPlayers');
     const secret = await request(cafe, 'cafe:secretCup', {});
     assert.equal(secret.ok, true);
     assert.equal(secret.secretReward.claimed, true);

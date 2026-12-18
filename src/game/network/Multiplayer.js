@@ -12,6 +12,7 @@ import { playChatSound, silenceChatSound } from '../ui/ChatSound';
 import { createMinigameBadge } from '../objects/MinigameBadge';
 import { showPendingAdminGift } from '../ui/AdminGrants';
 import { receiveTradeState, closeTradeWindow } from '../ui/TradeWindow';
+import { receiveStaffAnnouncement, showNextStaffAnnouncement } from '../ui/StaffAnnouncement';
 
 class RemotePlayer {
     constructor(scene, data) {
@@ -233,6 +234,10 @@ export default class Multiplayer {
     }
 
     connect() {
+        this.scene.events.once('create', () => {
+            this.scene.staffAnnouncementClosing = false;
+            showNextStaffAnnouncement(this.scene);
+        });
         this.onVisibilityChange = () => { silenceChatSound(this.scene.sound); this.syncVisibility(); };
         document.addEventListener('visibilitychange', this.onVisibilityChange);
         this.socket = io(SERVER_URL, {
@@ -250,6 +255,7 @@ export default class Multiplayer {
             this.leaveAccount();
         });
         this.socket.on('moderation:notice', data => this.scene.showItemNotice(data.message));
+        this.socket.on('staff:announcement', data => receiveStaffAnnouncement(this.scene, data));
         this.socket.on('staff:notification', data => {
             this.scene.staffButton?.setText(`צוות (${data.openCount})`);
         });
@@ -449,6 +455,8 @@ export default class Multiplayer {
 
     leaveAccount() {
         saveToken(null);
+        this.scene.registry.remove('staffAnnouncements');
+        this.scene.registry.remove('seenStaffAnnouncements');
         this.scene.registry.remove('auth');
         this.scene.registry.remove('inventory');
         this.scene.scene.start('MainMenu');

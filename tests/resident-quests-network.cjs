@@ -39,7 +39,7 @@ async function room(token, room) {
     const account = client({ account: true }); await event(account, 'connect');
     const registered = await request(account, 'auth:register', { username: 'QuestNetwork', password: 'test-password-123' });
     const admin = await request(account, 'auth:register', { username: 'Koko', password: 'test-password-123' });
-    const manager = await room(admin.token, 'Game');
+    let manager = await room(admin.token, 'Game');
     let square = await room(registered.token, 'Game');
     assert.equal((await request(square, 'admin:quests', { residentId: 'leo' })).ok, false);
     assert.equal((await request(square, 'admin:saveQuest', { residentId: 'leo', chainId: 'leo-welcome' })).ok, false);
@@ -60,7 +60,8 @@ async function room(token, room) {
     assert.equal((await request(manager, 'quest:adminComplete', { chainId: 'lost-delivery', stepId: 'parcels' })).ok, false);
     await request(manager, 'quest:accept', { chainId: 'leo-welcome' });
     for (const step of require('../shared/leo-quests.json').steps) {
-        const actor = step.residentId === 'leo' ? manager : await room(admin.token, { rani: 'Shop', mia: 'Cafe' }[step.residentId]);
+        manager = await room(admin.token, { leo: 'Game', rani: 'Shop', mia: 'Cafe' }[step.residentId]);
+        const actor = manager;
         assert.equal((await request(actor, 'quest:adminComplete', { chainId: 'leo-welcome', stepId: step.id })).ok, true);
     }
     assert.equal((await request(manager, 'quest:adminComplete', { chainId: 'leo-welcome', stepId: 'ready-for-igloo' })).ok, false);
@@ -88,6 +89,7 @@ async function room(token, room) {
             oldId = item.id; count++;
         }
     }
+    square = await room(registered.token, 'Game');
     const claimed = await request(square, 'quest:claim', { chainId: 'lost-delivery', stepId: 'parcels' });
     assert.equal(claimed.ok, true);
     assert.equal(claimed.inventory.quests['lost-delivery'].residentId, 'rani');

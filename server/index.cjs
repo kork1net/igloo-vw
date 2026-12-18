@@ -6,6 +6,7 @@ const hosting = configureHosting();
 const { buildCatalog } = require('../scripts/item-catalog.cjs');
 const { Accounts, AccountError, handleAccountSocket } = require('./accounts.cjs');
 const accounts = new Accounts(hosting.accountsFile);
+const { clientIp } = require('./client-ip.cjs');
 const { Moderation, staff } = require('./moderation.cjs');
 const moderation = new Moderation(hosting.dataDirectory
     ? require('node:path').join(hosting.dataDirectory, 'moderation.json')
@@ -79,7 +80,21 @@ function pushInventory(user) {
 }
 
 io.on('connection', (socket) => {
+    const address = clientIp(socket);
+    socket.data ||= {};
+    socket.data.clientIp = address;
     if (socket.handshake.auth?.account === true) {
+        socket.use((packet, next) => {
+            if (['auth:register', 'auth:login', 'auth:resume'].includes(packet[0])) {
+                const denied = moderation.networkBanMessage(address);
+                if (denied) {
+                    const reply = packet.at(-1);
+                    if (typeof reply === 'function') reply({ ok: false, error: denied });
+                    return;
+                }
+            }
+            next();
+        });
         socket.on('blog:author', (request, reply) => {
             if (typeof reply !== 'function') return;
             const post = require('../shared/blog-posts.json').posts.find(post => post.published === true && post.id === request?.postId);
@@ -95,6 +110,7 @@ io.on('connection', (socket) => {
         handleAccountSocket(socket, accounts, user => {
             const banned = moderation.banMessage(user.id);
             if (banned) throw new AccountError(banned);
+            moderation.rememberNetwork(user.id, address);
             return inventories.snapshot(user, getCatalog());
         });
         return;
@@ -106,9 +122,19 @@ io.on('connection', (socket) => {
         socket.disconnect(true);
         return;
     }
-    if (moderation.banMessage(user.id)) {
-        socket.emit('accessDenied', { message: moderation.banMessage(user.id) });
+    const denied = moderation.networkBanMessage(address) || moderation.banMessage(user.id);
+    if (denied) {
+        socket.emit('accessDenied', { message: denied });
         socket.disconnect(true); return;
+    }
+    try { moderation.rememberNetwork(user.id, address); }
+    catch { socket.emit('accessDenied', { message: 'לא ניתן לשמור את החיבור. נסו שוב בעוד רגע.' }); socket.disconnect(true); return; }
+    // The newest world connection owns the account, including on room changes.
+    for (const previous of [...players.values()]) {
+        if (previous.userId !== user.id) continue;
+        const oldSocket = io.sockets.sockets.get(previous.id);
+        oldSocket?.emit('accessDenied', { message: 'החשבון התחבר במקום אחר, ולכן החיבור הזה נסגר.' });
+        oldSocket?.disconnect(true);
     }
     socket.use((packet, next) => {
         if (!accounts.authenticate(token)) {
@@ -158,16 +184,39 @@ io.on('connection', (socket) => {
     socket.on('staff:resolve', staffRequest((actor, request) => {
         moderation.resolve(actor, request?.id); notifyStaff(); return {};
     }));
+    socket.on('staff:announce', staffRequest((actor, request) => {
+        const recipients = [...players.values()].filter(player => request?.scope === 'all' || player.room === room);
+        const result = moderation.announcement(actor, room, request, recipients.length);
+        if (!result.replayed) {
+            const message = result.value;
+            const profile = inventories.snapshot(actor, getCatalog());
+            const payload = { id: message.id, sender: message.actor, role: message.senderRole,
+                message: message.message, at: message.at,
+                appearance: { gender: actor.gender, equipped: profile.equipped } };
+            for (const player of recipients) io.to(player.id).emit('staff:announcement', payload);
+        }
+        return { announcementId: result.value.id, recipientCount: result.value.recipientCount };
+    }));
     socket.on('staff:sanction', staffRequest((actor, request) => {
         const target = accounts.findUser(request?.username);
-        const sanction = moderation.sanction(actor, target, request);
+        const sanction = ['ipban', 'ipunban'].includes(request?.action)
+            ? moderation.networkSanction(actor, target, request,
+                [...accounts.users.values()].map(user => accounts.findUser(user.username)).filter(staff).map(user => user.id))
+            : moderation.sanction(actor, target, request);
         io.to(`user:${target.id}`).emit('moderation:notice', { message: request.action === 'mute'
             ? 'הצ׳אט שלכם הושתק על ידי הצוות.' : request.action === 'unmute' ? 'ההשתקה שלכם בוטלה.' : 'מצב ההרחקה עודכן.' });
-        if (request.action === 'ban') {
+        if (request.action === 'ban' || request.action === 'ipban') {
             trades.cancelForUser(target.id);
             accounts.revokeUserSessions(target.id);
             io.to(`user:${target.id}`).emit('accessDenied', { message: moderation.banMessage(target.id) });
             io.in(`user:${target.id}`).disconnectSockets(true);
+            if (request.action === 'ipban') for (const player of [...players.values()]) {
+                const connection = io.sockets.sockets.get(player.id);
+                const networkDenied = moderation.networkBanMessage(connection?.data.clientIp);
+                if (!networkDenied) continue;
+                trades.cancelForUser(player.userId); accounts.revokeUserSessions(player.userId);
+                connection?.emit('accessDenied', { message: networkDenied }); connection?.disconnect(true);
+            }
         }
         return { sanction };
     }));

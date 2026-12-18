@@ -55,8 +55,11 @@ export function openSanctions(scene, username) {
     if (scene.sanctionModal) return;
     const view = panel(scene, `ניהול שחקן - ${username}`, 'sanctionModal');
     const form = document.createElement('form'); form.className = 'moderation-form';
-    form.innerHTML = `<label>פעולה<select name="action"><option value="mute">השתקה בצ׳אט</option><option value="unmute">ביטול השתקה</option><option value="ban">הרחקה מהמשחק</option><option value="unban">ביטול הרחקה</option></select></label>
+    form.innerHTML = `<label>פעולה<select name="action"><option value="mute">השתקה בצ׳אט</option><option value="unmute">ביטול השתקה</option><option value="ban">הרחקה מהמשחק</option><option value="unban">ביטול הרחקה</option><option value="ipban">BAN-IP - הרחקת רשת לצמיתות</option><option value="ipunban">ביטול BAN-IP</option></select></label>
         <label class="moderation-duration">משך זמן<select name="minutes"></select></label>
+        <div class="moderation-ip-notice" hidden><p>חסימה קבועה לפי כתובת הרשת האחרונה של השחקן. היא עלולה לחסום גם בני בית אחרים. כתובת אחרת או VPN יכולים לעקוף חסימת רשת; החשבון עצמו יורחק גם הוא לצמיתות.</p>
+            <label><input type="checkbox" name="confirmIp" /> אני מאשר/ת את חסימת הרשת המשותפת</label></div>
+        <p class="moderation-ip-unban" hidden>פעולה זו מסירה רק את חסימת הרשת. כדי לאפשר גם את החשבון שנחסם, בטלו בנפרד את ההרחקה הרגילה.</p>
         <label>סיבה<input name="reason" required maxlength="300" /></label>
         <button class="moderation-button" type="submit">ביצוע</button>`;
     for (const duration of config.durations) {
@@ -64,12 +67,18 @@ export function openSanctions(scene, username) {
         const option = text('option', duration.label); option.value = duration.minutes; form.elements.minutes.append(option);
     }
     form.elements.action.addEventListener('change', () => {
-        form.querySelector('.moderation-duration').hidden = form.elements.action.value.startsWith('un');
+        const action = form.elements.action.value;
+        form.querySelector('.moderation-duration').hidden = !['mute', 'ban'].includes(action);
+        form.querySelector('.moderation-ip-notice').hidden = action !== 'ipban';
+        form.querySelector('.moderation-ip-unban').hidden = action !== 'ipunban';
+        form.elements.confirmIp.required = action === 'ipban';
+        form.elements.confirmIp.checked = false;
     });
     form.addEventListener('submit', event => {
         event.preventDefault();
         view.request('staff:sanction', { username, action: form.elements.action.value,
-            minutes: Number(form.elements.minutes.value), reason: form.elements.reason.value }, () => {
+            minutes: Number(form.elements.minutes.value), reason: form.elements.reason.value,
+            confirmed: form.elements.confirmIp.checked }, () => {
             view.status.textContent = 'הפעולה נשמרה.'; scene.sound.play('wood-tap-ui');
         });
     });
@@ -88,6 +97,24 @@ export function openStaffInbox(scene) {
         management.innerHTML = `<label>ניהול שחקן לפי שם<input name="username" required maxlength="20" /></label><button class="moderation-button" type="submit">פתיחת פעולות</button>`;
         management.addEventListener('submit', event => { event.preventDefault(); openSanctions(scene, management.elements.username.value.trim()); });
         view.body.append(management);
+        const announcement = document.createElement('form'); announcement.className = 'moderation-form staff-announcement-form';
+        announcement.innerHTML = `<h3>הודעה לשחקנים</h3>
+            <label>למי לשלוח?<select name="scope"><option value="room">לכל השחקנים בחדר הנוכחי</option><option value="all">לכל השחקנים במשחק</option></select></label>
+            <label>תוכן ההודעה<textarea name="message" required maxlength="500" rows="4" placeholder="כתבו את ההודעה שתופיע בחלון לשחקנים"></textarea></label>
+            <button class="moderation-button" type="submit">שליחת הודעה</button>`;
+        let announcementRequest;
+        announcement.addEventListener('submit', event => {
+            event.preventDefault();
+            const message = announcement.elements.message.value.trim(), scope = announcement.elements.scope.value;
+            if (!announcementRequest || announcementRequest.message !== message || announcementRequest.scope !== scope) {
+                announcementRequest = { id: crypto.randomUUID(), message, scope };
+            }
+            view.request('staff:announce', announcementRequest, result => {
+                announcement.elements.message.value = ''; announcementRequest = null;
+                view.status.textContent = `ההודעה נשלחה ל-${result.recipientCount} שחקנים.`;
+            });
+        });
+        view.body.append(announcement);
         if (scene.registry.get('auth')?.user?.isAdmin) {
             const roles = document.createElement('form'); roles.className = 'moderation-form';
             roles.innerHTML = `<h3>מינוי מפקחים</h3><label>שם השחקן<input name="username" required maxlength="20" /></label>
@@ -121,8 +148,10 @@ export function openStaffInbox(scene) {
         if (!current.reports.length) reports.append(text('p', 'אין עדיין דיווחים.'));
         view.body.append(reports);
         const history = document.createElement('details'); history.append(text('summary', 'פעולות צוות אחרונות'));
-        const names = { mute: 'השתקה', unmute: 'ביטול השתקה', ban: 'הרחקה', unban: 'ביטול הרחקה' };
-        for (const action of current.actions) history.append(text('p', `${action.actor} - ${names[action.action]} - ${action.target}: ${action.reason}`));
+        const names = { mute: 'השתקה', unmute: 'ביטול השתקה', ban: 'הרחקה', unban: 'ביטול הרחקה', ipban: 'BAN-IP', ipunban: 'ביטול BAN-IP' };
+        for (const action of current.actions) history.append(text('p', action.action === 'announcement'
+            ? `${action.actor} - הודעה ${action.scope === 'all' ? 'לכל המשחק' : 'לחדר'}: ${action.message}`
+            : `${action.actor} - ${names[action.action]} - ${action.target}: ${action.reason}`));
         view.body.append(history);
     };
     refresh();

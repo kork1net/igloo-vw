@@ -51,7 +51,8 @@ function request(socket, name, data) {
     manager.emit('chatMessage', 'hidden');
     manager.emit('playerEmoji', { emoji: 0 });
     await request(manager, 'inventory:equip', { itemId: 'hat/green-hat1', equip: true });
-    const late = client({ token: ordinary.token, room: 'Game' });
+    const lateAuth = await register('LateObserver');
+    const late = client({ token: lateAuth.token, room: 'Game' });
     const snapshot = await event(late, 'currentPlayers');
     assert.equal(snapshot[manager.id], undefined);
     const seen = event(manager, 'playerMoved');
@@ -62,13 +63,13 @@ function request(socket, name, data) {
     const hiddenShop = client({ token: admin.token, room: 'Shop' });
     const ownShop = await event(hiddenShop, 'currentPlayers');
     assert.equal(ownShop[hiddenShop.id].vanished, true, 'Vanish survives room changes');
-    const shopObserver = client({ token: ordinary.token, room: 'Shop' });
+    const shopObserverAuth = await register('ShopObserver');
+    const shopObserver = client({ token: shopObserverAuth.token, room: 'Shop' });
     assert.equal((await event(shopObserver, 'currentPlayers'))[hiddenShop.id], undefined);
-    const joined = event(observer, 'playerJoined');
+    const joined = event(shopObserver, 'playerJoined');
     assert.equal((await request(hiddenShop, 'admin:vanish', { active: false })).ok, true);
     const restored = await joined;
-    assert.equal(restored.id, manager.id);
-    assert.ok(Math.abs(restored.x - 720) < 0.001);
+    assert.equal(restored.id, hiddenShop.id);
     assert.equal(restored.equipped.hat, 'hat/green-hat1');
     assert.equal(restored.vanished, false);
     console.log('PASS: admin-only vanish, no movement/equipment/chat/emoji leaks, late joins, observation, room transitions and restoration');

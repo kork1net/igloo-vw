@@ -133,12 +133,7 @@ const peers = [];
     await send('Emulation.clearDeviceMetricsOverride');
     await sleep(700);
     await assertPanelBelowNavigation();
-    assert.equal(await evaluate(`(() => {
-        const button = document.querySelector('.site-navigation [data-view=play]');
-        const icon = button.querySelector('svg').getBoundingClientRect();
-        const label = button.querySelector('span').getBoundingClientRect();
-        return icon.right <= label.left;
-    })()`), true, 'Navigation icons must sit to the left of their labels');
+    assert.equal(await evaluate('document.querySelectorAll(".site-navigation button svg, .site-navigation button img").length'), 0);
     assert.equal(await evaluate('document.querySelector(".main-menu-shop").hidden'), true);
     assert.equal(await evaluate('document.querySelector(".account-layout").hidden'), false);
     await evaluate('document.querySelector("[data-view=shop]").click()');
@@ -303,6 +298,25 @@ const peers = [];
         await until(`document.querySelector('[data-moderation-owner=staffModal] .moderation-status').textContent.includes('עודכנה')`);
         const peerRole = await request(accountPeer, 'auth:resume', auth.token);
         assert.equal(peerRole.user.isModerator, true); assert.equal(peerRole.inventory.unlimitedItems, false);
+        await evaluate(`(() => {
+            const form = document.querySelector('.staff-announcement-form');
+            form.elements.scope.value = 'all'; form.elements.message.value = 'Browser <img src=x> announcement'; form.requestSubmit();
+        })()`);
+        await until('!!document.querySelector(".staff-announcement-screen")');
+        assert.equal(await evaluate('document.querySelector("#staff-announcement-title").textContent'), 'המנהל ReleaseTester מוסר:');
+        assert.equal(await evaluate('document.querySelector(".staff-announcement-message").textContent'), 'Browser <img src=x> announcement');
+        assert.equal(await evaluate('document.querySelectorAll(".staff-announcement-message img").length'), 0);
+        assert.equal(await evaluate('document.querySelector(".staff-announcement-avatar")?.getAttribute("aria-label")'), 'ReleaseTester');
+        assert.equal(await evaluate('document.querySelector(".staff-announcement-avatar").getBoundingClientRect().height > 0'), true);
+        assert.equal(await evaluate('document.querySelectorAll(".staff-announcement-label").length'), 0);
+        assert.equal(await evaluate('document.querySelector(".staff-announcement-badge")?.getAttribute("aria-label")'), 'מנהל');
+        assert.equal((await request(peer, 'staff:announce', { id: 'browser-mod-announcement', scope: 'room', message: 'Second announcement' })).ok, true);
+        await evaluate('document.querySelector(".staff-announcement-screen [data-quest-action=close]").click()');
+        await until(`document.querySelector('.staff-announcement-message')?.textContent === 'Second announcement'`);
+        assert.equal(await evaluate('document.querySelector("#staff-announcement-title").textContent'), 'המפקח BrowserPeer מוסר:');
+        assert.equal(await evaluate('document.querySelector(".staff-announcement-badge")?.getAttribute("aria-label")'), 'מפקח');
+        await evaluate('document.querySelector(".staff-announcement-screen [data-quest-action=close]").click()');
+        await until('!document.querySelector(".staff-announcement-screen")');
         await evaluate(`document.querySelector('[data-moderation-owner=staffModal] .resident-close').click()`);
         await until('!document.querySelector("[data-moderation-owner=staffModal]")');
         await sleep(400);
@@ -324,6 +338,17 @@ const peers = [];
         assert.equal(await evaluate(`document.querySelectorAll('.moderation-report img').length`), 0);
         await evaluate(`Array.from(document.querySelectorAll('.moderation-report button')).find(b => b.textContent.includes('פעולות')).click()`);
         await until('!!document.querySelector("[data-moderation-owner=sanctionModal]")');
+        assert.deepEqual(await evaluate(`(() => {
+            const form = document.querySelector('[data-moderation-owner=sanctionModal] form');
+            form.elements.action.value = 'ipban'; form.elements.action.dispatchEvent(new Event('change'));
+            form.elements.reason.value = 'IP action UI check';
+            const result = { durationHidden: form.querySelector('.moderation-duration').hidden,
+                warningVisible: !form.querySelector('.moderation-ip-notice').hidden,
+                rejectsMissingConfirmation: !form.checkValidity() };
+            form.elements.confirmIp.checked = true; result.acceptsConfirmation = form.checkValidity();
+            form.elements.action.value = 'mute'; form.elements.action.dispatchEvent(new Event('change'));
+            return result;
+        })()`), { durationHidden: true, warningVisible: true, rejectsMissingConfirmation: true, acceptsConfirmation: true });
         await evaluate(`(() => {
             const form = document.querySelector('[data-moderation-owner=sanctionModal] form');
             form.elements.reason.value = 'browser moderation test'; form.requestSubmit();
