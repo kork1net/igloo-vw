@@ -175,6 +175,22 @@ html, body {
 }
 .account-panel label { display: block; font-size: 15px; font-weight: bold; margin-bottom: 14px; }
 .account-panel [hidden] { display: none; }
+.account-legal { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 20px; margin-top: 10px; }
+.account-panel .account-legal button { padding: 5px 2px; border: 0; background: transparent; color: #416582; font: 500 12px Rubik, Arial, sans-serif; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.account-panel .account-legal button:hover { color: #173f68; }
+.legal-document { box-sizing: border-box; width: min(760px, calc(100% - 36px)); max-height: min(85dvh, 800px); padding: 24px; color: #17324d; font: 16px/1.8 Rubik, Arial, sans-serif; }
+.legal-document[open] { display: flex; flex-direction: column; }
+.legal-document::backdrop { background: #12304c88; }
+.legal-document header { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-shrink: 0; }
+.legal-document h2 { margin: 0; font-size: 24px; }
+.legal-document-close { padding: 0; border: 0; background: transparent; cursor: pointer; flex-shrink: 0; }
+.legal-document-close img { display: block; width: 36px; height: auto; image-rendering: pixelated; }
+.legal-document-close:hover { scale: 1.08; }
+.legal-document-notice { font-size: 13px; color: #79551b; margin: 8px 0 14px; flex-shrink: 0; }
+.legal-document article { overflow-y: auto; min-height: 0; overscroll-behavior: contain; padding: 0 8px; scrollbar-width: thin; }
+.legal-document article p { margin: 0 0 12px; white-space: pre-line; }
+.legal-document h3 { font-size: 19px; margin: 20px 0 8px; }
+.legal-document article a { color: #205d99; overflow-wrap: anywhere; }
 .account-panel input {
     display: block; box-sizing: border-box; width: 100%; padding: 11px 12px;
     margin-top: 7px; border: 1px solid #b6cddd; border-radius: 9px;

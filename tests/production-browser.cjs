@@ -68,6 +68,18 @@ const peers = [];
     };
     await send('Page.navigate', { url: origin });
     await until('!!document.querySelector(".account-panel")');
+    for (const kind of ['rules', 'privacy']) {
+        await evaluate(`document.querySelector('[data-document="${kind}"]').click()`);
+        await until('!!document.querySelector(".legal-document[open]")');
+        assert.equal(await evaluate('document.querySelector(".legal-document").matches(":modal")'), true);
+        assert.ok(await evaluate('document.querySelector(".legal-document article").textContent.includes("גיל 5")'));
+        assert.ok(await evaluate('document.querySelector(".legal-document-notice").textContent.includes("טיוטה")'));
+        assert.equal(await evaluate('document.querySelectorAll(".legal-document script").length'), 0);
+        await evaluate('document.querySelector(".legal-document-close").click()');
+        await until('!document.querySelector(".legal-document")');
+        assert.equal(await evaluate('document.activeElement.dataset.document'), kind);
+    }
+    console.log('PASS: login rules/privacy buttons, draft documents, native modal, close and focus restoration');
     await evaluate(`document.querySelector('[data-mode="register"]').click()`);
     await sleep(650);
     await evaluate(`

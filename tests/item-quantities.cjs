@@ -48,12 +48,15 @@ try {
     } finally { fs.renameSync = rename; }
     assert.deepEqual([store.snapshot(b, catalog), store.snapshot(a, catalog)], before);
     const glasses = 'accessory/black-sun-glasses', green = 'shirt/green-shirt';
+    const rewardIndex = chain.steps.findIndex(step => step.itemReward === glasses);
+    assert.ok(rewardIndex >= 0);
     const profile = store.load(b);
     store.persist(b, { ...profile, items: [...profile.items, glasses, green],
         purchasedItems: [shirt, green], quests: { [chain.id]: {
-            started: true, claimed: 3, claimedIds: chain.steps.slice(0, 3).map(step => step.id)
+            started: true, claimed: rewardIndex, claimedIds: chain.steps.slice(0, rewardIndex).map(step => step.id)
         } } });
-    store.claimQuest(b, chain.id, chain.steps[3].id, catalog);
+    store.equip(b, shirt, true, catalog);
+    store.claimQuest(b, chain.id, chain.steps[rewardIndex].id, catalog);
     assert.equal(store.snapshot(b, catalog).quantities[glasses], 2);
     assert.equal(store.snapshot(b, catalog).maxItemQuantity, 20);
     const capUser = { id: 'capped', username: 'Capped' };
@@ -73,9 +76,9 @@ try {
     store.persist(capUser, { ...store.load(capUser), items: [white, shirt, green, glasses],
         quantities: { [white]: 1, [shirt]: 20, [green]: 1, [glasses]: 20 },
         equipped: { bodyColor: white, shirt }, purchasedItems: [shirt, green],
-        quests: { [chain.id]: { started: true, claimed: 3, claimedIds: chain.steps.slice(0, 3).map(step => step.id) } } });
+        quests: { [chain.id]: { started: true, claimed: rewardIndex, claimedIds: chain.steps.slice(0, rewardIndex).map(step => step.id) } } });
     const cappedQuest = store.snapshot(capUser, catalog);
-    assert.throws(() => store.claimQuest(capUser, chain.id, chain.steps[3].id, catalog), /20/);
+    assert.throws(() => store.claimQuest(capUser, chain.id, chain.steps[rewardIndex].id, catalog), /20/);
     assert.deepEqual(store.snapshot(capUser, catalog), cappedQuest);
     console.log('PASS: legacy migration, duplicate ownership, multi-copy/same-item trades, last-copy unequip, unlimited admins, repeat purchases, reward copies, persistence and rollback');
     console.log('PASS: 20-copy cap on purchases, quest rewards and trades; rejected acquisitions preserve balances, progress and both inventories');

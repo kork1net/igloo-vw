@@ -4,6 +4,7 @@ import registration from '../../../shared/registration.json';
 import rooms from '../../../shared/rooms.json';
 import { getClothingItem } from '../items/Clothing';
 import { createSnowOverlay } from '../ui/Snow';
+import { openLegalDocument } from '../ui/LegalDocuments';
 
 export class MainMenu extends Scene {
     constructor() { super('MainMenu'); }
@@ -46,7 +47,11 @@ export class MainMenu extends Scene {
                     <label><input type="radio" name="gender" value="male" checked /> זכר</label>
                     <label><input type="radio" name="gender" value="female" /> נקבה</label>
                 </fieldset>
-            </aside></div>`;
+            </aside></div>
+            <nav class="account-legal" aria-label="מידע על המשחק">
+                <button type="button" data-document="rules">כללי המשחק</button>
+                <button type="button" data-document="privacy">מדיניות פרטיות</button>
+            </nav>`;
         // Keep form text at browser resolution, independent of the pixel-art zoom.
         const overlay = document.createElement('div');
         overlay.className = 'account-screen';
@@ -60,6 +65,9 @@ export class MainMenu extends Scene {
         const status = root.querySelector('.account-status');
         const submit = root.querySelector('.account-submit');
         const tabs = [...root.querySelectorAll('[data-mode]')];
+        root.querySelectorAll('[data-document]').forEach(button => {
+            button.addEventListener('click', () => openLegalDocument(this, button.dataset.document, button));
+        });
         const controller = new AbortController();
         let active = true;
         let busy = false;

@@ -65,7 +65,7 @@ try {
     const withoutShirt = { ...catalog, items: catalog.items.filter(item => item.id !== shirt) };
     assert.equal(store.snapshot(user, withoutShirt).equipped.shirt, null);
     assert.equal(store.snapshot(user, catalog).equipped.shirt, shirt);
-    assert.equal(store.shopCatalog(catalog).length, 32);
+    assert.equal(store.shopCatalog(catalog).length, 34);
     assert.ok(store.shopCatalog(catalog).some(item => item.id === 'shirt/red-shirt--pink' && item.price === 35));
     for (const suffix of ['', '--green', '--blue', '--black', '--pink']) {
         const id = `shirt/simple-red-shirt${suffix}`;
@@ -99,7 +99,7 @@ try {
     store.purchase(hairBuyer, shopHair[0].id, catalog, 'hair');
     assert.ok(store.snapshot(hairBuyer, catalog).items.includes(shopHair[0].id));
     assert.equal(store.snapshot(hairBuyer, catalog).currency, economy.startingCurrency - economy.hairPrice);
-    const premiumItems = ['shirt/black-shirt', 'shirt/simple-red-shirt--black',
+    const premiumItems = ['shirt/red-dress--white', 'shirt/red-dress--black', 'shirt/black-shirt', 'shirt/simple-red-shirt--black',
         'pants/blue-jeans--black', 'pants/blue-shorts--black'];
     for (const item of store.shopCatalog(catalog)) {
         assert.equal(item.price, premiumItems.includes(item.id) ? 55 : 35);

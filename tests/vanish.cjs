@@ -32,8 +32,13 @@ function request(socket, name, data) {
     const admin = await register('Koko'), ordinary = await register('Observer');
     assert.equal(admin.user.isAdmin, true);
     const observer = client({ token: ordinary.token, room: 'Game' }); await event(observer, 'currentPlayers');
-    const manager = client({ token: admin.token, room: 'Game' }); await event(manager, 'currentPlayers');
+    const manager = client({ token: admin.token, room: 'Game' });
+    const initial = await event(manager, 'currentPlayers');
+    assert.equal(initial[manager.id].vanished, true);
     assert.equal((await request(observer, 'admin:vanish', { active: true })).ok, false);
+    const visible = event(observer, 'playerJoined');
+    assert.equal((await request(manager, 'admin:vanish', { active: false })).ok, true);
+    assert.equal((await visible).id, manager.id);
     const left = event(observer, 'playerLeft');
     assert.equal((await request(manager, 'admin:vanish', { active: true })).ok, true);
     assert.equal(await left, manager.id);
