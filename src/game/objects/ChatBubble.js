@@ -24,6 +24,7 @@ export function showChatMessage(owner, message) {
 
     const bubbleWidth = Math.ceil((bubbleText.width + 28) / 2) * 2;
     const bubbleHeight = Math.ceil((bubbleText.height + 20) / 2) * 2;
+    owner.bubbleHeight = bubbleHeight;
 
     const bubbleBackground = owner.scene.add.graphics();
     const fillColor = isAdmin ? adminStyle.bubbleFill : owner.chatBubbleFill ?? 0xffffff;

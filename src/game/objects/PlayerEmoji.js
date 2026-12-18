@@ -14,14 +14,30 @@ export function showPlayerEmoji(owner, index) {
     const scene = owner.scene;
     const image = scene.add.image(0, 0, 'emojis', String(index)).setDepth(21).setScale(1.1);
     image.setData('playerEmoji', index);
-    const motion = { offset: 0 };
-    const update = () => image.setPosition(Math.round(owner.container.x), Math.round(owner.container.y - 84 + motion.offset));
+    const motion = { offset: 0, y: -84 };
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let destination = -84;
+    let positionTween;
+    const update = () => {
+        const target = owner.chatBubble
+            ? Math.min(-84, owner.bubbleOffsetY - owner.bubbleHeight / 2 - image.height * 1.1 / 2 - 12)
+            : -84;
+        if (target !== destination) {
+            destination = target;
+            positionTween?.stop();
+            if (reduced) motion.y = target;
+            else positionTween = scene.tweens.add({ targets: motion, y: target,
+                duration: 300, ease: 'Sine.easeInOut' });
+        }
+        image.setPosition(Math.round(owner.container.x), Math.round(owner.container.y + motion.y + motion.offset));
+    };
     update();
     scene.events.on('postupdate', update);
     const tweens = [];
     let timer;
     const cleanup = () => {
         timer?.remove();
+        positionTween?.stop();
         tweens.forEach(tween => tween.stop());
         scene.events.off('postupdate', update);
         scene.events.off('shutdown', cleanup);
@@ -32,7 +48,6 @@ export function showPlayerEmoji(owner, index) {
     owner.emojiCleanup = cleanup;
     owner.container.once('destroy', cleanup);
     scene.events.once('shutdown', cleanup);
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (!reduced) {
         image.setScale(0.2).setAlpha(0);
         tweens.push(scene.tweens.add({ targets: image, scaleX: 1.1, scaleY: 1.1, alpha: 1,
