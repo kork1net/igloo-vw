@@ -7,6 +7,7 @@ import { ClothingLayers, normalizeEquipment } from '../items/Clothing';
 import { io } from 'socket.io-client';
 import { SERVER_URL, saveToken } from './Auth';
 import { createAdminBadge } from '../objects/AdminBadge';
+import { createModeratorBadge } from '../objects/ModeratorBadge';
 import { playChatSound, silenceChatSound } from '../ui/ChatSound';
 import { createMinigameBadge } from '../objects/MinigameBadge';
 import { showPendingAdminGift } from '../ui/AdminGrants';
@@ -50,6 +51,9 @@ class RemotePlayer {
 
         this.container.add([shadow, this.body, this.nameText]);
         this.adminBadge = createAdminBadge(scene, this.container, data.isAdmin);
+        this.isAdmin = data.isAdmin === true;
+        this.isModerator = data.isModerator === true;
+        this.moderatorBadge = createModeratorBadge(scene, this.container, this.isModerator);
         this.minigameBadge = createMinigameBadge(scene, this.container).setVisible(Boolean(data.minigame));
         this.clothing = new ClothingLayers(scene, this.container, 0, 24, 1, this.body, this.gender);
         this.clothing.setEquipment(this.equipped);
@@ -74,6 +78,9 @@ class RemotePlayer {
         if (Number.isFinite(data.pointsToNextLevel)) this.pointsToNextLevel = data.pointsToNextLevel;
         this.minigameBadge.setVisible(Boolean(data.minigame));
         this.adminBadge.setVisible(data.isAdmin === true);
+        this.isAdmin = data.isAdmin === true;
+        this.isModerator = data.isModerator === true;
+        this.moderatorBadge.setVisible(this.isModerator && !this.isAdmin);
         stylePlayerName(this.nameText, data.isAdmin);
         this.targetX = data.x ?? this.targetX;
         this.targetY = data.y ?? this.targetY;
@@ -156,12 +163,24 @@ export default class Multiplayer {
     }
 
     sendChatMessage(message) {
-        if (typeof message !== 'string') return;
+        if (typeof message !== 'string') return Promise.resolve(false);
         const text = message.trim().slice(0, 100);
-        if (text && this.socket?.connected) {
-            this.socket.emit('chatMessage', text);
-            playChatSound(this.scene);
-        }
+        if (!text || !this.socket?.connected || this.chatSending) return Promise.resolve(false);
+        this.chatSending = true;
+        return new Promise(resolve => {
+            this.socket.timeout(5000).emit('chatMessage', text, (error, result) => {
+                this.chatSending = false;
+                if (!this.scene.sys.isActive()) { resolve(false); return; }
+                if (error || !result?.ok) {
+                    this.lastChatError = result?.error || 'לא ניתן לשלוח את ההודעה כרגע.';
+                    this.scene.showItemNotice(this.lastChatError);
+                    this.scene.sound.play('hurt-sfx'); resolve(false); return;
+                }
+                this.lastChatError = '';
+                this.scene.player.showMessage(result.message);
+                playChatSound(this.scene); resolve(true);
+            });
+        });
     }
 
     sendEmoji(emoji) {
@@ -226,6 +245,19 @@ export default class Multiplayer {
 
         this.socket.on('authRequired', () => this.leaveAccount());
         this.socket.on('accountReset', () => this.leaveAccount());
+        this.socket.on('accessDenied', data => {
+            this.scene.registry.set('accessNotice', data.message);
+            this.leaveAccount();
+        });
+        this.socket.on('moderation:notice', data => this.scene.showItemNotice(data.message));
+        this.socket.on('staff:notification', data => {
+            this.scene.staffButton?.setText(`צוות (${data.openCount})`);
+        });
+        this.socket.on('roleUpdated', data => {
+            this.scene.registry.set('auth', { ...this.scene.registry.get('auth'), user: data.user });
+            this.applyInventory(data.inventory);
+            this.scene.scene.restart();
+        });
         this.socket.on('inventoryUpdated', inventory => this.applyInventory(inventory));
         this.socket.on('trade:state', state => receiveTradeState(this.scene, state));
         this.socket.on('trade:closed', result => closeTradeWindow(this.scene, result));
@@ -261,7 +293,7 @@ export default class Multiplayer {
 
         this.socket.on('currentPlayers', (players) => {
             this.scene.setVanishState(players[this.socket.id]?.vanished === true);
-            this.scene.player.setAdmin(players[this.socket.id]?.isAdmin);
+            this.scene.player.setAdmin(players[this.socket.id]?.isAdmin, players[this.socket.id]?.isModerator);
             this.scene.player.setMinigame(players[this.socket.id]?.minigame);
             for (const [id, data] of Object.entries(players)) {
                 if (id !== this.socket.id) {

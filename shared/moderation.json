@@ -1,0 +1,17 @@
+{
+  "reasons": [
+    { "id": "abuse", "label": "קללות או הטרדה" },
+    { "id": "bullying", "label": "בריונות או איומים" },
+    { "id": "spam", "label": "הצפה או פרסום" },
+    { "id": "cheating", "label": "ניצול תקלה או רמאות" },
+    { "id": "other", "label": "אחר" }
+  ],
+  "durations": [
+    { "minutes": 5, "label": "5 דקות" },
+    { "minutes": 30, "label": "30 דקות" },
+    { "minutes": 60, "label": "שעה" },
+    { "minutes": 1440, "label": "יום" },
+    { "minutes": 10080, "label": "שבוע" },
+    { "minutes": 0, "label": "ללא הגבלת זמן (מנהל בלבד)" }
+  ]
+}

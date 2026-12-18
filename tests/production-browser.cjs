@@ -8,6 +8,7 @@ const { spawn } = require('node:child_process');
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'vw-production-browser-'));
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 let browser, websocket, io;
+const peers = [];
 (async () => {
     const probe = net.createServer();
     await new Promise(resolve => probe.listen(0, resolve));
@@ -17,7 +18,7 @@ let browser, websocket, io;
     Object.assign(process.env, { NODE_ENV: 'production', VW_DATA_DIR: path.join(directory, 'data'),
         VW_PORT: String(port), VW_PUBLIC_URL: origin, VW_ADMIN_IDS: '' });
     const activationSecret = randomBytes(24).toString('hex');
-    if (process.argv.includes('--admin-activation')) Object.assign(process.env, {
+    if (process.argv.includes('--admin-activation') || process.argv.includes('--moderation')) Object.assign(process.env, {
         VW_BOOTSTRAP_ADMIN_USERNAME: 'ReleaseTester', VW_BOOTSTRAP_ADMIN_SECRET: activationSecret
     });
     ({ io } = require('../server/index.cjs'));
@@ -81,7 +82,7 @@ let browser, websocket, io;
     const saved = JSON.parse(fs.readFileSync(path.join(directory, 'data', 'accounts.json'), 'utf8'));
     assert.equal(saved.users[0].username, 'ReleaseTester');
     assert.ok(fs.existsSync(path.join(directory, 'data', 'players', saved.users[0].id + '.json')));
-    if (process.argv.includes('--admin-activation')) {
+    if (process.argv.includes('--admin-activation') || process.argv.includes('--moderation')) {
         await sleep(1600);
         const position = await evaluate(`(() => {
             const r = document.querySelector('#game-container > canvas').getBoundingClientRect();
@@ -111,11 +112,103 @@ let browser, websocket, io;
         assert.equal(await evaluate('!!document.querySelector(".settings-admin-activation")'), false);
         console.log('PASS: owner activates admin through Settings and reconnects with the activated account');
     }
+    if (process.argv.includes('--moderation')) {
+        await evaluate(`document.querySelector('.settings-screen .resident-close').click()`);
+        await until('!document.querySelector(".settings-screen")');
+        const { io: connect } = require('socket.io-client');
+        const connectPeer = async auth => {
+            const peer = connect(origin, { auth, transports: ['websocket'], reconnection: false }); peers.push(peer);
+            const event = auth.account ? 'connect' : 'currentPlayers';
+            const initial = await new Promise(resolve => peer.once(event, resolve));
+            return { peer, initial };
+        };
+        const request = (peer, name, data) => new Promise((resolve, reject) =>
+            peer.timeout(4000).emit(name, data, (error, value) => error ? reject(error) : resolve(value)));
+        const accountPeer = (await connectPeer({ account: true })).peer;
+        const auth = await request(accountPeer, 'auth:register', { username: 'BrowserPeer', password: 'browser-peer-password' });
+        const { peer, initial } = await connectPeer({ token: auth.token, room: 'Game', player: { x: 742, y: 500 } });
+        const ownerId = Object.values(initial).find(player => player.username === 'ReleaseTester').id;
+        const clickWorld = async (x, y) => {
+            const position = await evaluate(`(() => { const r = document.querySelector('#game-container > canvas').getBoundingClientRect();
+                return { x: r.left + ${x} * r.width / 1280, y: r.top + ${y} * r.height / 720 }; })()`);
+            await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...position, button: 'left', clickCount: 1 });
+            await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...position, button: 'left', clickCount: 1 });
+        };
+        await sleep(500);
+        await clickWorld(1120, 36);
+        await until('!!document.querySelector("[data-moderation-owner=staffModal]")');
+        await until('!!document.querySelector("[data-moderation-owner=staffModal] select[name=enabled]")');
+        await evaluate(`(() => {
+            const form = document.querySelector('[data-moderation-owner=staffModal] select[name=enabled]').form;
+            form.elements.username.value = 'BrowserPeer'; form.requestSubmit();
+        })()`);
+        await until(`document.querySelector('[data-moderation-owner=staffModal] .moderation-status').textContent.includes('עודכנה')`);
+        const peerRole = await request(accountPeer, 'auth:resume', auth.token);
+        assert.equal(peerRole.user.isModerator, true); assert.equal(peerRole.inventory.unlimitedItems, false);
+        await evaluate(`document.querySelector('[data-moderation-owner=staffModal] .resident-close').click()`);
+        await until('!document.querySelector("[data-moderation-owner=staffModal]")');
+        await sleep(400);
+        await clickWorld(742, 500);
+        await sleep(450);
+        await clickWorld(492, 514);
+        await until('!!document.querySelector("[data-moderation-owner=reportModal]")');
+        await evaluate(`(() => {
+            const form = document.querySelector('[data-moderation-owner=reportModal] form');
+            form.elements.details.value = '<img src=x onerror=alert(1)> browser report';
+            form.requestSubmit();
+        })()`);
+        await until(`document.querySelector('[data-moderation-owner=reportModal] .moderation-body').textContent.includes('נשלח')`);
+        await evaluate(`document.querySelector('[data-moderation-owner=reportModal] .resident-close').click()`);
+        await until('!document.querySelector("[data-moderation-owner=reportModal]")');
+        await clickWorld(1120, 36);
+        await until('!!document.querySelector(".moderation-report")');
+        assert.ok(await evaluate(`document.querySelector('.moderation-report').textContent.includes('<img src=x')`));
+        assert.equal(await evaluate(`document.querySelectorAll('.moderation-report img').length`), 0);
+        await evaluate(`Array.from(document.querySelectorAll('.moderation-report button')).find(b => b.textContent.includes('פעולות')).click()`);
+        await until('!!document.querySelector("[data-moderation-owner=sanctionModal]")');
+        await evaluate(`(() => {
+            const form = document.querySelector('[data-moderation-owner=sanctionModal] form');
+            form.elements.reason.value = 'browser moderation test'; form.requestSubmit();
+        })()`);
+        await until(`document.querySelector('[data-moderation-owner=sanctionModal] .moderation-status').textContent.includes('נשמרה')`);
+        assert.equal((await request(peer, 'chatMessage', 'muted')).ok, false);
+        await evaluate(`(() => {
+            const form = document.querySelector('[data-moderation-owner=sanctionModal] form');
+            form.elements.action.value = 'unmute'; form.requestSubmit();
+        })()`);
+        await until(`document.querySelector('[data-moderation-owner=sanctionModal] .moderation-status').textContent.includes('נשמרה')`);
+        await evaluate(`document.querySelector('[data-moderation-owner=sanctionModal] .resident-close').click()`);
+        await until('!document.querySelector("[data-moderation-owner=sanctionModal]")');
+        await evaluate(`document.querySelector('[data-moderation-owner=staffModal] .resident-close').click()`);
+        await until('!document.querySelector("[data-moderation-owner=staffModal]")');
+        const received = []; peer.on('chatMessage', data => received.push(data.message));
+        await evaluate(`(() => { const input = document.querySelector('.game-chat-input'); input.value = 'מניאק'; input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`);
+        await sleep(600);
+        assert.deepEqual(received, []);
+        assert.equal(await evaluate(`document.querySelector('.game-chat-input').value`), 'מניאק');
+        await evaluate(`(() => { const input = document.querySelector('.game-chat-input'); input.value = 'hello browser'; input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`);
+        await until(`document.querySelector('.game-chat-input').value === ''`);
+        assert.deepEqual(received, ['hello browser']);
+        const invited = await request(peer, 'trade:request', { targetId: ownerId });
+        assert.equal(invited.ok, true);
+        await until('!!document.querySelector(".trade-request-actions")');
+        await evaluate(`document.querySelector('[data-quest-action="trade-accept"]')?.click() || document.querySelector('.trade-request-actions button').click()`);
+        await until('!!document.querySelector(".trade-chat-form")');
+        await sleep(450);
+        await evaluate(`(() => { const f = document.querySelector('.trade-chat-form'); f.querySelector('input').value = 'מניאק'; f.requestSubmit(); })()`);
+        await until(`document.querySelector('.trade-message').textContent.includes('מתאימות')`);
+        assert.equal(await evaluate(`Array.from(document.querySelectorAll('.trade-speech')).some(e => e.textContent.includes('מניאק'))`), false);
+        await sleep(550);
+        await evaluate(`(() => { const f = document.querySelector('.trade-chat-form'); f.querySelector('input').value = 'hello trade'; f.requestSubmit(); })()`);
+        await until(`Array.from(document.querySelectorAll('.trade-speech')).some(e => e.textContent === 'hello trade')`);
+        console.log('PASS: staff role UI, report card, safe report text, nested sanctions, mute/unmute, server-approved room/trade chat and blocked profanity');
+    }
     assert.deepEqual(await evaluate('releaseErrors'), []);
     console.log('PASS: production bundle loads, registration reaches same-origin server, enters Game and persists private account/profile');
     await send('Browser.close').catch(() => {});
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
     websocket?.close();
+    peers.forEach(peer => peer.disconnect());
     if (io) await new Promise(resolve => io.close(resolve));
     if (browser && browser.exitCode === null) {
         browser.kill();

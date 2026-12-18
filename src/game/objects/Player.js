@@ -2,6 +2,7 @@ import { showChatMessage, updateChatMessage } from './ChatBubble';
 import { ClothingLayers, normalizeEquipment } from '../items/Clothing';
 import { Math as PhaserMath } from 'phaser';
 import { createAdminBadge } from './AdminBadge';
+import { createModeratorBadge } from './ModeratorBadge';
 import { adminStyle, stylePlayerName } from '../ui/AdminStyle';
 import { createMinigameBadge } from './MinigameBadge';
 import { resolveMovement } from '../../../shared/collision';
@@ -58,6 +59,8 @@ export class Player {
         this.clothing = new ClothingLayers(scene, this.container, 0, 24, 1, this.body, this.gender);
         this.adminBadge = createAdminBadge(scene, this.container,
             scene.registry.get('auth')?.user?.isAdmin);
+        this.moderatorBadge = createModeratorBadge(scene, this.container,
+            scene.registry.get('auth')?.user?.isModerator);
         this.minigameBadge = createMinigameBadge(scene, this.container);
         this.container.setDepth(10);
 
@@ -79,8 +82,9 @@ export class Player {
         this.clothing.update(this.currentDirectionFrame, this.facingLeft, this.body.x, this.body.texture.key);
     }
 
-    setAdmin(isAdmin) {
+    setAdmin(isAdmin, isModerator = false) {
         this.adminBadge.setVisible(isAdmin === true);
+        this.moderatorBadge.setVisible(isModerator === true && isAdmin !== true);
         stylePlayerName(this.nameText, isAdmin);
     }
 

@@ -84,13 +84,17 @@ export function receiveTradeState(scene, state) {
             for (const timer of bubbleTimers.values()) timer.remove();
             bubbleTimers.clear(); bubbles.clear();
         };
-        chat.querySelector('form').addEventListener('submit', event => {
+        chat.querySelector('form').addEventListener('submit', async event => {
             event.preventDefault();
             const text = input.value.trim().slice(0, 100);
             if (!text || !scene.multiplayer.socket.connected) return;
-            scene.player.showMessage(text);
-            scene.multiplayer.sendChatMessage(text);
-            showBubble(scene.player.username, text); input.value = ''; input.focus();
+            const sent = await scene.multiplayer.sendChatMessage(text);
+            if (!overlay.isConnected) return;
+            if (!sent) { message.textContent = scene.multiplayer.lastChatError || ''; return; }
+            message.textContent = '';
+            showBubble(scene.player.username, text);
+            if (input.value.trim() === text) input.value = '';
+            input.focus();
         });
     }
     const closeModal = state.phase === 'pending' ? mountRequest(overlay, cancel)

@@ -4,8 +4,12 @@ const { Server } = require('socket.io');
 const { configureHosting, createGameServer } = require('./hosting.cjs');
 const hosting = configureHosting();
 const { buildCatalog } = require('../scripts/item-catalog.cjs');
-const { Accounts, handleAccountSocket } = require('./accounts.cjs');
+const { Accounts, AccountError, handleAccountSocket } = require('./accounts.cjs');
 const accounts = new Accounts(hosting.accountsFile);
+const { Moderation, staff } = require('./moderation.cjs');
+const moderation = new Moderation(hosting.dataDirectory
+    ? require('node:path').join(hosting.dataDirectory, 'moderation.json')
+    : hosting.accountsFile ? hosting.accountsFile + '.moderation.json' : undefined);
 const { getSquareColliders, getShopInteriorColliders, resolveMovement } = require('../shared/collision.js');
 const square = require('../shared/square.json');
 const emojiConfig = require('../shared/emojis.json');
@@ -75,7 +79,11 @@ function pushInventory(user) {
 
 io.on('connection', (socket) => {
     if (socket.handshake.auth?.account === true) {
-        handleAccountSocket(socket, accounts, user => inventories.snapshot(user, getCatalog()));
+        handleAccountSocket(socket, accounts, user => {
+            const banned = moderation.banMessage(user.id);
+            if (banned) throw new AccountError(banned);
+            return inventories.snapshot(user, getCatalog());
+        });
         return;
     }
     const token = socket.handshake.auth?.token;
@@ -84,6 +92,10 @@ io.on('connection', (socket) => {
         socket.emit('authRequired');
         socket.disconnect(true);
         return;
+    }
+    if (moderation.banMessage(user.id)) {
+        socket.emit('accessDenied', { message: moderation.banMessage(user.id) });
+        socket.disconnect(true); return;
     }
     socket.use((packet, next) => {
         if (!accounts.authenticate(token)) {
@@ -108,6 +120,55 @@ io.on('connection', (socket) => {
     const roomColliders = room === 'Game' ? squareColliders : shopInteriorColliders;
     socket.join(room);
     socket.join(`user:${user.id}`);
+    if (staff(user)) socket.join('staff');
+    const notifyStaff = () => io.to('staff').emit('staff:notification', {
+        openCount: moderation.data.reports.filter(report => report.status === 'open').length
+    });
+    if (staff(user)) socket.emit('staff:notification', {
+        openCount: moderation.data.reports.filter(report => report.status === 'open').length
+    });
+    const staffRequest = handler => (request, reply) => {
+        if (typeof reply !== 'function') return;
+        try { reply({ ok: true, ...handler(accounts.authenticate(token), request) }); }
+        catch (error) { reply({ ok: false, error: error.message || 'הפעולה נכשלה.' }); }
+    };
+    socket.on('player:report', staffRequest((actor, request) => {
+        const target = accounts.findUser(request?.username);
+        if (!target || ![...players.values()].some(player => player.userId === target.id && player.room === room && !player.vanished)) {
+            throw Error('השחקן אינו נמצא בחדר.');
+        }
+        moderation.report(actor, target, room, request); notifyStaff(); return {};
+    }));
+    socket.on('staff:inbox', staffRequest(actor => ({ ...moderation.inbox(actor),
+        moderators: actor.isAdmin ? [...accounts.users.values()].map(user => accounts.findUser(user.username))
+            .filter(user => user.isModerator).map(user => user.username) : [] })));
+    socket.on('staff:resolve', staffRequest((actor, request) => {
+        moderation.resolve(actor, request?.id); notifyStaff(); return {};
+    }));
+    socket.on('staff:sanction', staffRequest((actor, request) => {
+        const target = accounts.findUser(request?.username);
+        const sanction = moderation.sanction(actor, target, request);
+        io.to(`user:${target.id}`).emit('moderation:notice', { message: request.action === 'mute'
+            ? 'הצ׳אט שלכם הושתק על ידי הצוות.' : request.action === 'unmute' ? 'ההשתקה שלכם בוטלה.' : 'מצב ההרחקה עודכן.' });
+        if (request.action === 'ban') {
+            trades.cancelForUser(target.id);
+            accounts.revokeUserSessions(target.id);
+            io.to(`user:${target.id}`).emit('accessDenied', { message: moderation.banMessage(target.id) });
+            io.in(`user:${target.id}`).disconnectSockets(true);
+        }
+        return { sanction };
+    }));
+    socket.on('staff:role', staffRequest((actor, request) => {
+        const target = accounts.findUser(request?.username);
+        const updated = accounts.setModerator(actor, target, request?.enabled);
+        trades.cancelForUser(updated.id);
+        io.in(`user:${updated.id}`).socketsLeave('staff');
+        for (const player of players.values()) if (player.userId === updated.id) {
+            player.isModerator = updated.isModerator; player.role = updated.role; broadcastPlayer(player);
+        }
+        io.to(`user:${updated.id}`).emit('roleUpdated', { user: updated, inventory: inventories.snapshot(updated, getCatalog()) });
+        return {};
+    }));
     const initial = socket.handshake.auth?.player || {};
     let startingPosition = {
         x: Number.isFinite(initial.x) ? initial.x : 640,
@@ -134,6 +195,8 @@ io.on('connection', (socket) => {
         username: user.username,
         gender: user.gender === 'female' ? 'female' : 'male',
         isAdmin: user.isAdmin === true,
+        isModerator: user.isModerator === true,
+        role: user.role || (user.isAdmin ? 'admin' : 'player'),
         vanished: user.isAdmin === true && vanishedAdmins.has(user.id),
         equipped: inventory.equipped,
         level: inventory.level,
@@ -501,12 +564,16 @@ io.on('connection', (socket) => {
         io.to(room).emit('playerEmoji', { id: socket.id, emoji: request.emoji });
     });
 
-    socket.on('chatMessage', (message) => {
-        if (players.get(socket.id)?.vanished) return;
-        if (typeof message !== 'string' || !players.has(socket.id)) return;
-        const text = message.trim().slice(0, 100);
-        if (!text) return;
-        socket.to(room).emit('chatMessage', { id: socket.id, message: text });
+    socket.on('chatMessage', (message, reply) => {
+        try {
+            if (players.get(socket.id)?.vanished || !players.has(socket.id)) throw Error('אי אפשר לשלוח הודעה כרגע.');
+            const text = moderation.chat(accounts.authenticate(token), room, message);
+            socket.to(room).emit('chatMessage', { id: socket.id, message: text });
+            if (typeof reply === 'function') reply({ ok: true, message: text });
+        } catch (error) {
+            if (typeof reply === 'function') reply({ ok: false, error: error.message });
+            else socket.emit('chatError', { message: error.message });
+        }
     });
 
     const updatePosition = (position) => {

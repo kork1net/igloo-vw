@@ -1,0 +1,102 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { io: connect } = require('socket.io-client');
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'vw-staff-network-'));
+Object.assign(process.env, { NODE_ENV: 'test', VW_DATA_DIR: path.join(directory, 'data'), VW_PORT: '0' });
+const { io } = require('../server/index.cjs');
+const clients = [];
+const client = auth => {
+    const socket = connect(`http://localhost:${io.httpServer.address().port}`, { auth, reconnection: false, transports: ['websocket'] });
+    clients.push(socket); return socket;
+};
+const event = (socket, name) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(Error(`Timeout: ${name}`)), 4000);
+    socket.once(name, data => { clearTimeout(timer); resolve(data); });
+});
+const request = (socket, name, data) => new Promise((resolve, reject) =>
+    socket.timeout(4000).emit(name, data, (error, result) => error ? reject(error) : resolve(result)));
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+(async () => {
+    const account = client({ account: true }); await event(account, 'connect');
+    const register = async username => {
+        const result = await request(account, 'auth:register', { username, password: 'moderation-test-password' });
+        assert.equal(result.ok, true); return result;
+    };
+    const adminAuth = await register('Koko'), modAuth = await register('ModeratorTest');
+    const reporterAuth = await register('ReporterTest'), targetAuth = await register('TargetTest');
+    const admin = client({ token: adminAuth.token, room: 'Game' }); await event(admin, 'currentPlayers');
+    let mod = client({ token: modAuth.token, room: 'Game' }); await event(mod, 'currentPlayers');
+    const reporter = client({ token: reporterAuth.token, room: 'Game', player: { isAdmin: true, isModerator: true } });
+    const reporterPlayers = await event(reporter, 'currentPlayers');
+    assert.equal(reporterPlayers[reporter.id].isModerator, false);
+    const target = client({ token: targetAuth.token, room: 'Game' }); await event(target, 'currentPlayers');
+    const action = { username: 'TargetTest', action: 'mute', minutes: 5, reason: 'flood' };
+    assert.equal((await request(reporter, 'staff:inbox', {})).ok, false);
+    assert.equal((await request(reporter, 'staff:sanction', action)).ok, false);
+    assert.equal((await request(reporter, 'staff:role', { username: 'ModeratorTest', enabled: true })).ok, false);
+    const promoted = event(mod, 'roleUpdated');
+    assert.equal((await request(admin, 'staff:role', { username: 'ModeratorTest', enabled: true })).ok, true);
+    const role = await promoted;
+    assert.equal(role.user.role, 'moderator'); assert.equal(role.user.isAdmin, false);
+    assert.equal(role.inventory.unlimitedItems, false); assert.equal(role.inventory.level, 1);
+    assert.deepEqual(role.inventory.items, ['body-color/white']);
+    assert.equal(role.inventory.quests['leo-welcome'].started, false);
+    mod.disconnect();
+    mod = client({ token: modAuth.token, room: 'Game' });
+    const modPlayers = await event(mod, 'currentPlayers');
+    assert.equal(modPlayers[mod.id].isModerator, true);
+    for (const [name, data] of [
+        ['admin:grant', { id: 'forged-grant', username: 'ModeratorTest', kind: 'currency', amount: 10 }],
+        ['admin:items', {}], ['admin:vanish', { active: true }],
+        ['quest:adminComplete', { chainId: 'leo-welcome', stepId: 'meet-rani' }],
+        ['staff:role', { username: 'TargetTest', enabled: true }],
+        ['staff:sanction', { ...action, username: 'Koko' }],
+        ['staff:sanction', { ...action, action: 'ban', minutes: 0 }]
+    ]) assert.equal((await request(mod, name, data)).ok, false, name);
+    const received = [];
+    reporter.on('chatMessage', data => received.push(data.message));
+    assert.equal((await request(target, 'chatMessage', 'שלום חברים')).ok, true);
+    assert.equal((await request(target, 'chatMessage', 'מ.נ.י.א.ק')).ok, false);
+    await sleep(30);
+    assert.deepEqual(received, ['שלום חברים']);
+    assert.equal((await request(reporter, 'player:report', { username: 'ReporterTest', reason: 'abuse', details: 'self' })).ok, false);
+    const notice = event(mod, 'staff:notification');
+    assert.equal((await request(reporter, 'player:report', { username: 'TargetTest', reason: 'abuse', details: '<script>report</script>' })).ok, true);
+    assert.equal((await notice).openCount, 1);
+    assert.equal((await request(reporter, 'staff:inbox', {})).ok, false);
+    const inbox = await request(mod, 'staff:inbox', {});
+    assert.equal(inbox.reports.length, 1);
+    assert.equal(inbox.reports[0].reporterName, 'ReporterTest');
+    assert.equal(inbox.reports[0].context[0].text, 'שלום חברים');
+    assert.equal((await request(reporter, 'player:report', { username: 'TargetTest', reason: 'spam', details: 'repeated' })).ok, false);
+    assert.equal((await request(mod, 'staff:sanction', action)).ok, true);
+    assert.equal((await request(target, 'chatMessage', 'hello')).ok, false);
+    const secondTarget = client({ token: targetAuth.token, room: 'Shop' }); await event(secondTarget, 'currentPlayers');
+    assert.equal((await request(secondTarget, 'chatMessage', 'bypass')).ok, false);
+    assert.equal((await request(mod, 'staff:sanction', { ...action, action: 'unmute' })).ok, true);
+    await sleep(550);
+    assert.equal((await request(target, 'chatMessage', 'אפשר לדבר')).ok, true);
+    const disconnected = event(target, 'disconnect'), disconnectedOther = event(secondTarget, 'disconnect');
+    assert.equal((await request(mod, 'staff:sanction', { ...action, action: 'ban' })).ok, true);
+    await Promise.all([disconnected, disconnectedOther]);
+    const bannedLogin = await request(account, 'auth:login', { username: 'TargetTest', password: 'moderation-test-password' });
+    assert.equal(bannedLogin.ok, false); assert.match(bannedLogin.error, /מורחק/);
+    assert.equal((await request(mod, 'staff:sanction', { ...action, action: 'unban' })).ok, true);
+    assert.equal((await request(account, 'auth:login', { username: 'TargetTest', password: 'moderation-test-password' })).ok, true);
+    assert.equal((await request(mod, 'staff:resolve', { id: inbox.reports[0].id })).ok, true);
+    assert.equal((await request(admin, 'staff:inbox', {})).openCount, 0);
+    assert.equal((await request(admin, 'staff:role', { username: 'ModeratorTest', enabled: false })).ok, true);
+    assert.equal((await request(mod, 'staff:inbox', {})).ok, false);
+    assert.equal((await request(mod, 'staff:sanction', action)).ok, false);
+    const { Accounts } = require('../server/accounts.cjs');
+    const saved = new Accounts(path.join(directory, 'data/accounts.json'));
+    assert.equal(saved.findUser('ModeratorTest').isModerator, false);
+    assert.equal(saved.users.get('moderatortest').staffRoleHistory.length, 2);
+    console.log('PASS: moderator privileges, no admin perks, forged roles, private reports, chat filtering, cross-tab mute, ban/login denial, unban, demotion and durable audit');
+})().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
+    clients.forEach(socket => socket.disconnect()); await new Promise(resolve => io.close(resolve));
+    if (path.dirname(directory) !== os.tmpdir()) throw new Error('Unexpected directory');
+    fs.rmSync(directory, { recursive: true, force: true });
+});

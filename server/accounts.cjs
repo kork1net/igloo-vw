@@ -15,8 +15,10 @@ function publicUser(user) {
     const isAdmin = process.env.NODE_ENV === 'production'
         ? (process.env.VW_ADMIN_IDS || '').split(',').map(id => id.trim()).includes(user.id) || Boolean(activated)
         : adminNames.has(user.username.normalize('NFKC').toLowerCase());
+    const isModerator = !isAdmin && user.moderator === true;
     return { id: user.id, username: user.username, gender: user.gender === 'female' ? 'female' : 'male', starterColor: user.starterColor || starterColors[0],
-        isAdmin, canActivateAdmin: process.env.NODE_ENV === 'production' && eligible && !isAdmin };
+        isAdmin, isModerator, role: isAdmin ? 'admin' : isModerator ? 'moderator' : 'player',
+        canActivateAdmin: process.env.NODE_ENV === 'production' && eligible && !isAdmin };
 }
 
 class AccountError extends Error {}
@@ -110,6 +112,26 @@ class Accounts {
 
     logout(token) { this.sessions.delete(token); }
 
+    persistUser(next) {
+        fs.mkdirSync(path.dirname(this.filename), { recursive: true });
+        fs.writeFileSync(this.filename + '.tmp', JSON.stringify({ users: [...this.users.values()].map(user => user.id === next.id ? next : user) }, null, 2));
+        fs.renameSync(this.filename + '.tmp', this.filename);
+        this.users.set(next.key, next);
+        for (const session of this.sessions.values()) if (session.user.id === next.id) session.user = next;
+    }
+
+    setModerator(actor, target, enabled) {
+        if (!actor?.isAdmin || !target || target.isAdmin || actor.id === target.id || typeof enabled !== 'boolean') {
+            throw new AccountError('רק מנהל יכול לשנות הרשאות מפקח של שחקן רגיל.');
+        }
+        const key = target.username.normalize('NFKC').toLowerCase();
+        const saved = this.users.get(key);
+        if (!saved) throw new AccountError('השחקן לא נמצא.');
+        this.persistUser({ ...saved, moderator: enabled, staffRoleHistory: [...(saved.staffRoleHistory || []),
+            { actorId: actor.id, actorName: actor.username, moderator: enabled, at: Date.now() }] });
+        return this.findUser(target.username);
+    }
+
     activateAdmin(token, secret) {
         const identity = this.authenticate(token);
         if (identity?.isAdmin) return identity;
@@ -123,11 +145,7 @@ class Accounts {
         const key = identity.username.normalize('NFKC').toLowerCase();
         const next = { ...this.users.get(key), bootstrapAdminHash: expected.toString('hex') };
         // Publish the role only after the account file has been replaced successfully.
-        fs.mkdirSync(path.dirname(this.filename), { recursive: true });
-        fs.writeFileSync(this.filename + '.tmp', JSON.stringify({ users: [...this.users.values()].map(user => user.id === next.id ? next : user) }, null, 2));
-        fs.renameSync(this.filename + '.tmp', this.filename);
-        this.users.set(key, next);
-        for (const session of this.sessions.values()) if (session.user.id === next.id) session.user = next;
+        this.persistUser(next);
         return publicUser(next);
     }
 
@@ -163,7 +181,7 @@ function handleAccountSocket(socket, accounts, inventoryForUser = () => undefine
         const user = accounts.authenticate(token);
         if (!user) { reply({ ok: false, error: 'החיבור פג. יש להתחבר שוב.' }); return; }
         try { reply({ ok: true, token, user, inventory: inventoryForUser(user) }); }
-        catch { reply({ ok: false, error: 'לא ניתן לטעון את תיק החפצים. נסו שוב.' }); }
+        catch (error) { reply({ ok: false, error: error instanceof AccountError ? error.message : 'לא ניתן לטעון את תיק החפצים. נסו שוב.' }); }
     });
 }
 

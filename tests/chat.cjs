@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const { EventEmitter } = require('node:events');
 
-const bubbleCode = fs.readFileSync('src/game/objects/ChatBubble.js', 'utf8').replace(/^export /gm, '');
+const bubbleCode = fs.readFileSync('src/game/objects/ChatBubble.js', 'utf8').replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '');
 const { showChatMessage, updateChatMessage } = vm.runInNewContext(
     bubbleCode + '\n({ showChatMessage, updateChatMessage })');
 const graphics = Object.fromEntries(['fillStyle', 'lineStyle', 'fillRoundedRect',
@@ -51,6 +51,7 @@ class Server { on(event, callback) { connect = callback; } to() { return { emit(
 vm.runInNewContext(fs.readFileSync('server/index.cjs', 'utf8'), {
     require: name => name === 'socket.io' ? { Server }
         : name === './hosting.cjs' ? require('./helpers/hosting-memory.cjs')
+        : name === './moderation.cjs' ? require('./helpers/moderation-memory.cjs')
         : name === '../shared/collision.js' ? require('../shared/collision.js')
         : name === '../shared/square.json' ? require('../shared/square.json')
         : name === './snow-game.cjs' ? require('../server/snow-game.cjs')

@@ -8,6 +8,8 @@ import { getClothingItem, normalizeEquipment, loadClothing, ClothingLayers, getC
 import { Scene } from 'phaser';
 import { Player } from '../objects/Player';
 import { createAdminBadge } from '../objects/AdminBadge';
+import { createModeratorBadge } from '../objects/ModeratorBadge';
+import { openReport, openSanctions, openStaffInbox } from '../ui/Moderation';
 import Multiplayer from '../network/Multiplayer';
 import { showLoadingScreen } from '../ui/LoadingScreen';
 import { addButtonHover } from '../ui/ButtonHover';
@@ -107,6 +109,17 @@ export class BaseRoom extends Scene {
 
         addGameFrame(this);
         this.createChat();
+        this.staffButton = null;
+        if (this.registry.get('auth')?.user?.isAdmin || this.registry.get('auth')?.user?.isModerator) {
+            this.staffButton = this.add.text(this.scale.width - 110, 22, 'צוות', {
+                fontFamily: 'Rubik, Arial, sans-serif', fontSize: '16px', fontStyle: 'bold',
+                color: '#176b75', backgroundColor: '#e8f9ff', padding: { x: 10, y: 8 }
+            }).setOrigin(1, 0).setDepth(100).setScrollFactor(0).setInteractive({ useHandCursor: true });
+            this.addButtonHover(this.staffButton);
+            this.staffButton.on('pointerdown', (pointer, localX, localY, event) => {
+                event.stopPropagation(); this.sound.play('wood-tap-ui'); openStaffInbox(this);
+            });
+        }
         this.vanished = false;
         if (this.registry.get('auth')?.user?.isAdmin) {
             this.vanishButton = this.add.text(16, this.scale.height - 16, 'VANISH', {
@@ -452,14 +465,12 @@ export class BaseRoom extends Scene {
         this.addButtonHover(this.emojiButton);
         this.emojiMenu = createEmojiMenu(this, this.emojiButton, barRight - 165, barY - 124);
 
-        const sendMessage = () => {
+        const sendMessage = async () => {
             const message = input.value.trim();
             if (!message) return;
 
-            this.player.showMessage(message);
-            this.multiplayer?.sendChatMessage(message);
-            input.value = '';
-            input.blur();
+            const sent = await this.multiplayer?.sendChatMessage(message);
+            if (sent && input.value.trim() === message) { input.value = ''; input.blur(); }
         };
 
         sendButton.on('pointerdown', sendMessage);
@@ -547,6 +558,7 @@ export class BaseRoom extends Scene {
         clothing.setEquipment(remotePlayer.equipped);
         const adminBadgeHolder = add(this.add.container(centerX - 92, centerY + 108 - 61 * 1.6).setScale(1.6));
         const adminBadge = createAdminBadge(this, adminBadgeHolder, remotePlayer.adminBadge?.visible);
+        const moderatorBadge = createModeratorBadge(this, adminBadgeHolder, remotePlayer.isModerator);
 
         const close = add(this.add.image(centerX + 188, centerY - 228, 'x-button')
             .setInteractive({ useHandCursor: true }));
@@ -574,7 +586,26 @@ export class BaseRoom extends Scene {
                 if (this.sys.isActive()) this.showItemNotice(error.message);
             });
         });
-        this.playerCard = { panel, remotePlayer, name, clothing, levelBadge, adminBadge };
+        const report = add(this.add.text(centerX - 148, centerY + 179, 'דיווח', {
+            fontFamily: 'Rubik, Arial, sans-serif', resolution: 2, fontSize: '16px', fontStyle: 'bold',
+            color: '#855342', backgroundColor: '#fff0db', padding: { x: 12, y: 8 }
+        }).setOrigin(0.5).setInteractive({ useHandCursor: true }));
+        this.addButtonHover(report);
+        report.on('pointerdown', (pointer, localX, localY, event) => {
+            event.stopPropagation(); this.sound.play('wood-tap-ui'); this.closePlayerCard(false);
+            openReport(this, remotePlayer.username);
+        });
+        const viewer = this.registry.get('auth')?.user;
+        if ((viewer?.isAdmin && !remotePlayer.isAdmin) || (viewer?.isModerator && !remotePlayer.isAdmin && !remotePlayer.isModerator)) {
+            const manage = add(this.add.text(centerX, centerY + 222, 'ניהול שחקן', {
+                fontFamily: 'Rubik, Arial, sans-serif', resolution: 2, fontSize: '14px', color: '#176b75'
+            }).setOrigin(0.5).setInteractive({ useHandCursor: true }));
+            manage.on('pointerdown', (pointer, localX, localY, event) => {
+                event.stopPropagation(); this.closePlayerCard(false); openSanctions(this, remotePlayer.username);
+            });
+            this.addButtonHover(manage);
+        }
+        this.playerCard = { panel, remotePlayer, name, clothing, levelBadge, adminBadge, moderatorBadge };
         // Phaser DOM inputs otherwise stay above the canvas modal.
         this.chatInput?.setVisible(false);
         this.refreshPlayerCard();
@@ -583,13 +614,14 @@ export class BaseRoom extends Scene {
 
     refreshPlayerCard() {
         if (!this.playerCard) return;
-        const { remotePlayer, name, clothing, levelBadge, adminBadge } = this.playerCard;
+        const { remotePlayer, name, clothing, levelBadge, adminBadge, moderatorBadge } = this.playerCard;
         if (![...this.multiplayer.remotePlayers.values()].includes(remotePlayer)) {
             this.closePlayerCard();
             return;
         }
         name.setText(remotePlayer.username);
         adminBadge.setVisible(remotePlayer.adminBadge?.visible === true);
+        moderatorBadge.setVisible(remotePlayer.isModerator && !remotePlayer.isAdmin);
         const level = Math.max(1, Math.min(rankSettings.maxLevel, remotePlayer.level || 1));
         levelBadge.setFrame(level - 1);
         clothing.setEquipment(remotePlayer.equipped);
@@ -749,6 +781,7 @@ export class BaseRoom extends Scene {
         clothing.setEquipment(this.catalogOpen ? (this.catalogPreviewEquipment || inventory.equipped) : inventory.equipped);
         const previewAdminBadge = add(this.add.container(previewX - 80, centerY + 140 - 61 * 1.6).setScale(1.6));
         createAdminBadge(this, previewAdminBadge, this.registry.get('auth')?.user?.isAdmin);
+        createModeratorBadge(this, previewAdminBadge, this.registry.get('auth')?.user?.isModerator);
         if (!this.catalogOpen) {
             for (const [slot, sprite] of clothing.sprites) {
                 sprite.setInteractive({ pixelPerfect: true, alphaTolerance: 1, useHandCursor: true });

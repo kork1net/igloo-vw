@@ -1,0 +1,129 @@
+import { mountModal } from './AdminGrants';
+import config from '../../../shared/moderation.json';
+
+function panel(scene, title, owner) {
+    const overlay = document.createElement('div');
+    overlay.className = 'resident-screen moderation-screen'; overlay.dir = 'rtl';
+    overlay.dataset.moderationOwner = owner;
+    overlay.innerHTML = `<section class="resident-dialogue moderation-dialogue" role="dialog" aria-modal="true">
+        <button class="resident-close" type="button" aria-label="סגירה"><img src="assets/ui/x-button.png" alt="" /></button>
+        <h2></h2><div class="moderation-body"></div><p class="moderation-status" role="status" aria-live="polite"></p>
+    </section>`;
+    overlay.querySelector('h2').textContent = title;
+    const body = overlay.querySelector('.moderation-body'), status = overlay.querySelector('.moderation-status');
+    let busy = false;
+    const dismiss = () => { if (!busy) { scene.sound.play('ui-close'); close(); } };
+    const close = mountModal(scene, overlay, dismiss, owner);
+    const request = async (event, data, done) => {
+        if (busy) return;
+        busy = true; status.textContent = 'רק רגע...';
+        overlay.querySelectorAll('button').forEach(button => { button.disabled = true; });
+        try {
+            const result = await scene.multiplayer.requestInventory(event, data);
+            if (!overlay.isConnected) return;
+            status.textContent = ''; done?.(result);
+        } catch (error) {
+            if (overlay.isConnected) { status.textContent = error.message; scene.sound.play('hurt-sfx'); }
+        } finally { busy = false; overlay.querySelectorAll('button').forEach(button => { button.disabled = false; }); }
+    };
+    return { overlay, body, status, close, request };
+}
+const text = (tag, value) => { const element = document.createElement(tag); element.textContent = value; return element; };
+const button = (label, action) => {
+    const element = text('button', label); element.type = 'button';
+    element.className = 'moderation-button'; element.addEventListener('click', action); return element;
+};
+
+export function openReport(scene, username) {
+    if (scene.reportModal) return;
+    const view = panel(scene, `דיווח על ${username}`, 'reportModal');
+    const form = document.createElement('form'); form.className = 'moderation-form';
+    form.innerHTML = `<label>סיבת הדיווח<select name="reason" required></select></label>
+        <label>מה קרה?<textarea name="details" required maxlength="1000" rows="4" placeholder="ספרו בקצרה מה קרה כדי שנוכל לבדוק."></textarea></label>
+        <button class="moderation-button" type="submit">שליחת דיווח</button>`;
+    for (const reason of config.reasons) { const option = text('option', reason.label); option.value = reason.id; form.elements.reason.append(option); }
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        view.request('player:report', { username, reason: form.elements.reason.value, details: form.elements.details.value }, () => {
+            form.remove(); view.body.append(text('p', 'הדיווח נשלח לצוות. תודה שעזרתם לנו לשמור על איגלו.'), button('סגירה', () => view.close()));
+        });
+    });
+    view.body.append(form);
+}
+
+export function openSanctions(scene, username) {
+    if (scene.sanctionModal) return;
+    const view = panel(scene, `ניהול שחקן - ${username}`, 'sanctionModal');
+    const form = document.createElement('form'); form.className = 'moderation-form';
+    form.innerHTML = `<label>פעולה<select name="action"><option value="mute">השתקה בצ׳אט</option><option value="unmute">ביטול השתקה</option><option value="ban">הרחקה מהמשחק</option><option value="unban">ביטול הרחקה</option></select></label>
+        <label class="moderation-duration">משך זמן<select name="minutes"></select></label>
+        <label>סיבה<input name="reason" required maxlength="300" /></label>
+        <button class="moderation-button" type="submit">ביצוע</button>`;
+    for (const duration of config.durations) {
+        if (!duration.minutes && !scene.registry.get('auth')?.user?.isAdmin) continue;
+        const option = text('option', duration.label); option.value = duration.minutes; form.elements.minutes.append(option);
+    }
+    form.elements.action.addEventListener('change', () => {
+        form.querySelector('.moderation-duration').hidden = form.elements.action.value.startsWith('un');
+    });
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        view.request('staff:sanction', { username, action: form.elements.action.value,
+            minutes: Number(form.elements.minutes.value), reason: form.elements.reason.value }, () => {
+            view.status.textContent = 'הפעולה נשמרה.'; scene.sound.play('wood-tap-ui');
+        });
+    });
+    view.body.append(form);
+}
+
+export function openStaffInbox(scene) {
+    if (scene.staffModal) return;
+    const view = panel(scene, 'מרכז הצוות', 'staffModal');
+    let current;
+    const refresh = () => view.request('staff:inbox', {}, result => { current = result; render(); });
+    const render = () => {
+        view.body.replaceChildren();
+        view.body.append(text('p', `${current.openCount} דיווחים פתוחים`), button('רענון', refresh));
+        const management = document.createElement('form'); management.className = 'moderation-form';
+        management.innerHTML = `<label>ניהול שחקן לפי שם<input name="username" required maxlength="20" /></label><button class="moderation-button" type="submit">פתיחת פעולות</button>`;
+        management.addEventListener('submit', event => { event.preventDefault(); openSanctions(scene, management.elements.username.value.trim()); });
+        view.body.append(management);
+        if (scene.registry.get('auth')?.user?.isAdmin) {
+            const roles = document.createElement('form'); roles.className = 'moderation-form';
+            roles.innerHTML = `<h3>מינוי מפקחים</h3><label>שם השחקן<input name="username" required maxlength="20" /></label>
+                <label>הרשאה<select name="enabled"><option value="true">מינוי למפקח</option><option value="false">הסרת גישת מפקח</option></select></label>
+                <button class="moderation-button" type="submit">שמירת הרשאה</button>`;
+            roles.addEventListener('submit', event => {
+                event.preventDefault(); view.request('staff:role', { username: roles.elements.username.value.trim(), enabled: roles.elements.enabled.value === 'true' }, () => {
+                    view.status.textContent = 'ההרשאה עודכנה. השחקן המחובר ייטען מחדש.';
+                });
+            });
+            view.body.append(roles, text('p', `מפקחים: ${current.moderators.join(', ') || 'אין עדיין מפקחים'}`));
+        }
+        const reports = document.createElement('div'); reports.className = 'moderation-reports';
+        for (const report of current.reports) {
+            const card = document.createElement('article'); card.className = 'moderation-report';
+            card.append(text('h3', `${report.targetName} - ${config.reasons.find(reason => reason.id === report.reason)?.label || report.reason}`),
+                text('p', `מאת ${report.reporterName} | ${new Date(report.createdAt).toLocaleString('he-IL')} | ${report.status === 'open' ? 'פתוח' : 'טופל'}`), text('p', report.details));
+            if (report.context.length) {
+                const context = document.createElement('details'); context.append(text('summary', 'הודעות אחרונות בחדר בעת הדיווח'));
+                for (const entry of report.context) context.append(text('p', `${entry.username}: ${entry.text}`));
+                card.append(context);
+            }
+            card.append(button('פעולות על השחקן', () => openSanctions(scene, report.targetName)));
+            if (report.status === 'open') card.append(button('סימון כטופל', () => view.request('staff:resolve', { id: report.id }, () => {
+                current.reports = current.reports.map(item => item.id === report.id ? { ...item, status: 'resolved' } : item);
+                current.openCount = current.reports.filter(item => item.status === 'open').length;
+                render();
+            })));
+            reports.append(card);
+        }
+        if (!current.reports.length) reports.append(text('p', 'אין עדיין דיווחים.'));
+        view.body.append(reports);
+        const history = document.createElement('details'); history.append(text('summary', 'פעולות צוות אחרונות'));
+        const names = { mute: 'השתקה', unmute: 'ביטול השתקה', ban: 'הרחקה', unban: 'ביטול הרחקה' };
+        for (const action of current.actions) history.append(text('p', `${action.actor} - ${names[action.action]} - ${action.target}: ${action.reason}`));
+        view.body.append(history);
+    };
+    refresh();
+}

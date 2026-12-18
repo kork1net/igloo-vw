@@ -226,6 +226,8 @@ export class MainMenu extends Scene {
             overlay.remove();
         });
         setMode('login');
+        const accessNotice = this.registry.get('accessNotice');
+        if (accessNotice) { status.textContent = accessNotice; this.registry.remove('accessNotice'); }
         const token = savedToken();
         if (token) {
             setBusy(true);

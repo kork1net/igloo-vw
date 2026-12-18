@@ -772,6 +772,20 @@ html, body {
 .settings-admin-activation input { display: block; box-sizing: border-box; width: 100%; margin: 8px 0 12px; padding: 10px; border: 2px solid #8aafc7; border-radius: 4px; direction: ltr; font: inherit; }
 .settings-admin-activation button { padding: 8px 16px; border: 2px solid #8aafc7; background: #e5f0f7; color: #204a70; font: 600 14px Rubik, sans-serif; cursor: pointer; }
 .settings-admin-activation p { min-height: 22px; color: #9f3845; }
+.moderation-dialogue { width: 700px; }
+.moderation-dialogue h2 { margin: 0 0 18px; }
+.moderation-form { display: grid; gap: 12px; margin: 18px 0; padding: 14px; background: #e4f2fa; }
+.moderation-form label { display: grid; gap: 6px; font-size: 14px; }
+.moderation-form [hidden] { display: none; }
+.moderation-form input, .moderation-form textarea, .moderation-form select { box-sizing: border-box; width: 100%; padding: 9px; font: inherit; color: #17324d; background: #fff; border: 2px solid #9cbfd5; border-radius: 4px; }
+.moderation-form textarea { resize: vertical; }
+.moderation-dialogue .moderation-button { font: 600 14px Rubik, sans-serif; padding: 8px 12px; margin: 4px; border: 2px solid #8bb3cc; background: #d8ecf8; color: #214c69; cursor: pointer; }
+.moderation-dialogue .moderation-button:hover { scale: 1.02; background: #edf8ff; }
+.moderation-button:disabled { opacity: 0.55; cursor: wait; }
+.moderation-status { min-height: 22px; color: #a0323b; }
+.moderation-report { margin: 12px 0; padding: 14px; border: 4px solid transparent; border-image: url('assets/ui/quest-entry-frame.svg') 4 fill / 4px / 0 stretch; }
+.moderation-report h3 { margin: 0 0 10px; font-size: 16px; }
+.moderation-report p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.6; }
 .settings-audio-toggle:focus-visible { outline: 2px solid #204a70; outline-offset: 3px; }
 .coffee-game-screen .coffee-game-dialogue {
     width: 940px; color: #543b30; background: none;
