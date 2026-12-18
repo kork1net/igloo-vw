@@ -69,7 +69,7 @@ export function receiveTradeState(scene, state) {
     const cancel = () => send('cancel');
     if (state.phase !== 'pending') {
         const chat = document.createElement('section'); chat.className = 'trade-chat';
-        chat.innerHTML = `<form class="trade-chat-form"><input type="text" maxlength="100" placeholder="כתבו הודעה..." aria-label="הודעה בצ׳אט" autocomplete="off" />
+        chat.innerHTML = `<form class="trade-chat-form"><input type="text" maxlength="70" placeholder="כתבו הודעה..." aria-label="הודעה בצ׳אט" autocomplete="off" />
             <button type="submit">שליחה</button></form>`;
         overlay.querySelector('.trade-dialogue').append(chat);
         const input = chat.querySelector('input');
@@ -86,7 +86,7 @@ export function receiveTradeState(scene, state) {
         };
         chat.querySelector('form').addEventListener('submit', async event => {
             event.preventDefault();
-            const text = input.value.trim().slice(0, 100);
+            const text = input.value.trim().slice(0, 70);
             if (!text || !scene.multiplayer.socket.connected) return;
             const sent = await scene.multiplayer.sendChatMessage(text);
             if (!overlay.isConnected) return;

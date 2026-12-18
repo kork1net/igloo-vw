@@ -93,7 +93,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     const secondTarget = client({ token: targetAuth.token, room: 'Shop' }); await event(secondTarget, 'currentPlayers');
     assert.equal((await request(secondTarget, 'chatMessage', 'bypass')).ok, false);
     assert.equal((await request(mod, 'staff:sanction', { ...action, action: 'unmute' })).ok, true);
-    await sleep(550);
+    await sleep(1000);
     assert.equal((await request(target, 'chatMessage', 'אפשר לדבר')).ok, true);
     const disconnected = event(target, 'disconnect'), disconnectedOther = event(secondTarget, 'disconnect');
     assert.equal((await request(mod, 'staff:sanction', { ...action, action: 'ban' })).ok, true);

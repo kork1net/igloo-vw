@@ -20,16 +20,16 @@ export function showPlayerEmoji(owner, index) {
     let positionTween;
     const update = () => {
         const target = owner.chatBubble
-            ? Math.min(-84, owner.bubbleOffsetY - owner.bubbleHeight / 2 - image.height * 1.1 / 2 - 12)
+            ? Math.min(-84, owner.bubbleOffsetY - owner.bubbleHeight / 2 - image.height * 1.1 / 2 - 6)
             : -84;
         if (target !== destination) {
             destination = target;
             positionTween?.stop();
             if (reduced) motion.y = target;
             else positionTween = scene.tweens.add({ targets: motion, y: target,
-                duration: 300, ease: 'Sine.easeInOut' });
+                duration: 450, ease: 'Sine.easeInOut' });
         }
-        image.setPosition(Math.round(owner.container.x), Math.round(owner.container.y + motion.y + motion.offset));
+        image.setPosition(owner.container.x, owner.container.y + motion.y + motion.offset);
     };
     update();
     scene.events.on('postupdate', update);

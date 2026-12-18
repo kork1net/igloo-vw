@@ -164,7 +164,7 @@ export default class Multiplayer {
 
     sendChatMessage(message) {
         if (typeof message !== 'string') return Promise.resolve(false);
-        const text = message.trim().slice(0, 100);
+        const text = message.trim().slice(0, 70);
         if (!text || !this.socket?.connected || this.chatSending) return Promise.resolve(false);
         this.chatSending = true;
         return new Promise(resolve => {

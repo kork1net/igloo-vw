@@ -81,5 +81,5 @@ assert.equal(broadcasts[0].event, 'chatMessage');
 assert.equal(broadcasts[0].data.id, 'sender');
 assert.equal(broadcasts[0].data.message, 'hello');
 handlers.chatMessage('x'.repeat(200));
-assert.equal(broadcasts.at(-1).data.message.length, 100);
+assert.equal(broadcasts.at(-1).data.message.length, 70);
 console.log('PASS: bubble movement, replacement, timeout, cleanup; chat validation, identity and room scope');

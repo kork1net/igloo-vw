@@ -3,7 +3,7 @@ import { adminStyle } from '../ui/AdminStyle';
 // The same bubble renderer is used by local and remote players.
 export function showChatMessage(owner, message) {
     if (typeof message !== 'string') return;
-    const text = message.trim().slice(0, 100);
+    const text = message.trim().slice(0, 70);
     if (!text) return;
 
     if (!owner.chatCleanupRegistered) {

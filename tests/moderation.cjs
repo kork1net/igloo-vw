@@ -40,6 +40,33 @@ try {
     dailyNow = Date.parse('2026-12-18T22:00:00Z');
     assert.ok(daily.report(dailyReporter, dailyTarget(0), 'Game', dailyRequest));
     let now = 1000;
+    let floodNow = 1000;
+    const flood = new Moderation(path.join(directory, 'flood.json'), () => floodNow);
+    const chatter = { id: 'chatter', username: 'Chatter' };
+    assert.equal(flood.chat(chatter, 'Game', 'a'.repeat(100)).length, 70);
+    assert.throws(() => flood.chat(chatter, 'Shop', 'too fast'), /מהר מדי/);
+    floodNow += 1000;
+    assert.equal(flood.chat(chatter, 'Shop', 'hello there'), 'hello there');
+    floodNow += 1000;
+    assert.equal(flood.chat(chatter, 'Game', 'HELLO THERE!'), 'HELLO THERE!');
+    floodNow += 1000;
+    const messagesBeforeFlood = flood.messages.length;
+    assert.throws(() => flood.chat(chatter, 'Cafe', 'h e l l o there'), /הצפה/);
+    assert.equal(flood.messages.length, messagesBeforeFlood, 'Blocked messages never enter report context');
+    assert.throws(() => flood.chat(chatter, 'Game', 'different text'), /בהמתנה/);
+    assert.equal(flood.chat({ id: 'other-chatter' }, 'Game', 'independent'), 'independent');
+    floodNow += 21000;
+    assert.equal(flood.chat(chatter, 'Game', 'hello there'), 'hello there');
+    for (let i = 0; i < 4; i++) {
+        floodNow += 1000;
+        flood.chat(chatter, 'Game', `message ${i}`);
+    }
+    floodNow += 1000;
+    assert.throws(() => flood.chat(chatter, 'Game', 'sixth message'), /הצפה/);
+    floodNow += 21000;
+    flood.chat(chatter, 'Game', 'start again');
+    for (let i = 0; i < 6; i++) assert.throws(() => flood.chat(chatter, 'Shop', `fast ${i}`), /מהר מדי/);
+    assert.throws(() => flood.chat(chatter, 'Shop', 'fast seventh'), /הצפה/);
     const filename = path.join(directory, 'moderation.json'), store = new Moderation(filename, () => now);
     const player = { id: 'player', username: 'Player' }, target = { id: 'target', username: 'Target' };
     const mod = { id: 'mod', username: 'Moderator', isModerator: true };

@@ -15,7 +15,7 @@ class Moderation {
         this.filename = filename; this.now = now;
         this.data = fs.existsSync(filename) ? JSON.parse(fs.readFileSync(filename, 'utf8'))
             : { reports: [], sanctions: {}, actions: [] };
-        this.reportTimes = new Map(); this.chatTimes = new Map(); this.messages = [];
+        this.reportTimes = new Map(); this.chatActivity = new Map(); this.messages = [];
     }
     save(next) {
         fs.mkdirSync(path.dirname(this.filename), { recursive: true });
@@ -34,13 +34,38 @@ class Moderation {
         const sanction = this.data.sanctions[user.id];
         if (active(sanction?.muteUntil, this.now())) throw Error('הצ׳אט שלכם מושתק כרגע.');
         if (typeof message !== 'string' || !message.trim()) throw Error('ההודעה ריקה.');
-        const text = message.trim().slice(0, 100);
+        const text = message.trim().slice(0, 70);
+        this.checkChatFlood(user.id, text);
         if (containsProfanity(text)) throw Error('ההודעה מכילה מילים שאינן מתאימות לצ׳אט. נסו לנסח אותה אחרת.');
-        if (this.now() - (this.chatTimes.get(user.id) ?? -Infinity) < 500) throw Error('חכו רגע בין הודעות.');
-        this.chatTimes.set(user.id, this.now());
+        const activity = this.chatActivity.get(user.id);
+        activity.sent.push({ at: this.now(), key: this.chatKey(text) });
         this.messages = [...this.messages.filter(entry => entry.at > this.now() - 300000),
             { userId: user.id, username: user.username, room, text, at: this.now() }].slice(-200);
         return text;
+    }
+    chatKey(text) {
+        return text.normalize('NFKC').toLowerCase().replace(/[\p{M}\p{Cf}]/gu, '')
+            .replace(/[^\p{L}\p{N}]/gu, '').replace(/(\p{L})\1+/gu, '$1');
+    }
+    checkChatFlood(id, text) {
+        const now = this.now();
+        const activity = this.chatActivity.get(id) || { attempts: [], sent: [], blockedUntil: 0 };
+        this.chatActivity.set(id, activity);
+        if (activity.blockedUntil > now) {
+            throw Error(`הצ׳אט בהמתנה עקב הצפה. נסו שוב בעוד ${Math.ceil((activity.blockedUntil - now) / 1000)} שניות.`);
+        }
+        activity.attempts = activity.attempts.filter(at => at > now - 10000);
+        activity.sent = activity.sent.filter(entry => entry.at > now - 20000);
+        activity.attempts.push(now);
+        const key = this.chatKey(text);
+        if (activity.attempts.length >= 8 || activity.sent.filter(entry => entry.at > now - 10000).length >= 5
+            || activity.sent.filter(entry => entry.key === key).length >= 2) {
+            activity.blockedUntil = now + 10000;
+            throw Error('זוהתה הצפה או חזרה מוגזמת על הודעות. המתינו 10 שניות לפני שליחה נוספת.');
+        }
+        if (now - (activity.sent.at(-1)?.at ?? -Infinity) < 900) {
+            throw Error('אתם שולחים מהר מדי. חכו רגע בין הודעות.');
+        }
     }
     report(reporter, target, room, request) {
         if (!target || reporter.id === target.id || !config.reasons.some(reason => reason.id === request?.reason)

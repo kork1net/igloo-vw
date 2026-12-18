@@ -353,7 +353,7 @@ export class BaseRoom extends Scene {
         input.className = 'game-chat-input';
         input.type = 'text';
         input.placeholder = 'כתוב הודעה...';
-        input.maxLength = 100;
+        input.maxLength = 70;
 
         Object.assign(input.style, {
             width: `${inputWidth}px`,

@@ -4,7 +4,7 @@ module.exports = {
         banMessage() { return null; }
         chat(user, room, message) {
             if (typeof message !== 'string' || !message.trim()) throw Error('Empty chat');
-            return message.trim().slice(0, 100);
+            return message.trim().slice(0, 70);
         }
     },
     staff: user => user?.isAdmin === true || user?.isModerator === true
