@@ -49,7 +49,6 @@ export class MainMenu extends Scene {
                     <label><input type="radio" name="gender" value="female" /> נקבה</label>
                 </fieldset>
             </aside></div>
-            <button class="account-store-button" type="button"><img src="assets/ui/super-coin-symbol.png" alt="" />חנות המשחק</button>
             <nav class="account-legal" aria-label="מידע על המשחק">
                 <button type="button" data-document="rules">כללי המשחק</button>
                 <button type="button" data-document="privacy">מדיניות פרטיות</button>
@@ -57,7 +56,12 @@ export class MainMenu extends Scene {
         // Keep form text at browser resolution, independent of the pixel-art zoom.
         const overlay = document.createElement('div');
         overlay.className = 'account-screen';
-        overlay.append(root);
+        const navigation = document.createElement('nav');
+        navigation.className = 'account-top-navigation';
+        navigation.dir = 'rtl';
+        navigation.setAttribute('aria-label', 'תפריט ראשי');
+        navigation.innerHTML = '<button class="account-store-button" type="button"><img src="assets/ui/super-coin-symbol.png" alt="" />חנות המשחק</button>';
+        overlay.append(navigation, root);
         createSnowOverlay(overlay);
         document.getElementById('game-container').append(overlay);
         const form = root.querySelector('form');
@@ -67,7 +71,7 @@ export class MainMenu extends Scene {
         const status = root.querySelector('.account-status');
         const submit = root.querySelector('.account-submit');
         const tabs = [...root.querySelectorAll('[data-mode]')];
-        const shopButton = root.querySelector('.account-store-button');
+        const shopButton = navigation.querySelector('.account-store-button');
         shopButton.addEventListener('click', () => openMainMenuShop(this, shopButton));
         root.querySelectorAll('[data-document]').forEach(button => {
             button.addEventListener('click', () => openLegalDocument(this, button.dataset.document, button));

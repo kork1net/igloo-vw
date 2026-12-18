@@ -191,7 +191,12 @@ html, body {
 .legal-document article p { margin: 0 0 12px; white-space: pre-line; }
 .legal-document h3 { font-size: 19px; margin: 20px 0 8px; }
 .legal-document article a { color: #205d99; overflow-wrap: anywhere; }
-.account-panel .account-store-button { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 12px auto 2px; padding: 8px 22px; border: 2px solid #bc8a40; background: #fff0c8; color: #724d20; font: 700 15px Rubik, Arial, sans-serif; cursor: pointer; box-shadow: 0 3px 0 #b78e50; }
+.account-top-navigation { position: sticky; top: 0; z-index: 5; display: flex; justify-content: center; gap: 12px; flex-shrink: 0; padding: 0 6px 14px; }
+.account-store-button { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 26px; border: 2px solid #73afd0; background: linear-gradient(180deg, #f4fcff 0%, #cceeff 48%, #99d5ef 49%, #bce8fa 100%); color: #194a73; font: 800 17px Rubik, Arial, sans-serif; cursor: pointer; box-shadow: inset 0 2px 0 #ffffff, 0 3px 0 #64add0; text-shadow: 0 1px 0 #f7fdff; transition: scale 0.16s ease, filter 0.16s ease; }
+.account-store-button:hover { scale: 1.04; filter: brightness(1.08); }
+.account-store-button:active { scale: 0.98; }
+.account-store-button:focus-visible { outline: 2px solid #194a73; outline-offset: 4px; }
+@media (prefers-reduced-motion: reduce) { .account-store-button { transition: none; } }
 .account-store-button img { width: 26px; height: auto; image-rendering: pixelated; }
 .main-menu-shop { box-sizing: border-box; width: min(840px, calc(100% - 36px)); max-height: 90dvh; padding: 26px; color: #65451f; font: 15px/1.7 Rubik, Arial, sans-serif; overflow-y: auto; overscroll-behavior: contain; }
 .main-menu-shop::backdrop { background: #17324d99; }
@@ -734,7 +739,7 @@ html, body {
 #game-container .snow-catch-canvas { border-radius: 0; }
 
 /* Keep the account frame in front of hovering controls, without an inner scrollbar. */
-.account-screen { overflow: auto; scrollbar-width: none; }
+.account-screen { flex-direction: column; overflow: auto; scrollbar-width: none; }
 .account-screen::-webkit-scrollbar { display: none; }
 .account-panel {
     position: relative;
