@@ -94,6 +94,15 @@ io.on('connection', (socket) => {
         next();
     });
     console.log('Player connected:', socket.id);
+    socket.on('admin:activate', (request, reply) => {
+        if (typeof reply !== 'function') return;
+        try {
+            const activated = accounts.activateAdmin(token, request?.secret);
+            reply({ ok: true, user: activated, inventory: inventories.snapshot(activated, getCatalog()) });
+        } catch {
+            reply({ ok: false, error: 'הפעלת ההרשאה נכשלה. בדקו את הקוד ונסו שוב.' });
+        }
+    });
 
     const room = ['Shop', 'Cafe'].includes(socket.handshake.auth?.room) ? socket.handshake.auth.room : 'Game';
     const roomColliders = room === 'Game' ? squareColliders : shopInteriorColliders;

@@ -1,16 +1,22 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { randomBytes, randomUUID, scrypt, timingSafeEqual } = require('node:crypto');
+const { randomBytes, randomUUID, scrypt, timingSafeEqual, createHash } = require('node:crypto');
 const { promisify } = require('node:util');
 const deriveKey = promisify(scrypt);
 const hashOptions = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 const { starterColors } = require('../shared/registration.json');
 const adminNames = new Set(require('./admins.json').map(name => name.normalize('NFKC').toLowerCase()));
 function publicUser(user) {
+    const activationName = (process.env.VW_BOOTSTRAP_ADMIN_USERNAME || '').normalize('NFKC').trim().toLowerCase();
+    const activationSecret = process.env.VW_BOOTSTRAP_ADMIN_SECRET || '';
+    const activationEnabled = activationName && activationSecret.length >= 32;
+    const eligible = Boolean(activationEnabled && user.username.normalize('NFKC').toLowerCase() === activationName);
+    const activated = eligible && user.bootstrapAdminHash === createHash('sha256').update(activationSecret).digest('hex');
+    const isAdmin = process.env.NODE_ENV === 'production'
+        ? (process.env.VW_ADMIN_IDS || '').split(',').map(id => id.trim()).includes(user.id) || Boolean(activated)
+        : adminNames.has(user.username.normalize('NFKC').toLowerCase());
     return { id: user.id, username: user.username, gender: user.gender === 'female' ? 'female' : 'male', starterColor: user.starterColor || starterColors[0],
-        isAdmin: process.env.NODE_ENV === 'production'
-            ? (process.env.VW_ADMIN_IDS || '').split(',').map(id => id.trim()).includes(user.id)
-            : adminNames.has(user.username.normalize('NFKC').toLowerCase()) };
+        isAdmin, canActivateAdmin: process.env.NODE_ENV === 'production' && eligible && !isAdmin };
 }
 
 class AccountError extends Error {}
@@ -103,6 +109,27 @@ class Accounts {
     }
 
     logout(token) { this.sessions.delete(token); }
+
+    activateAdmin(token, secret) {
+        const identity = this.authenticate(token);
+        if (identity?.isAdmin) return identity;
+        if (!identity?.canActivateAdmin || typeof secret !== 'string' || secret.length > 256) {
+            throw new AccountError('לא ניתן להפעיל הרשאת מנהל עבור החשבון הזה.');
+        }
+        this.limit(`admin-activation:${identity.id}`);
+        const expected = createHash('sha256').update(process.env.VW_BOOTSTRAP_ADMIN_SECRET).digest();
+        const received = createHash('sha256').update(secret).digest();
+        if (!timingSafeEqual(expected, received)) throw new AccountError('קוד ההפעלה אינו נכון.');
+        const key = identity.username.normalize('NFKC').toLowerCase();
+        const next = { ...this.users.get(key), bootstrapAdminHash: expected.toString('hex') };
+        // Publish the role only after the account file has been replaced successfully.
+        fs.mkdirSync(path.dirname(this.filename), { recursive: true });
+        fs.writeFileSync(this.filename + '.tmp', JSON.stringify({ users: [...this.users.values()].map(user => user.id === next.id ? next : user) }, null, 2));
+        fs.renameSync(this.filename + '.tmp', this.filename);
+        this.users.set(key, next);
+        for (const session of this.sessions.values()) if (session.user.id === next.id) session.user = next;
+        return publicUser(next);
+    }
 
     revokeUserSessions(userId) {
         for (const [token, session] of this.sessions) {

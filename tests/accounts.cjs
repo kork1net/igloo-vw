@@ -46,7 +46,7 @@ function request(socket, name, data) {
     assert.equal(registered.token.length, 64);
     assert.deepEqual(registered.inventory.items, ['body-color/white']);
     assert.equal(registered.inventory.equipped.bodyColor, 'body-color/white');
-    assert.deepEqual(Object.keys(registered.user).sort(), ['gender', 'id', 'isAdmin', 'starterColor', 'username']);
+    assert.deepEqual(Object.keys(registered.user).sort(), ['canActivateAdmin', 'gender', 'id', 'isAdmin', 'starterColor', 'username']);
     assert.equal(registered.user.gender, 'male');
     assert.equal((await request(account, 'auth:register', { username: 'BadGender', password, gender: 'invalid' })).ok, false);
     assert.equal(registered.user.isAdmin, false);

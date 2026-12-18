@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const net = require('node:net');
+const { randomBytes } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'vw-production-browser-'));
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -15,6 +16,10 @@ let browser, websocket, io;
     const origin = `http://localhost:${port}`;
     Object.assign(process.env, { NODE_ENV: 'production', VW_DATA_DIR: path.join(directory, 'data'),
         VW_PORT: String(port), VW_PUBLIC_URL: origin, VW_ADMIN_IDS: '' });
+    const activationSecret = randomBytes(24).toString('hex');
+    if (process.argv.includes('--admin-activation')) Object.assign(process.env, {
+        VW_BOOTSTRAP_ADMIN_USERNAME: 'ReleaseTester', VW_BOOTSTRAP_ADMIN_SECRET: activationSecret
+    });
     ({ io } = require('../server/index.cjs'));
     const profile = path.join(directory, 'chrome');
     browser = spawn(process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', [
@@ -76,6 +81,36 @@ let browser, websocket, io;
     const saved = JSON.parse(fs.readFileSync(path.join(directory, 'data', 'accounts.json'), 'utf8'));
     assert.equal(saved.users[0].username, 'ReleaseTester');
     assert.ok(fs.existsSync(path.join(directory, 'data', 'players', saved.users[0].id + '.json')));
+    if (process.argv.includes('--admin-activation')) {
+        await sleep(1600);
+        const position = await evaluate(`(() => {
+            const r = document.querySelector('#game-container > canvas').getBoundingClientRect();
+            return { x: r.left + 920 * r.width / 1280, y: r.top + 673 * r.height / 720 };
+        })()`);
+        const clickSettings = async () => {
+            await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...position, button: 'left', clickCount: 1 });
+            await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...position, button: 'left', clickCount: 1 });
+        };
+        await clickSettings();
+        await until('!!document.querySelector(".settings-admin-activation")');
+        await evaluate(`(() => {
+            const f = document.querySelector('.settings-admin-activation');
+            f.elements.secret.value = ${JSON.stringify(activationSecret)};
+            f.requestSubmit();
+        })()`);
+        await until('!document.querySelector(".settings-screen")');
+        await sleep(1600);
+        const record = JSON.parse(fs.readFileSync(path.join(directory, 'data', 'accounts.json'), 'utf8')).users[0];
+        assert.ok(record.bootstrapAdminHash);
+        const { Accounts } = require('../server/accounts.cjs');
+        const account = await new Accounts(path.join(directory, 'data', 'accounts.json'))
+            .login({ username: 'ReleaseTester', password: 'release-test-password' });
+        assert.equal(account.user.isAdmin, true);
+        await clickSettings();
+        await until('!!document.querySelector(".settings-screen")');
+        assert.equal(await evaluate('!!document.querySelector(".settings-admin-activation")'), false);
+        console.log('PASS: owner activates admin through Settings and reconnects with the activated account');
+    }
     assert.deepEqual(await evaluate('releaseErrors'), []);
     console.log('PASS: production bundle loads, registration reaches same-origin server, enters Game and persists private account/profile');
     await send('Browser.close').catch(() => {});

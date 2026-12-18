@@ -767,6 +767,11 @@ html, body {
 .settings-audio-state { color: #28658f; font-size: 13px; }
 .settings-audio-toggle[aria-pressed="false"] .settings-audio-state { color: #687c8d; }
 .settings-dialogue .settings-audio-toggle:hover { scale: 1.02; background: #d9eaf5; }
+.settings-admin-activation { margin: 20px 8px 4px; font-size: 14px; }
+.settings-admin-activation label { display: block; }
+.settings-admin-activation input { display: block; box-sizing: border-box; width: 100%; margin: 8px 0 12px; padding: 10px; border: 2px solid #8aafc7; border-radius: 4px; direction: ltr; font: inherit; }
+.settings-admin-activation button { padding: 8px 16px; border: 2px solid #8aafc7; background: #e5f0f7; color: #204a70; font: 600 14px Rubik, sans-serif; cursor: pointer; }
+.settings-admin-activation p { min-height: 22px; color: #9f3845; }
 .settings-audio-toggle:focus-visible { outline: 2px solid #204a70; outline-offset: 3px; }
 .coffee-game-screen .coffee-game-dialogue {
     width: 940px; color: #543b30; background: none;
