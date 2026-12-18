@@ -68,17 +68,71 @@ const peers = [];
     };
     await send('Page.navigate', { url: origin });
     await until('!!document.querySelector(".account-panel")');
+    const assertPanelBelowNavigation = async () => {
+        const layout = await evaluate(`(() => {
+            const nav = document.querySelector('.site-navigation').getBoundingClientRect();
+            const panel = document.querySelector('.account-panel').getBoundingClientRect();
+            const content = document.querySelector('.site-page-content');
+            return { navBottom: nav.bottom, panelTop: panel.top, panelBottom: panel.bottom,
+                contentBottom: content.getBoundingClientRect().bottom, scrollTop: content.scrollTop,
+                mode: document.querySelector('.account-panel').dataset.mode };
+        })()`);
+        assert.ok(layout.panelTop >= layout.navBottom + 8, 'Page frame must stay below the navigation');
+        assert.equal(layout.scrollTop, 0);
+        if (['login', 'register'].includes(layout.mode)) {
+            assert.ok(layout.panelBottom <= layout.contentBottom - 4, 'Complete entry form must fit without scrolling');
+        }
+    };
+    await assertPanelBelowNavigation();
     await evaluate('document.querySelector(".account-store-button").click()');
-    await until('!!document.querySelector(".main-menu-shop[open]")');
-    assert.equal(await evaluate('document.querySelector(".main-menu-shop").matches(":modal")'), true);
+    await until('document.querySelector(".account-panel").dataset.mode === "shop"');
+    await sleep(600);
+    await assertPanelBelowNavigation();
+    assert.equal(await evaluate('document.querySelector(".main-menu-shop").hidden'), false);
+    assert.equal(await evaluate('document.querySelector(".account-layout").hidden'), true);
+    assert.equal(await evaluate('document.querySelectorAll(".account-tabs [role=tab]").length'), 2);
+    assert.equal(await evaluate('document.querySelectorAll(".site-navigation button").length'), 3);
     assert.equal(await evaluate('document.querySelectorAll(".main-menu-shop-package").length'), 3);
     assert.equal(await evaluate('document.querySelectorAll(".main-menu-shop-package button:disabled").length'), 3);
     assert.ok(await evaluate('document.querySelector(".main-menu-shop-notice").textContent.includes("אינה זמינה")'));
     assert.equal(await evaluate('document.querySelectorAll(".main-menu-shop input").length'), 0);
-    await evaluate('document.querySelector(".main-menu-shop .legal-document-close").click()');
-    await until('!document.querySelector(".main-menu-shop")');
-    assert.equal(await evaluate('document.activeElement.className'), 'account-store-button');
-    console.log('PASS: public store preview, packages, disabled checkout, no payment fields and focus restoration');
+    await evaluate('document.querySelector("[data-view=blog]").click()');
+    await sleep(600);
+    await assertPanelBelowNavigation();
+    assert.equal(await evaluate('document.querySelector(".site-blog").hidden'), false);
+    assert.equal(await evaluate('document.querySelector(".main-menu-shop").hidden'), true);
+    assert.equal(await evaluate('document.querySelector(".site-navigation [aria-current=page]").dataset.view'), 'blog');
+    assert.equal(await evaluate('document.querySelectorAll(".site-blog-empty").length'), 1);
+    await evaluate('document.querySelector("[data-view=play]").click()');
+    await sleep(600);
+    await evaluate('document.querySelector("[data-mode=register]").click()');
+    await sleep(600);
+    await assertPanelBelowNavigation();
+    for (const [width, height] of [[1100, 620], [900, 560], [420, 740]]) {
+        await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+        await sleep(700);
+        await assertPanelBelowNavigation();
+    }
+    await send('Emulation.clearDeviceMetricsOverride');
+    await sleep(700);
+    await assertPanelBelowNavigation();
+    assert.equal(await evaluate(`(() => {
+        const button = document.querySelector('.site-navigation [data-view=play]');
+        const icon = button.querySelector('svg').getBoundingClientRect();
+        const label = button.querySelector('span').getBoundingClientRect();
+        return icon.right <= label.left;
+    })()`), true, 'Navigation icons must sit to the left of their labels');
+    assert.equal(await evaluate('document.querySelector(".main-menu-shop").hidden'), true);
+    assert.equal(await evaluate('document.querySelector(".account-layout").hidden'), false);
+    await evaluate('document.querySelector("[data-view=shop]").click()');
+    await sleep(600);
+    assert.equal(await evaluate('document.querySelectorAll(".main-menu-shop-package button:disabled").length'), 3);
+    await evaluate('document.querySelector("[data-view=play]").click()');
+    await sleep(600);
+    assert.equal(await evaluate('document.querySelector(".account-panel").dataset.mode'), 'register');
+    await evaluate('document.querySelector("[data-mode=login]").click()');
+    await sleep(600);
+    console.log('PASS: integrated store tab, animated transitions, packages, disabled checkout and return to login/register');
     for (const kind of ['rules', 'privacy']) {
         await evaluate(`document.querySelector('[data-document="${kind}"]').click()`);
         await until('!!document.querySelector(".legal-document[open]")');
@@ -91,8 +145,14 @@ const peers = [];
         assert.equal(await evaluate('document.activeElement.dataset.document'), kind);
     }
     console.log('PASS: login rules/privacy buttons, draft documents, native modal, close and focus restoration');
+    const loginLogoWidth = await evaluate('document.querySelector(".account-logo").getBoundingClientRect().width');
     await evaluate(`document.querySelector('[data-mode="register"]').click()`);
+    assert.equal(await evaluate(`document.querySelector('.account-logo').getAnimations().some(animation => {
+        const frames = animation.effect.getKeyframes();
+        return frames.length > 1 && frames[0].width && frames[0].width !== frames.at(-1).width;
+    })`), true, 'Logo must animate between different widths');
     await sleep(650);
+    assert.ok(await evaluate('document.querySelector(".account-logo").getBoundingClientRect().width') < loginLogoWidth);
     assert.equal(await evaluate(`(() => { const input = document.querySelector('.account-panel input[name=username]');
         input.value = 'Игрок'; return input.checkValidity(); })()`), false);
     assert.equal(await evaluate(`(() => { const input = document.querySelector('.account-panel input[name=username]');
@@ -105,6 +165,53 @@ const peers = [];
     `);
     await until('!!document.querySelector(".game-chat-input")');
     assert.equal(await evaluate('document.querySelectorAll(".account-screen").length'), 0);
+    await until('!!document.querySelector(".world-site-navigation")');
+    const assertWorldFits = async () => {
+        const bounds = await evaluate(`(() => {
+            const canvas = document.querySelector('#game-container > canvas').getBoundingClientRect();
+            const nav = document.querySelector('.world-site-navigation').getBoundingClientRect();
+            return { top: canvas.top, bottom: canvas.bottom, navBottom: nav.bottom, viewport: innerHeight,
+                pageHeight: document.documentElement.scrollHeight, width: canvas.width };
+        })()`);
+        assert.ok(bounds.top >= bounds.navBottom + 4, 'Canvas must start just below the compact header');
+        assert.ok(bounds.top - bounds.navBottom <= 12, 'Header must not leave a large empty gap');
+        assert.ok(bounds.bottom <= bounds.viewport, 'Complete canvas must fit the visible viewport');
+        assert.ok(bounds.pageHeight <= bounds.viewport + 1, 'World page must not require scrolling');
+    };
+    await assertWorldFits();
+    assert.equal(await evaluate(`(() => {
+        const nav = document.querySelector('.world-site-navigation');
+        const canvas = document.querySelector('#game-container > canvas');
+        const before = canvas.getBoundingClientRect();
+        nav.remove(); const without = canvas.getBoundingClientRect();
+        document.body.insertBefore(nav, document.querySelector('#app'));
+        return before.width === without.width && before.height === without.height;
+    })()`), true, 'World navigation must not reduce the game canvas dimensions');
+    await evaluate('document.querySelector(".world-site-navigation [data-view=shop]").click()');
+    await until('!!document.querySelector(".world-site-screen")');
+    assert.equal(await evaluate('document.querySelectorAll(".world-site-screen .main-menu-shop-package").length'), 3);
+    await evaluate('document.querySelector(".world-site-navigation [data-view=blog]").click()');
+    await until('!!document.querySelector(".world-site-screen .site-blog")');
+    await evaluate('document.querySelector(".world-site-navigation [data-view=play]").click()');
+    await until('!document.querySelector(".world-site-screen")');
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'F11', code: 'F11', windowsVirtualKeyCode: 122 });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'F11', code: 'F11', windowsVirtualKeyCode: 122 });
+    await until('document.fullscreenElement === document.querySelector("#game-container")');
+    assert.equal(await evaluate('getComputedStyle(document.querySelector(".world-site-navigation")).display'), 'none');
+    await evaluate('document.exitFullscreen()');
+    await until('!document.fullscreenElement');
+    assert.notEqual(await evaluate('getComputedStyle(document.querySelector(".world-site-navigation")).display'), 'none');
+    await sleep(400);
+    await assertWorldFits();
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 760, deviceScaleFactor: 1, mobile: false });
+    await sleep(600);
+    await assertWorldFits();
+    assert.ok(await evaluate('document.querySelector("#game-container > canvas").getBoundingClientRect().width') > 1100,
+        'A short viewport must not suddenly halve the game size');
+    await send('Emulation.clearDeviceMetricsOverride');
+    await sleep(600);
+    await assertWorldFits();
+    console.log('PASS: animated logo sizes, world navigation, shop/blog panels, unchanged canvas size and fullscreen hiding');
     // Saved credentials use the built bundle's same-origin server URL, never localhost:3001.
     const saved = JSON.parse(fs.readFileSync(path.join(directory, 'data', 'accounts.json'), 'utf8'));
     assert.equal(saved.users[0].username, 'ReleaseTester');

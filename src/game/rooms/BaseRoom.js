@@ -10,6 +10,7 @@ import { Player } from '../objects/Player';
 import { createAdminBadge } from '../objects/AdminBadge';
 import { createModeratorBadge } from '../objects/ModeratorBadge';
 import { openReport, openSanctions, openStaffInbox } from '../ui/Moderation';
+import { mountWorldSiteNavigation } from '../ui/WorldSiteNavigation';
 import Multiplayer from '../network/Multiplayer';
 import { showLoadingScreen } from '../ui/LoadingScreen';
 import { addButtonHover } from '../ui/ButtonHover';
@@ -57,6 +58,7 @@ export class BaseRoom extends Scene {
         this.player = new Player(this, x, y, username);
         this.multiplayer = new Multiplayer(this);
         this.multiplayer.connect();
+        mountWorldSiteNavigation(this);
         createQuestGround(this);
 
         this.player.setEquipment(inventory.equipped);

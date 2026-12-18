@@ -9,6 +9,8 @@ export function installFullscreen(game, { width, height }) {
     const textDensity = installTextDensity(game);
     let pending = false;
     let disposed = false;
+    const navigationSpace = () => document.fullscreenElement === parent ? 0
+        : (document.querySelector?.('.world-site-navigation')?.getBoundingClientRect().height || 0);
 
     function alignCanvas() {
         if (disposed) return;
@@ -18,7 +20,9 @@ export function installFullscreen(game, { width, height }) {
         // Phaser centers in whole CSS pixels. At fractional Windows scaling that
         // can land between device pixels, so align the canvas origin as well.
         canvas.style.marginLeft = `${Math.round((bounds.left + (bounds.width - display.width) / 2) * dpr) / dpr - bounds.left}px`;
-        canvas.style.marginTop = `${Math.round((bounds.top + (bounds.height - display.height) / 2) * dpr) / dpr - bounds.top}px`;
+        const navigation = navigationSpace();
+        const top = navigation ? navigation + 8 : (bounds.height - display.height) / 2;
+        canvas.style.marginTop = `${Math.round((bounds.top + top) * dpr) / dpr - bounds.top}px`;
         if (game.domContainer) {
             game.domContainer.style.marginLeft = canvas.style.marginLeft;
             game.domContainer.style.marginTop = canvas.style.marginTop;
@@ -40,10 +44,15 @@ export function installFullscreen(game, { width, height }) {
         // scales (for example, 1.5x on a 1920x1080 screen). Keep the existing
         // sharp sizing in the normal window and restore it when fullscreen ends.
         const fullscreen = document.fullscreenElement === parent;
-        game.scale.setZoom(fullscreen ? fitScale : sharpScale / dpr);
+        const navigation = navigationSpace();
+        const availableScale = navigation
+            ? Math.min(bounds.width / width, Math.max(1, bounds.height - navigation - 16) / height)
+            : fitScale;
+        game.scale.setZoom(fullscreen ? fitScale : Math.min(sharpScale / dpr, availableScale));
         renderDensity.update(fullscreen ? physicalScale : 1);
         textDensity.update(fullscreen ? physicalScale : 1);
         canvas.style.imageRendering = 'pixelated';
+        alignCanvas();
     }
 
     async function toggleFullscreen(event) {
@@ -72,6 +81,7 @@ export function installFullscreen(game, { width, height }) {
     document.addEventListener('keydown', toggleFullscreen, true);
     window.addEventListener('resize', updateDisplay);
     document.addEventListener('fullscreenchange', updateDisplay);
+    document.addEventListener('igloo:navigationchange', updateDisplay);
     updateDisplay();
 
     return () => {
@@ -80,6 +90,7 @@ export function installFullscreen(game, { width, height }) {
         document.removeEventListener('keydown', toggleFullscreen, true);
         window.removeEventListener('resize', updateDisplay);
         document.removeEventListener('fullscreenchange', updateDisplay);
+        document.removeEventListener('igloo:navigationchange', updateDisplay);
         textDensity.destroy();
         renderDensity.destroy();
     };

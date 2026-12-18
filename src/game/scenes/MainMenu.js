@@ -5,7 +5,9 @@ import rooms from '../../../shared/rooms.json';
 import { getClothingItem } from '../items/Clothing';
 import { createSnowOverlay } from '../ui/Snow';
 import { openLegalDocument } from '../ui/LegalDocuments';
-import { openMainMenuShop } from '../ui/MainMenuShop';
+import { createMainMenuShop } from '../ui/MainMenuShop';
+import { createSiteBlog } from '../ui/SiteBlog';
+import { createSiteNavigation } from '../ui/SiteNavigation';
 
 export class MainMenu extends Scene {
     constructor() { super('MainMenu'); }
@@ -56,12 +58,18 @@ export class MainMenu extends Scene {
         // Keep form text at browser resolution, independent of the pixel-art zoom.
         const overlay = document.createElement('div');
         overlay.className = 'account-screen';
-        const navigation = document.createElement('nav');
-        navigation.className = 'account-top-navigation';
-        navigation.dir = 'rtl';
-        navigation.setAttribute('aria-label', 'תפריט ראשי');
-        navigation.innerHTML = '<button class="account-store-button" type="button"><img src="assets/ui/super-coin-symbol.png" alt="" />חנות המשחק</button>';
-        overlay.append(navigation, root);
+        const shop = createMainMenuShop();
+        const blog = createSiteBlog();
+        root.querySelector('.account-layout').after(shop, blog);
+        const navigation = createSiteNavigation(view => {
+            if (this.sound.locked) this.sound.unlock();
+            this.sound.play('wood-tap-ui');
+            setMode(view === 'play' ? lastAuthMode : view);
+        });
+        const pageContent = document.createElement('div');
+        pageContent.className = 'site-page-content';
+        pageContent.append(root);
+        overlay.append(navigation, pageContent);
         createSnowOverlay(overlay);
         document.getElementById('game-container').append(overlay);
         const form = root.querySelector('form');
@@ -71,8 +79,6 @@ export class MainMenu extends Scene {
         const status = root.querySelector('.account-status');
         const submit = root.querySelector('.account-submit');
         const tabs = [...root.querySelectorAll('[data-mode]')];
-        const shopButton = navigation.querySelector('.account-store-button');
-        shopButton.addEventListener('click', () => openMainMenuShop(this, shopButton));
         root.querySelectorAll('[data-document]').forEach(button => {
             button.addEventListener('click', () => openLegalDocument(this, button.dataset.document, button));
         });
@@ -80,7 +86,26 @@ export class MainMenu extends Scene {
         let active = true;
         let busy = false;
         let mode = 'login';
+        let lastAuthMode = 'login';
         let modeAnimations = [];
+        let fitFrame;
+        const fitEntryPanel = () => {
+            if (!active || root.classList.contains('account-switching')) return;
+            if (!['login', 'register'].includes(mode)) { root.style.zoom = '1'; return; }
+            const padding = getComputedStyle(pageContent);
+            const height = pageContent.clientHeight - parseFloat(padding.paddingTop) - parseFloat(padding.paddingBottom) - 12;
+            const width = pageContent.clientWidth - parseFloat(padding.paddingLeft) - parseFloat(padding.paddingRight) - 12;
+            const scale = Math.min(1, height / Math.max(root.offsetHeight, root.scrollHeight + 8), width / root.offsetWidth);
+            if (scale > 0) root.style.zoom = String(Math.floor(scale * 1000) / 1000);
+            pageContent.scrollTop = 0;
+        };
+        const fitObserver = new ResizeObserver(() => {
+            cancelAnimationFrame(fitFrame);
+            fitFrame = requestAnimationFrame(fitEntryPanel);
+        });
+        fitObserver.observe(pageContent);
+        fitObserver.observe(root);
+        document.fonts.ready.then(() => { if (active) fitEntryPanel(); });
         let starterColor = registration.starterColors[0];
         const preview = root.querySelector('.registration-preview');
         const previewName = root.querySelector('.registration-preview-name');
@@ -139,7 +164,10 @@ export class MainMenu extends Scene {
         const setBusy = value => {
             busy = value;
             root.setAttribute('aria-busy', String(value));
-            for (const control of root.querySelectorAll('input, button')) control.disabled = value;
+            for (const control of root.querySelectorAll('input, button')) {
+                if (!shop.contains(control)) control.disabled = value;
+            }
+            navigation.querySelectorAll('button').forEach(button => { button.disabled = value; });
             confirm.disabled = value || mode !== 'register';
             submit.setAttribute('aria-label', value ? 'מתחברים…' : mode === 'login' ? 'כניסה לעולם' : 'יצירת שחקן');
             const buttonImage = submit.querySelector('img');
@@ -151,6 +179,7 @@ export class MainMenu extends Scene {
         const setMode = value => {
             if (busy || root.dataset.mode === value) return;
             const previousBounds = root.getBoundingClientRect();
+            const previousZoom = Number(root.style.zoom) || 1;
             const logo = root.querySelector('.account-logo');
             const previousLogoStyle = getComputedStyle(logo);
             const previousLogo = { width: previousLogoStyle.width, height: previousLogoStyle.height };
@@ -159,8 +188,21 @@ export class MainMenu extends Scene {
             modeAnimations = [];
             root.classList.remove('account-switching');
             mode = value;
+            if (['login', 'register'].includes(mode)) lastAuthMode = mode;
             root.dataset.mode = mode;
             const register = mode === 'register';
+            const shopping = mode === 'shop';
+            const blogging = mode === 'blog';
+            root.querySelector('.account-layout').hidden = shopping || blogging;
+            root.querySelector('.account-tabs').hidden = shopping || blogging;
+            shop.hidden = !shopping;
+            blog.hidden = !blogging;
+            pageContent.scrollTop = 0;
+            const view = shopping ? 'shop' : blogging ? 'blog' : 'play';
+            navigation.querySelectorAll('button').forEach(button => {
+                if (button.dataset.view === view) button.setAttribute('aria-current', 'page');
+                else button.removeAttribute('aria-current');
+            });
             username.minLength = register ? 4 : 3;
             if (register) {
                 username.pattern = '[A-Za-zא-ת0-9]{4,20}';
@@ -180,22 +222,26 @@ export class MainMenu extends Scene {
                 ? 'שם: 4-20 אותיות בעברית ובאנגלית או ספרות, ללא מקפים או סימנים. סיסמה: לפחות 8 תווים.'
                 : 'כבר נרשמתם? התחברו עם שם המשתמש והסיסמה שלכם.';
             setBusy(false);
+            fitEntryPanel();
             if (!wasVisible || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
             const nextBounds = root.getBoundingClientRect();
+            const nextZoom = Number(root.style.zoom) || 1;
             const nextLogoStyle = getComputedStyle(logo);
             const nextLogo = { width: nextLogoStyle.width, height: nextLogoStyle.height };
             const easing = 'cubic-bezier(0.22, 1, 0.36, 1)';
             root.classList.add('account-switching');
             const resize = root.animate([
-                { width: `${previousBounds.width}px`, height: `${previousBounds.height}px` },
-                { width: `${nextBounds.width}px`, height: `${nextBounds.height}px` }
+                { width: `${previousBounds.width / previousZoom}px`, height: `${previousBounds.height / previousZoom}px` },
+                { width: `${nextBounds.width / nextZoom}px`, height: `${nextBounds.height / nextZoom}px` }
             ], { duration: 520, easing });
             modeAnimations.push(resize);
             modeAnimations.push(logo.animate([
                 { ...previousLogo, maxHeight: previousLogo.height },
                 { ...nextLogo, maxHeight: nextLogo.height }
             ], { duration: 520, easing }));
-            resize.finished.then(() => root.classList.remove('account-switching')).catch(() => {});
+            resize.finished.then(() => {
+                root.classList.remove('account-switching'); fitEntryPanel();
+            }).catch(() => {});
             const direction = register ? -1 : 1;
             const reveal = (element, distance, delay) => {
                 modeAnimations.push(element.animate([
@@ -203,7 +249,7 @@ export class MainMenu extends Scene {
                     { opacity: 1, transform: 'translateY(0) translateX(0)' }
                 ], { duration: 440, delay, easing, fill: 'backwards' }));
             };
-            reveal(form, 18, 45);
+            reveal(shopping ? shop : blogging ? blog : form, 18, 45);
             if (register) reveal(preview, 32, 110);
         };
         const enterGame = result => {
@@ -224,7 +270,7 @@ export class MainMenu extends Scene {
         root.addEventListener('pointerdown', event => event.stopPropagation());
         form.addEventListener('submit', async event => {
             event.preventDefault();
-            if (busy) return;
+            if (busy || !['login', 'register'].includes(mode)) return;
             if (mode === 'register' && password.value !== confirm.value) {
                 status.textContent = 'הסיסמאות אינן תואמות.';
                 return;
@@ -241,6 +287,8 @@ export class MainMenu extends Scene {
         });
         this.events.once('shutdown', () => {
             active = false;
+            fitObserver.disconnect();
+            cancelAnimationFrame(fitFrame);
             modeAnimations.forEach(animation => animation.cancel());
             controller.abort();
             image.onload = null;
