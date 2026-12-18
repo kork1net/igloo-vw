@@ -50,10 +50,10 @@ class RemotePlayer {
         stylePlayerName(this.nameText, data.isAdmin);
 
         this.container.add([shadow, this.body, this.nameText]);
-        this.adminBadge = createAdminBadge(scene, this.container, data.isAdmin);
+        this.adminBadge = createAdminBadge(scene, this.container, data.isAdmin, { showLabel: true });
         this.isAdmin = data.isAdmin === true;
         this.isModerator = data.isModerator === true;
-        this.moderatorBadge = createModeratorBadge(scene, this.container, this.isModerator);
+        this.moderatorBadge = createModeratorBadge(scene, this.container, this.isModerator, { showLabel: true });
         this.minigameBadge = createMinigameBadge(scene, this.container).setVisible(Boolean(data.minigame));
         this.clothing = new ClothingLayers(scene, this.container, 0, 24, 1, this.body, this.gender);
         this.clothing.setEquipment(this.equipped);

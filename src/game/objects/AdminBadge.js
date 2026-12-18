@@ -1,10 +1,24 @@
 import { TintModes } from 'phaser';
 
-export function createAdminBadge(scene, container, isAdmin) {
-    const badge = scene.add.image(0, 61, 'admin-symbol');
+export function createAdminBadge(scene, container, isAdmin, { showLabel = false } = {}) {
+    const badge = scene.add.image(0, showLabel ? 73 : 61, 'admin-symbol');
     badge.setScale(22 / badge.height);
     badge.setVisible(isAdmin === true);
     container.add(badge);
+    if (showLabel) {
+        const label = scene.add.text(0, 53, 'מנהל', {
+            fontFamily: 'Rubik, Arial, sans-serif', resolution: 2,
+            fontSize: '11px', fontStyle: 'bold', color: '#3188ed',
+            stroke: '#ffffff', strokeThickness: 2
+        }).setOrigin(0.5).setVisible(isAdmin === true);
+        container.add(label);
+        const updateLabel = () => label.setVisible(badge.visible);
+        scene.events.on('update', updateLabel);
+        badge.once('destroy', () => {
+            scene.events.off('update', updateLabel);
+            label.destroy();
+        });
+    }
     const reducedMotion = typeof window !== 'undefined'
         && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (!reducedMotion) {

@@ -1,17 +1,25 @@
 import { getClothingTexture } from '../items/Clothing';
 import { TintModes } from 'phaser';
 
-export function createModeratorBadge(scene, container, visible) {
+export function createModeratorBadge(scene, container, visible, { showLabel = false } = {}) {
+    const badgeGroup = scene.add.container(0, 0).setVisible(visible === true);
+    container.add(badgeGroup);
     const source = scene.textures.get('admin-symbol').getSourceImage();
     const color = {
         texture: 'admin-symbol', frameWidth: source.width, frameHeight: source.height,
         palette: { '#8ebfff': '#ffe878', '#5791de': '#f2c52e', '#004cb0': '#a87508' }
     };
     const texture = getClothingTexture(scene, color);
-    const badge = scene.add.image(0, 61, texture, texture === 'admin-symbol' ? undefined : 0)
+    const badge = scene.add.image(0, showLabel ? 73 : 61, texture, texture === 'admin-symbol' ? undefined : 0)
         .setVisible(visible === true);
     badge.setScale(22 / badge.height);
-    container.add(badge);
+    const label = scene.add.text(0, 53, 'מפקח', {
+        fontFamily: 'Rubik, Arial, sans-serif', resolution: 2,
+        fontSize: '11px', fontStyle: 'bold', color: '#ffdb40',
+        stroke: '#654a0b', strokeThickness: 2
+    }).setOrigin(0.5);
+    label.setVisible(showLabel);
+    badgeGroup.add([label, badge]);
     const reducedMotion = typeof window !== 'undefined'
         && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (!reducedMotion) {
@@ -22,13 +30,13 @@ export function createModeratorBadge(scene, container, visible) {
             glow.add(light);
             return light;
         });
-        container.addAt(glow, container.getIndex(badge));
+        badgeGroup.addAt(glow, badgeGroup.getIndex(badge));
         const sparkles = scene.add.graphics().setVisible(visible === true);
-        container.add(sparkles);
+        badgeGroup.add(sparkles);
         const update = time => {
             glow.setVisible(badge.visible);
             sparkles.setVisible(badge.visible);
-            if (!badge.visible) return;
+            if (!badgeGroup.visible || !badge.visible) return;
             const cycle = (time % 4600) / 4600;
             const intensity = cycle > 0.6 ? Math.sin((cycle - 0.6) / 0.4 * Math.PI) : 0;
             glow.setAlpha(intensity * 0.8);
@@ -62,5 +70,5 @@ export function createModeratorBadge(scene, container, visible) {
             glow.destroy();
         });
     }
-    return badge;
+    return badgeGroup;
 }

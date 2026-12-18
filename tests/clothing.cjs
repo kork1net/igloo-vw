@@ -202,6 +202,9 @@ try {
     connect({ id: 'test', handshake: { auth: { player: { equipped } } },
         join() {}, use() {}, emit() {}, to: () => ({ emit: (event, state) => { broadcast = state; } }),
         on: (event, fn) => { handlers[event] = fn; } });
+    assert.equal(broadcast, undefined, 'Admin starts hidden');
+    handlers['admin:vanish']({ active: false }, () => {});
+    handlers.playerProfile({});
     assert.equal(broadcast.equipped.hat, null);
     const equip = (itemId, equip = true) => {
         let response;

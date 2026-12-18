@@ -111,10 +111,10 @@ export class BaseRoom extends Scene {
         this.createChat();
         this.staffButton = null;
         if (this.registry.get('auth')?.user?.isAdmin || this.registry.get('auth')?.user?.isModerator) {
-            this.staffButton = this.add.text(this.scale.width - 110, 22, 'צוות', {
+            this.staffButton = this.add.text(16, this.scale.height - 16, 'צוות', {
                 fontFamily: 'Rubik, Arial, sans-serif', fontSize: '16px', fontStyle: 'bold',
                 color: '#176b75', backgroundColor: '#e8f9ff', padding: { x: 10, y: 8 }
-            }).setOrigin(1, 0).setDepth(100).setScrollFactor(0).setInteractive({ useHandCursor: true });
+            }).setOrigin(0, 1).setDepth(100).setScrollFactor(0).setInteractive({ useHandCursor: true });
             this.addButtonHover(this.staffButton);
             this.staffButton.on('pointerdown', (pointer, localX, localY, event) => {
                 event.stopPropagation(); this.sound.play('wood-tap-ui'); openStaffInbox(this);
@@ -122,7 +122,7 @@ export class BaseRoom extends Scene {
         }
         this.vanished = false;
         if (this.registry.get('auth')?.user?.isAdmin) {
-            this.vanishButton = this.add.text(16, this.scale.height - 16, 'VANISH', {
+            this.vanishButton = this.add.text(16, this.scale.height - 64, 'VANISH', {
                 fontFamily: 'Rubik, Arial, sans-serif', fontSize: '12px', fontStyle: 'bold',
                 color: '#173f80', backgroundColor: '#d8efff', padding: { x: 6, y: 4 }
             }).setOrigin(0, 1).setDepth(100).setScrollFactor(0)

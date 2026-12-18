@@ -45,6 +45,7 @@ const io = createGameServer(Server, hosting);
 
 const players = new Map();
 const vanishedAdmins = new Set();
+const initializedVanishSessions = new Set();
 function broadcastPlayer(player, event = 'playerMoved', sender = null) {
     if (player.vanished) {
         if (event === 'playerMoved') io.to(player.id).emit(event, { ...player });
@@ -185,6 +186,18 @@ io.on('connection', (socket) => {
         socket.emit('inventoryError', 'לא ניתן לטעון את תיק החפצים.');
         socket.disconnect(true);
         return;
+    }
+    if (user.isAdmin === true && !initializedVanishSessions.has(token)) {
+        initializedVanishSessions.add(token);
+        vanishedAdmins.add(user.id);
+        // A newly authenticated admin session also hides any existing tabs.
+        for (const player of players.values()) {
+            if (player.userId !== user.id || player.vanished) continue;
+            player.vanished = true;
+            trades.cancelForSocket(player.id);
+            io.to(player.room).except(player.id).emit('playerLeft', player.id);
+            io.to(player.id).emit('vanishState', { active: true });
+        }
     }
     players.set(socket.id, {
         id: socket.id,

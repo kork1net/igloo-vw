@@ -58,9 +58,9 @@ export class Player {
 
         this.clothing = new ClothingLayers(scene, this.container, 0, 24, 1, this.body, this.gender);
         this.adminBadge = createAdminBadge(scene, this.container,
-            scene.registry.get('auth')?.user?.isAdmin);
+            scene.registry.get('auth')?.user?.isAdmin, { showLabel: true });
         this.moderatorBadge = createModeratorBadge(scene, this.container,
-            scene.registry.get('auth')?.user?.isModerator);
+            scene.registry.get('auth')?.user?.isModerator, { showLabel: true });
         this.minigameBadge = createMinigameBadge(scene, this.container);
         this.container.setDepth(10);
 
