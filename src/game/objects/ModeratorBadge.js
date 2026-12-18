@@ -1,14 +1,16 @@
-import { getClothingTexture, applyClothingColor } from '../items/Clothing';
+import { getClothingTexture } from '../items/Clothing';
 import { TintModes } from 'phaser';
 
 export function createModeratorBadge(scene, container, visible) {
     const source = scene.textures.get('admin-symbol').getSourceImage();
-    const color = { texture: 'admin-symbol', hue: 35, frameWidth: source.width, frameHeight: source.height };
+    const color = {
+        texture: 'admin-symbol', frameWidth: source.width, frameHeight: source.height,
+        palette: { '#8ebfff': '#ffe878', '#5791de': '#f2c52e', '#004cb0': '#a87508' }
+    };
     const texture = getClothingTexture(scene, color);
     const badge = scene.add.image(0, 61, texture, texture === 'admin-symbol' ? undefined : 0)
         .setVisible(visible === true);
     badge.setScale(22 / badge.height);
-    applyClothingColor(scene, badge, color);
     container.add(badge);
     const reducedMotion = typeof window !== 'undefined'
         && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
