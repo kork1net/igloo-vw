@@ -23,7 +23,7 @@ class CoffeeRound {
     spawn(at) {
         const difficulty = this.difficulty(at);
         if (this.tickets.length >= difficulty.capacity) return;
-        const length = Math.min(config.maxIngredients, 2 + Math.floor(this.orders / 3));
+        const length = Math.min(config.maxIngredients, 2 + Math.floor(this.orders / 2));
         const ticket = { id: ++this.serial, recipe: Array.from({ length }, () =>
             config.ingredients[Math.floor(this.random() * config.ingredients.length)].id),
             expiresAt: at + difficulty.lifetime, lifetime: difficulty.lifetime };

@@ -2,6 +2,7 @@ import { mountModal } from './AdminGrants';
 import { createQuestButton } from './QuestButton';
 import { createTradeAvatar } from './TradeImages';
 import { createStaffAnnouncementBadge } from './StaffAnnouncementBadge';
+import { hasOpenMinigame } from './NotificationGate';
 
 export function receiveStaffAnnouncement(scene, message) {
     if (!message || typeof message.id !== 'string' || typeof message.sender !== 'string'
@@ -14,7 +15,7 @@ export function receiveStaffAnnouncement(scene, message) {
 }
 
 export function showNextStaffAnnouncement(scene) {
-    if (scene.staffAnnouncementModal || scene.staffAnnouncementClosing || !scene.sys.isActive()) return;
+    if (hasOpenMinigame(scene) || scene.adminModal || scene.staffAnnouncementModal || scene.staffAnnouncementClosing || !scene.sys.isActive()) return;
     const message = scene.registry.get('staffAnnouncements')?.[0];
     if (!message) return;
     const overlay = document.createElement('div');

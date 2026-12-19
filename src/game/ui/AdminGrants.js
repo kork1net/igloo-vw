@@ -2,6 +2,7 @@ import { openHtmlWindow, closeHtmlWindow } from './WindowTransition';
 import { createQuestButton } from './QuestButton';
 import { createCoinIcon } from './CoinIcon';
 import { createRankingIcon } from './RankingIcon';
+import { hasOpenMinigame } from './NotificationGate';
 
 const modalStates = new WeakMap();
 
@@ -171,7 +172,7 @@ export function openAdminGrants(scene) {
 }
 
 export function showPendingAdminGift(scene) {
-    if (scene.tradeModal) return;
+    if (hasOpenMinigame(scene) || scene.tradeModal || scene.staffAnnouncementModal || scene.staffAnnouncementClosing) return;
     if (!scene.sys.isActive() || !scene.multiplayer?.socket?.connected) return;
     const gifts = scene.registry.get('inventory')?.adminGifts || [];
     if (scene.adminModal) {

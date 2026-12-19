@@ -1,11 +1,11 @@
 {
   "maxIngredients": 5,
-  "difficultyStep": 20000,
+  "difficultyStep": 10000,
   "maxTickets": 4,
-  "arrivalInterval": 9000,
-  "minArrivalInterval": 3000,
-  "orderTime": 24000,
-  "minOrderTime": 10000,
+  "arrivalInterval": 4500,
+  "minArrivalInterval": 1200,
+  "orderTime": 15000,
+  "minOrderTime": 5500,
   "lives": 3,
   "ingredients": [
     { "id": "coffee", "name": "קפה", "color": "#382019" },

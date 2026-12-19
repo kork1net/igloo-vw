@@ -434,6 +434,7 @@ export default class Multiplayer {
     }
 
     update(delta) {
+        showNextStaffAnnouncement(this.scene);
         showPendingAdminGift(this.scene);
         for (const remotePlayer of this.remotePlayers.values()) {
             remotePlayer.update(delta);

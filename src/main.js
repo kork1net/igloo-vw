@@ -1,5 +1,7 @@
 import StartGame from './game/main';
 
+document.addEventListener('contextmenu', event => event.preventDefault(), { capture: true });
+
 document.addEventListener('DOMContentLoaded', async () => {
 
     // Canvas text must be created after both regular and bold font faces are ready.
