@@ -100,18 +100,41 @@ export class MainMenu extends Scene {
         let lastAuthMode = 'login';
         let modeAnimations = [];
         let fitFrame;
+        let entryBounds;
+        let entryResizeAnimation;
         const fitEntryPanel = () => {
             if (!active || root.classList.contains('account-switching')) return;
-            if (!['login', 'register'].includes(mode)) { root.style.zoom = '1'; return; }
+            if (!['login', 'register'].includes(mode)) {
+                entryResizeAnimation?.cancel(); entryBounds = null; root.style.zoom = '1'; return;
+            }
+            const previous = entryResizeAnimation?.playState === 'running' ? root.getBoundingClientRect() : entryBounds;
             const padding = getComputedStyle(pageContent);
             const height = pageContent.clientHeight - parseFloat(padding.paddingTop) - parseFloat(padding.paddingBottom) - 12;
             const width = pageContent.clientWidth - parseFloat(padding.paddingLeft) - parseFloat(padding.paddingRight) - 12;
             // Measure the same unscaled layout every time. Measuring an already
             // zoomed panel can change text wrapping and make ResizeObserver
             // alternate between two sizes when the beta notice is visible.
+            const transform = root.style.getPropertyValue('transform');
+            const priority = root.style.getPropertyPriority('transform');
+            root.style.setProperty('transform', 'none', 'important');
             root.style.zoom = '1';
             const scale = Math.min(1, height / Math.max(root.offsetHeight, root.scrollHeight + 8), width / root.offsetWidth);
             if (scale > 0) root.style.zoom = String(Math.floor(scale * 1000) / 1000);
+            const next = root.getBoundingClientRect();
+            if (transform) root.style.setProperty('transform', transform, priority);
+            else root.style.removeProperty('transform');
+            const changed = entryBounds && ['left', 'top', 'width', 'height'].some(key => Math.abs(entryBounds[key] - next[key]) > 0.5);
+            entryBounds = next;
+            if (changed && previous?.width && previous.height && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                entryResizeAnimation?.cancel();
+                const zoom = Number(root.style.zoom) || 1;
+                // Animate only the visual transform; layout/fit measurements stay stable.
+                entryResizeAnimation = root.animate([
+                    { transformOrigin: '0 0', transform: `translate(${(previous.left - next.left) / zoom}px, ${(previous.top - next.top) / zoom}px) scale(${previous.width / next.width}, ${previous.height / next.height})` },
+                    { transformOrigin: '0 0', transform: 'none' }
+                ], { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+                entryResizeAnimation.id = 'entry-panel-resize';
+            }
             pageContent.scrollTop = 0;
         };
         const fitObserver = new ResizeObserver(() => {
@@ -120,6 +143,8 @@ export class MainMenu extends Scene {
         });
         fitObserver.observe(pageContent);
         fitObserver.observe(root);
+        const messageObserver = new MutationObserver(() => fitEntryPanel());
+        messageObserver.observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
         document.fonts.ready.then(() => { if (active) fitEntryPanel(); });
         let starterColor = registration.starterColors[0];
         const preview = root.querySelector('.registration-preview');
@@ -194,6 +219,7 @@ export class MainMenu extends Scene {
         const setMode = value => {
             if (busy || root.dataset.mode === value) return;
             const previousBounds = root.getBoundingClientRect();
+            entryResizeAnimation?.cancel(); entryBounds = null;
             const previousZoom = Number(root.style.zoom) || 1;
             const logo = root.querySelector('.account-logo');
             const previousLogoStyle = getComputedStyle(logo);
@@ -339,7 +365,7 @@ export class MainMenu extends Scene {
                 return;
             }
             setBusy(true);
-            status.textContent = 'מתחברים…';
+            status.textContent = '';
             try {
                 const result = await requestAccount(mode, { username: username.value, password: password.value,
                     ...(mode === 'register' ? { starterColor, gender: selectedGender() } : {}) }, controller.signal);
@@ -352,6 +378,7 @@ export class MainMenu extends Scene {
             active = false;
             this.events.off('site:register', openRegistration);
             fitObserver.disconnect();
+            messageObserver.disconnect(); entryResizeAnimation?.cancel();
             cancelAnimationFrame(fitFrame);
             modeAnimations.forEach(animation => animation.cancel());
             controller.abort();

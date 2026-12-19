@@ -66,6 +66,9 @@ export function openSanctions(scene, username) {
         if (!duration.minutes && !scene.registry.get('auth')?.user?.isAdmin) continue;
         const option = text('option', duration.label); option.value = duration.minutes; form.elements.minutes.append(option);
     }
+    if (!scene.registry.get('auth')?.user?.isAdmin) {
+        form.querySelectorAll('option[value="ipban"], option[value="ipunban"]').forEach(option => option.remove());
+    }
     form.elements.action.addEventListener('change', () => {
         const action = form.elements.action.value;
         form.querySelector('.moderation-duration').hidden = !['mute', 'ban'].includes(action);
@@ -88,19 +91,29 @@ export function openSanctions(scene, username) {
 export function openStaffInbox(scene) {
     if (scene.staffModal) return;
     const view = panel(scene, 'מרכז הצוות', 'staffModal');
+    view.overlay.querySelector('.moderation-dialogue').classList.add('staff-center-dialogue');
     let current;
     const refresh = () => view.request('staff:inbox', {}, result => { current = result; render(); });
     const render = () => {
         view.body.replaceChildren();
-        view.body.append(button('יומן צ׳אט וכניסות', () => openStaffChatlog(scene)));
-        view.body.append(text('p', `${current.openCount} דיווחים פתוחים`), button('רענון', refresh));
+        const toolbar = document.createElement('div'); toolbar.className = 'staff-center-toolbar';
+        toolbar.append(text('span', `${current.openCount} דיווחים פתוחים`), button('רענון', refresh));
+        const grid = document.createElement('div'); grid.className = 'staff-center-grid';
+        view.body.append(toolbar, grid);
+        const section = (title, wide = false) => {
+            const card = document.createElement('section');
+            card.className = `staff-center-section${wide ? ' staff-center-section-wide' : ''}`;
+            card.append(text('h3', title)); grid.append(card); return card;
+        };
+        const reportsSection = section('דיווחים', true);
+        const managementSection = section('ניהול שחקנים');
         const management = document.createElement('form'); management.className = 'moderation-form';
         management.innerHTML = `<label>ניהול שחקן לפי שם<input name="username" required maxlength="20" /></label><button class="moderation-button" type="submit">פתיחת פעולות</button>`;
         management.addEventListener('submit', event => { event.preventDefault(); openSanctions(scene, management.elements.username.value.trim()); });
-        view.body.append(management);
+        managementSection.append(management);
+        const announcementSection = section('הודעות לשחקנים');
         const announcement = document.createElement('form'); announcement.className = 'moderation-form staff-announcement-form';
-        announcement.innerHTML = `<h3>הודעה לשחקנים</h3>
-            <label>למי לשלוח?<select name="scope"><option value="room">לכל השחקנים בחדר הנוכחי</option><option value="all">לכל השחקנים במשחק</option></select></label>
+        announcement.innerHTML = `<label>למי לשלוח?<select name="scope"><option value="room">לכל השחקנים בחדר הנוכחי</option><option value="all">לכל השחקנים במשחק</option></select></label>
             <label>תוכן ההודעה<textarea name="message" required maxlength="500" rows="4" placeholder="כתבו את ההודעה שתופיע בחלון לשחקנים"></textarea></label>
             <button class="moderation-button" type="submit">שליחת הודעה</button>`;
         let announcementRequest;
@@ -115,11 +128,13 @@ export function openStaffInbox(scene) {
                 view.status.textContent = `ההודעה נשלחה ל-${result.recipientCount} שחקנים.`;
             });
         });
-        view.body.append(announcement);
+        announcementSection.append(announcement);
         if (scene.registry.get('auth')?.user?.isAdmin) {
-            view.body.append(button('ניהול רשימת הבטא', () => openBetaWhitelist(scene)));
+            const beta = section('ניהול הבטא');
+            beta.append(text('p', 'בקשות הצטרפות ורשימת החשבונות המאושרים.'), button('ניהול רשימת הבטא', () => openBetaWhitelist(scene)));
+            const permissions = section('הרשאות צוות');
             const roles = document.createElement('form'); roles.className = 'moderation-form';
-            roles.innerHTML = `<h3>מינוי מפקחים</h3><label>שם השחקן<input name="username" required maxlength="20" /></label>
+            roles.innerHTML = `<label>שם השחקן<input name="username" required maxlength="20" /></label>
                 <label>הרשאה<select name="enabled"><option value="true">מינוי למפקח</option><option value="false">הסרת גישת מפקח</option></select></label>
                 <button class="moderation-button" type="submit">שמירת הרשאה</button>`;
             roles.addEventListener('submit', event => {
@@ -127,7 +142,7 @@ export function openStaffInbox(scene) {
                     view.status.textContent = 'ההרשאה עודכנה. השחקן המחובר ייטען מחדש.';
                 });
             });
-            view.body.append(roles, text('p', `מפקחים: ${current.moderators.join(', ') || 'אין עדיין מפקחים'}`));
+            permissions.append(roles, text('p', `מפקחים: ${current.moderators.join(', ') || 'אין עדיין מפקחים'}`));
         }
         const reports = document.createElement('div'); reports.className = 'moderation-reports';
         for (const report of current.reports) {
@@ -154,13 +169,15 @@ export function openStaffInbox(scene) {
             reports.append(card);
         }
         if (!current.reports.length) reports.append(text('p', 'אין עדיין דיווחים.'));
-        view.body.append(reports);
+        reportsSection.append(reports);
+        const logs = section('יומנים ופעילות', true);
+        logs.append(button('יומן צ׳אט וכניסות', () => openStaffChatlog(scene)));
         const history = document.createElement('details'); history.append(text('summary', 'פעולות צוות אחרונות'));
         const names = { mute: 'השתקה', unmute: 'ביטול השתקה', ban: 'הרחקה', unban: 'ביטול הרחקה', ipban: 'BAN-IP', ipunban: 'ביטול BAN-IP' };
         for (const action of current.actions) history.append(text('p', action.action === 'announcement'
             ? `${action.actor} - הודעה ${action.scope === 'all' ? 'לכל המשחק' : 'לחדר'}: ${action.message}`
             : `${action.actor} - ${action.action === 'deleteReport' ? 'מחיקת דיווח' : names[action.action]} - ${action.target}: ${action.reason}`));
-        view.body.append(history);
+        logs.append(history);
     };
     refresh();
 }

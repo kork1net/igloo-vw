@@ -59,8 +59,10 @@ const request = (socket, name, data) => new Promise((resolve, reject) => socket.
     assert.equal((await request(sharedWorld, 'staff:sanction', action)).ok, false);
     assert.equal((await request(modWorld, 'staff:sanction', { ...action, username: 'Koko' })).ok, false);
     assert.equal((await request(modWorld, 'staff:sanction', { ...action, confirmed: false })).ok, false);
+    assert.equal((await request(modWorld, 'staff:sanction', action)).ok, false, 'Moderators cannot issue IP bans');
+    assert.equal((await request(adminWorld, 'staff:sanction', { ...action, confirmed: false })).ok, false);
     const targetClosed = event(targetWorld, 'disconnect'), sharedClosed = event(sharedWorld, 'disconnect');
-    assert.equal((await request(modWorld, 'staff:sanction', action)).ok, true);
+    assert.equal((await request(adminWorld, 'staff:sanction', action)).ok, true);
     await Promise.all([targetClosed, sharedClosed]);
     for (const [name, data] of [
         ['auth:register', { username: 'EvadeAccount', password }],
@@ -79,7 +81,8 @@ const request = (socket, name, data) => new Promise((resolve, reject) => socket.
     assert.equal((await request(otherNetwork, 'auth:login', { username: 'BannedPlayer', password })).ok, false,
         'Changing network does not remove the account ban');
     assert.ok(!fs.readFileSync(path.join(directory, 'moderation.json'), 'utf8').includes('203.0.113.3'));
-    assert.equal((await request(modWorld, 'staff:sanction', { ...action, action: 'ipunban' })).ok, true);
+    assert.equal((await request(modWorld, 'staff:sanction', { ...action, action: 'ipunban' })).ok, false, 'Moderators cannot remove IP bans');
+    assert.equal((await request(adminWorld, 'staff:sanction', { ...action, action: 'ipunban' })).ok, true);
     assert.equal((await request(blockedAccount, 'auth:register', { username: 'AllowedAgain', password })).ok, true);
     assert.equal((await request(blockedAccount, 'auth:login', { username: 'BannedPlayer', password })).ok, false, 'Account remains banned after removing only the IP ban');
     const staffNeighbor = await create('203.0.113.2', 'StaffNeighbor');

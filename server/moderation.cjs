@@ -46,7 +46,7 @@ class Moderation {
         this.save({ ...this.data, networks: { ...this.data.networks, [userId]: { key, at: this.now() } } });
     }
     networkSanction(actor, target, request, protectedIds = []) {
-        if (!staff(actor) || !target || actor.id === target.id || level(actor) <= level(target)) {
+        if (!actor?.isAdmin || !target || actor.id === target.id || level(actor) <= level(target)) {
             throw Error('אין לכם הרשאה לטפל בשחקן הזה.');
         }
         const { action, reason, confirmed } = request || {};

@@ -93,8 +93,24 @@ const peers = [];
                 assert.ok(layout.panelBottom <= layout.contentBottom + 1, 'The complete form must fit');
             }
         }
+        await send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 620, deviceScaleFactor: 1, mobile: false });
+        await evaluate('document.querySelector("[data-mode=login]").click()'); await sleep(800);
+        for (const text of ['מתחברים…', 'בקשת הכניסה לבטא נשלחה וממתינה לאישור מנהל. אפשר לחזור ולהתחבר לאחר קבלת האישור.', '']) {
+            const transition = await evaluate(`(async () => {
+                document.querySelector('.account-status').textContent = ${JSON.stringify(text)};
+                await new Promise(requestAnimationFrame);
+                const animation = document.querySelector('.account-panel').getAnimations().find(a => a.id === 'entry-panel-resize');
+                return animation ? { duration: animation.effect.getTiming().duration, frames: animation.effect.getKeyframes() } : null;
+            })()`);
+            assert.ok(transition, 'Status changes should smoothly animate the entry panel');
+            assert.equal(transition.duration, 320);
+            assert.notEqual(transition.frames[0].transform, 'none');
+            assert.equal(transition.frames.at(-1).transform, 'none');
+            await sleep(450);
+            assert.equal(await evaluate(`document.querySelector('.account-panel').getAnimations().some(a => a.id === 'entry-panel-resize' && a.playState === 'running')`), false);
+        }
         assert.deepEqual(await evaluate('releaseErrors'), []);
-        console.log('PASS: closed-beta login/register layout remains stable across desktop and narrow viewports');
+        console.log('PASS: stable beta entry layout, animated short/long/cleared status messages and settled transitions');
         await send('Browser.close').catch(() => {}); return;
     }
     if (process.argv.includes('--beta-whitelist')) {
