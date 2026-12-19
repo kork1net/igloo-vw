@@ -495,7 +495,10 @@ export class BaseRoom extends Scene {
             if (!message) return;
 
             const sent = await this.multiplayer?.sendChatMessage(message);
-            if (sent && input.value.trim() === message) { input.value = ''; input.blur(); }
+            if (sent && input.value.trim() === message) input.value = '';
+            if (sent && this.sys.isActive() && input.isConnected && this.chatInput?.visible && this.input.enabled) {
+                input.focus({ preventScroll: true });
+            }
         };
 
         sendButton.on('pointerdown', sendMessage);

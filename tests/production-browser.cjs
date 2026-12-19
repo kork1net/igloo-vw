@@ -307,6 +307,27 @@ const peers = [];
         form.requestSubmit();
     `);
     await until('!!document.querySelector(".game-chat-input")');
+    if (process.argv.includes('--chat-focus')) {
+        await sleep(1600);
+        await evaluate('document.querySelector(".game-chat-input").focus()');
+        for (const message of ['hello first', 'hello again']) {
+            await evaluate(`(() => { const input = document.querySelector('.game-chat-input'); input.value = ${JSON.stringify(message)};
+                input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()`);
+            await until('document.querySelector(".game-chat-input").value === ""');
+            assert.equal(await evaluate('document.activeElement === document.querySelector(".game-chat-input")'), true);
+            await sleep(950);
+        }
+        await evaluate('document.querySelector(".game-chat-input").value = "hello send button"');
+        const position = await evaluate(`(() => { const r = document.querySelector('#game-container > canvas').getBoundingClientRect();
+            return { x: r.left + 356 * r.width / 1280, y: r.top + 673 * r.height / 720 }; })()`);
+        await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...position, button: 'left', clickCount: 1 });
+        await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...position, button: 'left', clickCount: 1 });
+        await until('document.querySelector(".game-chat-input").value === ""');
+        assert.equal(await evaluate('document.activeElement === document.querySelector(".game-chat-input")'), true);
+        assert.deepEqual(await evaluate('releaseErrors'), []);
+        console.log('PASS: chat caret stays focused after consecutive Enter messages and clicking the send button');
+        await send('Browser.close').catch(() => {}); return;
+    }
     assert.equal(await evaluate('document.querySelectorAll(".account-screen").length'), 0);
     await until('!!document.querySelector(".world-site-navigation")');
     const assertWorldFits = async () => {
