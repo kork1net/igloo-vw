@@ -85,11 +85,12 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     }
     reporter.on('chatMessage', data => received.push(data.message));
     assert.equal((await request(target, 'chatMessage', 'שלום חברים')).ok, true);
+    assert.equal((await request(target, 'chatMessage', 'hello again')).ok, true, 'Consecutive messages need no minimum delay');
     assert.equal((await request(target, 'chatMessage', 'מ.נ.י.א.ק')).ok, false);
     assert.equal((await request(target, 'chatMessage', 'מנ יא ק')).ok, false);
     assert.equal((await request(target, 'chatMessage', 'fu ck')).ok, false);
     await sleep(30);
-    assert.deepEqual(received, ['שלום חברים']);
+    assert.deepEqual(received, ['שלום חברים', 'hello again']);
     assert.equal((await request(reporter, 'player:report', { username: 'ReporterTest', reason: 'abuse', details: 'self' })).ok, false);
     const notice = event(mod, 'staff:notification');
     assert.equal((await request(reporter, 'player:report', { username: 'TargetTest', reason: 'abuse', details: '<script>report</script>' })).ok, true);

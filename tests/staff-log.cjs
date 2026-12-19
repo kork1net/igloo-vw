@@ -54,7 +54,7 @@ const ordinary = { username: 'Ordinary' };
     assert.equal(result.ok, true);
     assert.ok(result.entries.some(entry => entry.type === 'chat' && entry.text === 'Hello from cafe' && entry.room === 'Cafe'));
     assert.ok(result.entries.some(entry => entry.type === 'join' && entry.username === 'LogPlayer'));
-    const bannedText = 'too fast';
+    const bannedText = 'invalid 😀';
     assert.equal((await request(b, 'chatMessage', bannedText)).ok, false);
     assert.equal((await request(a, 'staff:chatlog', {})).entries.some(entry => entry.text === bannedText), false);
     b.disconnect();

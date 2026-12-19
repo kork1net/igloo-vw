@@ -110,9 +110,6 @@ class Moderation {
             activity.blockedUntil = now + 10000;
             throw Error('זוהתה הצפה או חזרה מוגזמת על הודעות. המתינו 10 שניות לפני שליחה נוספת.');
         }
-        if (now - (activity.sent.at(-1)?.at ?? -Infinity) < 900) {
-            throw Error('אתם שולחים מהר מדי. חכו רגע בין הודעות.');
-        }
     }
     report(reporter, target, room, request) {
         if (!target || reporter.id === target.id || !config.reasons.some(reason => reason.id === request?.reason)
