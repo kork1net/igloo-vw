@@ -178,6 +178,11 @@ html, body {
 }
 .account-panel label { display: block; font-size: 15px; font-weight: bold; margin-bottom: 14px; }
 .account-panel [hidden] { display: none; }
+.account-beta-notice { margin: 0 0 12px; color: #315d80; font-size: 12px; line-height: 1.5; text-align: center; }
+.account-beta-owner { padding: 8px; margin: 8px 0; background: #d8ecf9; }
+.account-beta-owner label { font-size: 12px; }
+.beta-whitelist-users { max-height: 35vh; overflow-y: auto; scrollbar-width: none; }
+.beta-whitelist-user { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid #bad4e5; padding: 8px 0; }
 .site-navigation { position: relative; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-shrink: 0; align-self: stretch; margin: 0; padding: 12px 30px; min-height: 64px; box-sizing: border-box; background: linear-gradient(180deg, #377fc1, #65b0de 78%, #bce9f7); border-bottom: 4px solid #e9fbff; box-shadow: 0 4px 0 #427da644; }
 .site-page-content { display: flex; flex-direction: column; align-items: center; flex: 1; min-height: 0; width: 100%; box-sizing: border-box; padding: 20px 24px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; container-type: size; }
 .site-page-content::-webkit-scrollbar { display: none; }

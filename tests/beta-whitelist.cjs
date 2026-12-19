@@ -1,0 +1,90 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const { io: connect } = require('socket.io-client');
+const { BetaWhitelist } = require('../server/beta-whitelist.cjs');
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'vw-beta-'));
+const sockets = []; let io;
+const request = (socket, name, data) => new Promise((resolve, reject) => socket.timeout(4000)
+    .emit(name, data, (error, result) => error ? reject(error) : resolve(result)));
+const event = (socket, name) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(Error('Timeout: ' + name)), 4000);
+    socket.once(name, value => { clearTimeout(timer); resolve(value); });
+});
+(async () => {
+    const admin = { id: 'admin', username: 'Admin', isAdmin: true };
+    const target = { id: 'target', username: 'Tester' };
+    const filename = path.join(directory, 'unit.json');
+    const list = new BetaWhitelist(filename);
+    assert.equal(list.access(target).allowed, false);
+    assert.equal(list.access(admin).allowed, true);
+    assert.throws(() => list.list({ isModerator: true }));
+    assert.throws(() => list.update(target, { action: 'setEnabled', enabled: false }));
+    assert.throws(() => list.update(admin, { action: 'setEnabled', enabled: 'false' }));
+    list.update(admin, { action: 'add', username: target.username }, () => target);
+    assert.equal(list.access({ ...target, username: 'Renamed' }).allowed, true, 'Approval follows account ID');
+    assert.equal(list.access({ ...target, id: 'different-account' }).allowed, false);
+    assert.equal(new BetaWhitelist(filename).access(target).allowed, true);
+    const rename = fs.renameSync;
+    fs.renameSync = () => { throw Error('disk failure'); };
+    try { assert.throws(() => list.update(admin, { action: 'remove', username: target.username }, () => target)); }
+    finally { fs.renameSync = rename; }
+    assert.equal(list.access(target).allowed, true, 'Failed saves do not publish the change');
+
+    const site = path.join(directory, 'site'); fs.mkdirSync(site); fs.writeFileSync(path.join(site, 'index.html'), 'Beta');
+    Object.assign(process.env, { NODE_ENV: 'production', VW_DATA_DIR: path.join(directory, 'data'), VW_PORT: '0',
+        VW_STATIC_DIR: site, VW_PUBLIC_URL: 'https://beta.example', VW_ADMIN_IDS: '', VW_WHITELIST_DEFAULT_ENABLED: 'true',
+        VW_BOOTSTRAP_ADMIN_USERNAME: 'BootstrapOwner', VW_BOOTSTRAP_ADMIN_SECRET: 'isolated-test-owner-secret-32-characters' });
+    ({ io } = require('../server/index.cjs'));
+    const client = async (auth, expected = 'currentPlayers') => {
+        const socket = connect(`http://localhost:${io.httpServer.address().port}`, { auth, reconnection: false, transports: ['websocket'] });
+        sockets.push(socket); const value = await event(socket, auth.account ? 'connect' : expected); return { socket, value };
+    };
+    const { socket: account } = await client({ account: true });
+    assert.deepEqual(await request(account, 'beta:status', {}), { ok: true, enabled: true });
+    const register = async username => {
+        const result = await request(account, 'auth:register', { username, password: 'isolated-beta-password' });
+        assert.equal(result.ok, true); assert.equal(result.access.allowed, false); return result;
+    };
+    const owner = await register('Koko'); process.env.VW_ADMIN_IDS = owner.user.id;
+    assert.equal((await request(account, 'auth:resume', owner.token)).access.allowed, true);
+    const { socket: a } = await client({ token: owner.token });
+    const tester = await register('BetaTester'), outsider = await register('Outsider'), moderator = await register('BetaModerator');
+    for (const room of ['Game', 'Shop', 'Cafe']) {
+        const blocked = await client({ token: tester.token, room, player: { isAdmin: true } }, 'accessDenied');
+        assert.ok(blocked.value.message.includes('בטא סגורה'));
+    }
+    assert.equal((await request(account, 'auth:login', { username: 'BetaTester', password: 'isolated-beta-password' })).access.allowed, false);
+    assert.equal((await request(account, 'auth:resume', tester.token)).access.allowed, false);
+    assert.equal((await request(a, 'admin:updateWhitelist', { action: 'add', username: 'MissingAccount' })).ok, false);
+    const update = data => request(a, 'admin:updateWhitelist', data);
+    assert.equal((await update({ action: 'add', username: 'betatester' })).ok, true);
+    assert.equal((await request(account, 'auth:resume', tester.token)).access.allowed, true);
+    const { socket: t } = await client({ token: tester.token, room: 'Cafe' });
+    assert.equal((await request(t, 'admin:whitelist', {})).ok, false);
+    const removed = event(t, 'accessDenied');
+    assert.equal((await update({ action: 'remove', username: 'BetaTester' })).ok, true);
+    await removed;
+    assert.equal((await request(account, 'auth:resume', tester.token)).access.allowed, false);
+    await update({ action: 'add', username: 'BetaModerator' });
+    assert.equal((await request(a, 'staff:role', { username: 'BetaModerator', enabled: true })).ok, true);
+    const { socket: m } = await client({ token: moderator.token });
+    assert.equal((await request(m, 'admin:whitelist', {})).ok, false);
+    assert.equal((await request(m, 'admin:updateWhitelist', { action: 'setEnabled', enabled: false })).ok, false);
+    await update({ action: 'setEnabled', enabled: false });
+    const { socket: o } = await client({ token: outsider.token, room: 'Shop' });
+    const kicked = event(o, 'accessDenied');
+    await update({ action: 'setEnabled', enabled: true }); await kicked;
+    assert.equal(new BetaWhitelist(path.join(directory, 'data/accounts.json.whitelist.json')).data.enabled, true);
+    const bootstrap = await register('BootstrapOwner');
+    assert.equal(bootstrap.user.canActivateAdmin, true);
+    assert.equal((await request(account, 'auth:activateAdmin', { token: bootstrap.token, secret: 'wrong' })).ok, false);
+    const activated = await request(account, 'auth:activateAdmin', { token: bootstrap.token, secret: process.env.VW_BOOTSTRAP_ADMIN_SECRET });
+    assert.equal(activated.ok, true); assert.equal(activated.access.allowed, true); assert.equal(activated.user.isAdmin, true);
+    const { socket: activatedOwner } = await client({ token: bootstrap.token });
+    assert.equal((await request(activatedOwner, 'admin:whitelist', {})).ok, true);
+    console.log('PASS: closed beta default, public signup/login, all-room gate, trusted account IDs, admin-only management, live removal, toggling, persistence, rollback and owner activation');
+})().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
+    sockets.forEach(socket => socket.disconnect());
+    if (io) await new Promise(resolve => io.close(resolve));
+    assert.equal(path.dirname(directory), os.tmpdir()); fs.rmSync(directory, { recursive: true, force: true });
+});

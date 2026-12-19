@@ -19,6 +19,7 @@ const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'vw-automatic-backup-'))
     fs.writeFileSync(path.join(data, 'quests', 'leo-quests.json'), JSON.stringify(require('../shared/leo-quests.json')));
     fs.writeFileSync(path.join(data, 'quests', 'resident-quests.json'), JSON.stringify(require('../shared/resident-quests.json')));
     fs.writeFileSync(path.join(data, 'item-rarities.json'), '{}');
+    fs.writeFileSync(path.join(data, 'accounts.json.whitelist.json'), JSON.stringify({ enabled: true, users: [{ id: auth.user.id, username: 'BackupTest' }] }));
     fs.writeFileSync(path.join(data, 'moderation.json'), JSON.stringify({ reports: [], sanctions: { example: { muteUntil: 123 } }, actions: [] }));
     fs.writeFileSync(path.join(data, 'players', 'incomplete.tmp'), 'invalid');
     const now = new Date('2026-12-01T04:00:00Z');
@@ -26,6 +27,7 @@ const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'vw-automatic-backup-'))
     assert.equal(first.accounts, 1);
     assert.deepEqual(createBackup(data, backups, { now }), first);
     const bytes = fs.readFileSync(first.filename), bundle = verifyArchive(bytes);
+    assert.equal(JSON.parse(bundle.files['accounts.json.whitelist.json'].text).users[0].id, auth.user.id);
     assert.ok(!Object.keys(bundle.files).some(file => file.endsWith('.tmp')));
     assert.throws(() => createBackup(data, path.join(data, 'backups')), /outside/);
     const restore = path.join(directory, 'restored');

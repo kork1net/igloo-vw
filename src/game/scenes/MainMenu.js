@@ -1,5 +1,5 @@
 import { Scene } from 'phaser';
-import { requestAccount, savedToken, saveToken } from '../network/Auth';
+import { requestAccount, requestBetaStatus, savedToken, saveToken } from '../network/Auth';
 import registration from '../../../shared/registration.json';
 import rooms from '../../../shared/rooms.json';
 import { getClothingItem } from '../items/Clothing';
@@ -22,6 +22,7 @@ export class MainMenu extends Scene {
         root.dir = 'rtl';
         root.innerHTML = `
             <header><img class="account-logo" src="assets/logo.png" alt="IGLOO" /></header>
+            <p class="account-beta-notice" hidden>איגלו בבטא סגורה - אפשר להירשם, והכניסה לעולם מתאפשרת לאחר אישור הצוות.</p>
             <div class="account-tabs" role="tablist" aria-label="כניסה למשחק">
                 <button type="button" role="tab" data-mode="login">התחברות</button>
                 <button type="button" role="tab" data-mode="register">הרשמה</button>
@@ -35,6 +36,10 @@ export class MainMenu extends Scene {
                     autocomplete="new-password" minlength="8" maxlength="128" /></label>
                 <p class="account-hint"></p>
                 <p class="account-status" role="status" aria-live="polite"></p>
+                <div class="account-beta-owner" hidden>
+                    <label>הפעלת הרשאת מנהל<input name="ownerSecret" type="password" autocomplete="off" maxlength="256" placeholder="קוד ההפעלה שהוגדר בשרת" /></label>
+                    <button class="moderation-button" type="button">הפעלת מנהל</button>
+                </div>
                 <button class="account-submit" type="submit"><img alt="" draggable="false" /></button>
             </form>
             <aside class="registration-preview" hidden aria-label="תצוגה מקדימה של השחקן">
@@ -83,6 +88,9 @@ export class MainMenu extends Scene {
             button.addEventListener('click', () => openLegalDocument(this, button.dataset.document, button));
         });
         const controller = new AbortController();
+        requestBetaStatus(controller.signal).then(result => {
+            if (!controller.signal.aborted) root.querySelector('.account-beta-notice').hidden = !result.enabled;
+        }).catch(() => {});
         let active = true;
         let busy = false;
         let mode = 'login';
@@ -95,6 +103,10 @@ export class MainMenu extends Scene {
             const padding = getComputedStyle(pageContent);
             const height = pageContent.clientHeight - parseFloat(padding.paddingTop) - parseFloat(padding.paddingBottom) - 12;
             const width = pageContent.clientWidth - parseFloat(padding.paddingLeft) - parseFloat(padding.paddingRight) - 12;
+            // Measure the same unscaled layout every time. Measuring an already
+            // zoomed panel can change text wrapping and make ResizeObserver
+            // alternate between two sizes when the beta notice is visible.
+            root.style.zoom = '1';
             const scale = Math.min(1, height / Math.max(root.offsetHeight, root.scrollHeight + 8), width / root.offsetWidth);
             if (scale > 0) root.style.zoom = String(Math.floor(scale * 1000) / 1000);
             pageContent.scrollTop = 0;
@@ -252,13 +264,34 @@ export class MainMenu extends Scene {
             reveal(shopping ? shop : blogging ? blog : form, 18, 45);
             if (register) reveal(preview, 32, 110);
         };
+        let pendingBetaAccount;
         const enterGame = result => {
             saveToken(result.token);
+            root.querySelector('.account-beta-notice').hidden = !result.access?.enabled;
+            if (result.access?.allowed === false) {
+                setBusy(false); setMode('login');
+                pendingBetaAccount = result;
+                username.value = result.user.username;
+                password.value = confirm.value = '';
+                status.textContent = result.access.message;
+                root.querySelector('.account-beta-owner').hidden = !result.user.canActivateAdmin;
+                return;
+            }
             this.registry.set('auth', result);
             this.registry.set('inventory', result.inventory);
             const room = rooms.includes(result.inventory?.lastRoom) ? result.inventory.lastRoom : 'Game';
             this.scene.start(room, { fromRoom: 'MainMenu' });
         };
+        root.querySelector('.account-beta-owner button').addEventListener('click', async () => {
+            if (busy || !pendingBetaAccount) return;
+            setBusy(true);
+            try {
+                const result = await requestAccount('activateAdmin', { token: pendingBetaAccount.token,
+                    secret: form.elements.ownerSecret.value }, controller.signal);
+                form.elements.ownerSecret.value = '';
+                if (active) enterGame(result);
+            } catch (error) { if (active) { status.textContent = error.message; setBusy(false); } }
+        });
         tabs.forEach(tab => tab.addEventListener('click', () => setMode(tab.dataset.mode)));
         const openRegistration = () => setMode('register');
         this.events.on('site:register', openRegistration);
@@ -297,6 +330,7 @@ export class MainMenu extends Scene {
             image.onload = null;
             eyelashesImage.onload = null;
             password.value = confirm.value = '';
+            form.elements.ownerSecret.value = '';
             overlay.remove();
         });
         setMode('login');

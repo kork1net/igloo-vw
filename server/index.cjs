@@ -6,14 +6,17 @@ const hosting = configureHosting();
 const { buildCatalog } = require('../scripts/item-catalog.cjs');
 const { Accounts, AccountError, handleAccountSocket } = require('./accounts.cjs');
 const accounts = new Accounts(hosting.accountsFile);
+const { BetaWhitelist } = require('./beta-whitelist.cjs');
+const whitelist = new BetaWhitelist(accounts.filename + '.whitelist.json', {
+    enabled: process.env.VW_WHITELIST_DEFAULT_ENABLED !== 'false'
+});
 const { clientIp } = require('./client-ip.cjs');
 const { Moderation, staff } = require('./moderation.cjs');
 const moderation = new Moderation(hosting.dataDirectory
     ? require('node:path').join(hosting.dataDirectory, 'moderation.json')
     : hosting.accountsFile ? hosting.accountsFile + '.moderation.json' : undefined);
 const { StaffLog } = require('./staff-log.cjs');
-const staffLog = new StaffLog(require('node:path').join(require('node:path').dirname(moderation.filename),
-    require('node:path').basename(moderation.filename) + '.chatlog.json'));
+const staffLog = new StaffLog(moderation.filename + '.chatlog.json');
 moderation.activityLog = staffLog;
 const { getSquareColliders, getShopInteriorColliders, resolveMovement } = require('../shared/collision.js');
 const square = require('../shared/square.json');
@@ -47,7 +50,7 @@ function getCatalog() {
 }
 
 const io = createGameServer(Server, hosting);
-io.httpServer.once('close', () => staffLog.close());
+io.httpServer?.once('close', () => staffLog.close());
 
 const players = new Map();
 const vanishedAdmins = new Set();
@@ -89,6 +92,20 @@ io.on('connection', (socket) => {
     socket.data ||= {};
     socket.data.clientIp = address;
     if (socket.handshake.auth?.account === true) {
+        socket.on('beta:status', (request, reply) => {
+            if (typeof reply === 'function') reply({ ok: true, enabled: whitelist.data.enabled });
+        });
+        socket.on('auth:activateAdmin', (request, reply) => {
+            if (typeof reply !== 'function') return;
+            try {
+                const identity = accounts.authenticate(request?.token);
+                if (!identity) throw Error('Authentication required');
+                const denied = moderation.networkBanMessage(address) || moderation.banMessage(identity.id);
+                if (denied) throw Error(denied);
+                const user = accounts.activateAdmin(request.token, request?.secret);
+                reply({ ok: true, token: request.token, user, inventory: inventories.snapshot(user, getCatalog()), access: whitelist.access(user) });
+            } catch { reply({ ok: false, error: 'הפעלת הרשאת המנהל נכשלה. בדקו את הקוד ונסו שוב.' }); }
+        });
         socket.use((packet, next) => {
             if (['auth:register', 'auth:login', 'auth:resume'].includes(packet[0])) {
                 const denied = moderation.networkBanMessage(address);
@@ -117,7 +134,7 @@ io.on('connection', (socket) => {
             if (banned) throw new AccountError(banned);
             moderation.rememberNetwork(user.id, address);
             return inventories.snapshot(user, getCatalog());
-        });
+        }, user => whitelist.access(user));
         return;
     }
     const token = socket.handshake.auth?.token;
@@ -127,7 +144,8 @@ io.on('connection', (socket) => {
         socket.disconnect(true);
         return;
     }
-    const denied = moderation.networkBanMessage(address) || moderation.banMessage(user.id);
+    const denied = moderation.networkBanMessage(address) || moderation.banMessage(user.id)
+        || (!whitelist.access(user).allowed && whitelist.access(user).message);
     if (denied) {
         socket.emit('accessDenied', { message: denied });
         socket.disconnect(true); return;
@@ -146,6 +164,10 @@ io.on('connection', (socket) => {
             socket.emit('authRequired');
             socket.disconnect(true);
             return;
+        }
+        const access = whitelist.access(accounts.authenticate(token));
+        if (!access.allowed) {
+            socket.emit('accessDenied', { message: access.message }); socket.disconnect(true); return;
         }
         next();
     });
@@ -192,6 +214,17 @@ io.on('connection', (socket) => {
     }));
     socket.on('staff:deleteReport', staffRequest((actor, request) => {
         moderation.deleteReport(actor, request?.id); notifyStaff(); return {};
+    }));
+    socket.on('admin:whitelist', staffRequest(actor => whitelist.list(actor)));
+    socket.on('admin:updateWhitelist', staffRequest((actor, request) => {
+        const result = whitelist.update(actor, request, name => accounts.findUser(name));
+        for (const player of [...players.values()]) {
+            const access = whitelist.access(accounts.findUser(player.username));
+            if (access.allowed) continue;
+            const client = io.sockets.sockets.get(player.id);
+            client?.emit('accessDenied', { message: access.message }); client?.disconnect(true);
+        }
+        return result;
     }));
     socket.on('staff:announce', staffRequest((actor, request) => {
         const recipients = [...players.values()].filter(player => request?.scope === 'all' || player.room === room);

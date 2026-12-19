@@ -21,6 +21,10 @@ export function requestBlogAuthor(postId, signal) {
     return requestPublicSocket('blog:author', { postId }, signal);
 }
 
+export function requestBetaStatus(signal) {
+    return requestPublicSocket('beta:status', {}, signal);
+}
+
 function requestPublicSocket(event, data, signal) {
     return new Promise((resolve, reject) => {
         const socket = io(SERVER_URL, { auth: { account: true }, reconnection: false, timeout: 5000 });

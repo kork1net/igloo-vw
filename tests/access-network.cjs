@@ -1,3 +1,5 @@
+// Existing feature fixtures run with open entry; beta access has its own tests.
+process.env.VW_WHITELIST_DEFAULT_ENABLED = 'false';
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { io: connect } = require('socket.io-client');

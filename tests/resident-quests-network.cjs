@@ -1,3 +1,5 @@
+// Existing feature fixtures run with open entry; beta access has its own tests.
+process.env.VW_WHITELIST_DEFAULT_ENABLED = 'false';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -16,6 +18,12 @@ const groundModule = require('../server/quest-ground.cjs');
 const OriginalGround = groundModule.QuestGround;
 groundModule.QuestGround = class extends OriginalGround {
     constructor(...args) { super(...args, () => realNow() + elapsed); }
+};
+const coffeeModule = require('../server/coffee-game.cjs');
+const OriginalCoffeeGames = coffeeModule.CoffeeGames;
+let coffeeElapsed = 0;
+coffeeModule.CoffeeGames = class extends OriginalCoffeeGames {
+    constructor() { super(() => realNow() + coffeeElapsed); }
 };
 const { io } = require('../server/index.cjs');
 const clients = [];
@@ -104,6 +112,7 @@ async function room(token, room) {
     for (let order = 0; order < 140; order++) {
         const recipe = state.tickets[0].recipe;
         for (const ingredient of recipe) {
+            coffeeElapsed += 150; // Match ordinary clicking rather than triggering the anti-flood guard.
             const result = await request(cafe, 'coffee:choose', { id: state.id, ingredient });
             assert.equal(result.ok, true); state = result.state;
         }
@@ -119,6 +128,7 @@ async function room(token, room) {
     console.log('PASS quest network: rank unlock, room validation, collection proximity/replay, handoff, coffee progression, stage rewards');
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
     groundModule.QuestGround = OriginalGround;
+    coffeeModule.CoffeeGames = OriginalCoffeeGames;
     clients.forEach(socket => socket.disconnect());
     await new Promise(resolve => io.close(resolve));
     assert.equal(path.dirname(fs.realpathSync(directory)), fs.realpathSync(os.tmpdir()));

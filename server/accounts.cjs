@@ -165,14 +165,14 @@ class Accounts {
     }
 }
 
-function handleAccountSocket(socket, accounts, inventoryForUser = () => undefined) {
+function handleAccountSocket(socket, accounts, inventoryForUser = () => undefined, accessForUser = () => undefined) {
     for (const action of ['register', 'login']) {
         socket.on(`auth:${action}`, async (data, reply) => {
             if (typeof reply !== 'function') return;
             try {
                 accounts.limit(socket.data?.clientIp || socket.handshake.address);
                 const result = await accounts[action](data);
-                reply({ ok: true, ...result, inventory: inventoryForUser(result.user) });
+                reply({ ok: true, ...result, inventory: inventoryForUser(result.user), access: accessForUser(result.user) });
             } catch (error) {
                 if (!(error instanceof AccountError)) console.error('Account operation failed:', error.code || error.name);
                 reply({ ok: false, error: error instanceof AccountError ? error.message : 'אירעה תקלה בשמירת החשבון. נסו שוב.' });
@@ -183,7 +183,7 @@ function handleAccountSocket(socket, accounts, inventoryForUser = () => undefine
         if (typeof reply !== 'function') return;
         const user = accounts.authenticate(token);
         if (!user) { reply({ ok: false, error: 'החיבור פג. יש להתחבר שוב.' }); return; }
-        try { reply({ ok: true, token, user, inventory: inventoryForUser(user) }); }
+        try { reply({ ok: true, token, user, inventory: inventoryForUser(user), access: accessForUser(user) }); }
         catch (error) { reply({ ok: false, error: error instanceof AccountError ? error.message : 'לא ניתן לטעון את תיק החפצים. נסו שוב.' }); }
     });
 }

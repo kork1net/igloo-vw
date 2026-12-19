@@ -117,6 +117,7 @@ export function openStaffInbox(scene) {
         });
         view.body.append(announcement);
         if (scene.registry.get('auth')?.user?.isAdmin) {
+            view.body.append(button('ניהול רשימת הבטא', () => openBetaWhitelist(scene)));
             const roles = document.createElement('form'); roles.className = 'moderation-form';
             roles.innerHTML = `<h3>מינוי מפקחים</h3><label>שם השחקן<input name="username" required maxlength="20" /></label>
                 <label>הרשאה<select name="enabled"><option value="true">מינוי למפקח</option><option value="false">הסרת גישת מפקח</option></select></label>
@@ -189,4 +190,35 @@ export function openStaffChatlog(scene) {
     toolbar.append(text('p', '12 השעות האחרונות - בכל חדרי המשחק'), button('רענון', () => load()));
     view.body.append(toolbar, entries, more);
     load();
+}
+
+export function openBetaWhitelist(scene) {
+    if (scene.betaWhitelistModal) return;
+    const view = panel(scene, 'רשימת כניסה לבטא - Whitelist', 'betaWhitelistModal');
+    const render = result => {
+        view.body.replaceChildren(text('p', result.enabled
+            ? 'בטא סגורה פעילה. רק חשבונות שאושרו ומנהלים יכולים להיכנס.'
+            : 'הכניסה פתוחה לכל המשתמשים. הרשימה נשמרת לשימוש עתידי.'));
+        view.body.append(button('רענון', refresh), button(result.enabled ? 'פתיחת הכניסה לכולם' : 'הפעלת בטא סגורה', () =>
+            view.request('admin:updateWhitelist', { action: 'setEnabled', enabled: !result.enabled }, render)));
+        const form = document.createElement('form'); form.className = 'moderation-form beta-whitelist-form';
+        form.innerHTML = `<label>שם משתמש לאישור<input name="username" required maxlength="20" autocomplete="off" /></label>
+            <button class="moderation-button" type="submit">הוספה לרשימה</button>`;
+        form.addEventListener('submit', event => {
+            event.preventDefault();
+            view.request('admin:updateWhitelist', { action: 'add', username: form.elements.username.value.trim() }, render);
+        });
+        view.body.append(form, text('h3', `חשבונות מאושרים: ${result.users.length}`));
+        const list = document.createElement('div'); list.className = 'beta-whitelist-users';
+        for (const user of result.users) {
+            const row = document.createElement('div'); row.className = 'beta-whitelist-user';
+            row.append(text('strong', user.username), button('הסרה', () => view.request('admin:updateWhitelist',
+                { action: 'remove', username: user.username }, render)));
+            list.append(row);
+        }
+        if (!result.users.length) list.append(text('p', 'אין עדיין חשבונות ברשימה. מנהלים נכנסים אוטומטית.'));
+        view.body.append(list);
+    };
+    const refresh = () => view.request('admin:whitelist', {}, render);
+    refresh();
 }

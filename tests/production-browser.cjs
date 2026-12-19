@@ -1,3 +1,5 @@
+// Existing feature fixtures run with open entry; beta access has its own tests.
+process.env.VW_WHITELIST_DEFAULT_ENABLED = process.argv.includes('--beta-whitelist') || process.argv.includes('--entry-stability') ? 'true' : 'false';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -18,7 +20,7 @@ const peers = [];
     Object.assign(process.env, { NODE_ENV: 'production', VW_DATA_DIR: path.join(directory, 'data'),
         VW_PORT: String(port), VW_PUBLIC_URL: origin, VW_ADMIN_IDS: '' });
     const activationSecret = randomBytes(24).toString('hex');
-    if (process.argv.includes('--admin-activation') || process.argv.includes('--moderation')) Object.assign(process.env, {
+    if (process.argv.includes('--admin-activation') || process.argv.includes('--moderation') || process.argv.includes('--beta-whitelist')) Object.assign(process.env, {
         VW_BOOTSTRAP_ADMIN_USERNAME: 'ReleaseTester', VW_BOOTSTRAP_ADMIN_SECRET: activationSecret
     });
     ({ io } = require('../server/index.cjs'));
@@ -68,6 +70,93 @@ const peers = [];
     };
     await send('Page.navigate', { url: origin });
     await until('!!document.querySelector(".account-panel")');
+    if (process.argv.includes('--entry-stability')) {
+        await until('document.querySelector(".account-beta-notice").hidden === false');
+        for (const [width, height] of [[1100, 620], [900, 560], [420, 740], [1280, 900]]) {
+            await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+            for (const mode of ['login', 'register']) {
+                await evaluate(`document.querySelector('[data-mode=${mode}]').click()`); await sleep(800);
+                const layout = await evaluate(`(async () => {
+                    const panel = document.querySelector('.account-panel'), values = [];
+                    for (let i = 0; i < 45; i++) {
+                        await new Promise(requestAnimationFrame);
+                        const r = panel.getBoundingClientRect(); values.push({ x: r.x, y: r.y, width: r.width, height: r.height, zoom: panel.style.zoom });
+                    }
+                    const range = key => Math.max(...values.map(v => v[key])) - Math.min(...values.map(v => v[key]));
+                    const r = panel.getBoundingClientRect(), content = document.querySelector('.site-page-content').getBoundingClientRect();
+                    return { rangeX: range('x'), rangeY: range('y'), rangeWidth: range('width'), rangeHeight: range('height'),
+                        zooms: [...new Set(values.map(v => v.zoom))], panelBottom: r.bottom, contentBottom: content.bottom };
+                })()`);
+                console.log('Entry stability:', JSON.stringify({ width, height, mode, ...layout }));
+                assert.ok(Math.max(layout.rangeX, layout.rangeY, layout.rangeWidth, layout.rangeHeight) < 1,
+                    'The entry panel must remain stationary while idle');
+                assert.ok(layout.panelBottom <= layout.contentBottom + 1, 'The complete form must fit');
+            }
+        }
+        assert.deepEqual(await evaluate('releaseErrors'), []);
+        console.log('PASS: closed-beta login/register layout remains stable across desktop and narrow viewports');
+        await send('Browser.close').catch(() => {}); return;
+    }
+    if (process.argv.includes('--beta-whitelist')) {
+        const register = async username => {
+            await until('document.querySelector(".account-panel").getAttribute("aria-busy") === "false"');
+            await evaluate('document.querySelector("[data-mode=register]").click()');
+            await sleep(600);
+            await evaluate(`(() => {
+                const form = document.querySelector('.account-layout form');
+                form.elements.username.value = ${JSON.stringify(username)};
+                form.elements.password.value = 'release-test-password'; form.elements.confirm.value = 'release-test-password';
+                form.requestSubmit();
+            })()`);
+            await until('document.querySelector(".account-status").textContent.includes("אישור הצוות")');
+        };
+        await register('BetaBrowserPending');
+        assert.equal(await evaluate('document.querySelector(".account-panel").dataset.mode'), 'login');
+        assert.equal(await evaluate('document.querySelector(".account-beta-notice").hidden'), false);
+        assert.equal(await evaluate('document.querySelector(".account-beta-owner").hidden'), true);
+        assert.equal(await evaluate('!!document.querySelector(".game-chat-input")'), false);
+        const pendingToken = await evaluate('sessionStorage.getItem("vw.session")');
+        await send('Page.reload');
+        await until('document.querySelector(".account-status")?.textContent.includes("אישור הצוות")');
+        await register('ReleaseTester');
+        await until('document.querySelector(".account-beta-owner").hidden === false');
+        await evaluate(`(() => {
+            document.querySelector('[name=ownerSecret]').value = ${JSON.stringify(activationSecret)};
+            document.querySelector('.account-beta-owner button').click();
+        })()`);
+        await until('!!document.querySelector(".game-chat-input")'); await sleep(1600);
+        const position = await evaluate(`(() => {
+            const rect = document.querySelector('#game-container > canvas').getBoundingClientRect();
+            return { x: rect.left + 40 * rect.width / 1280, y: rect.top + 690 * rect.height / 720 };
+        })()`);
+        await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...position, button: 'left', clickCount: 1 });
+        await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...position, button: 'left', clickCount: 1 });
+        await until('!!document.querySelector("[data-moderation-owner=staffModal]")');
+        await until(`Array.from(document.querySelectorAll('[data-moderation-owner=staffModal] button')).some(button => button.textContent === 'ניהול רשימת הבטא')`);
+        await evaluate(`Array.from(document.querySelectorAll('[data-moderation-owner=staffModal] button')).find(button => button.textContent === 'ניהול רשימת הבטא').click()`);
+        await until('!!document.querySelector(".beta-whitelist-form")');
+        await evaluate(`(() => { const form = document.querySelector('.beta-whitelist-form');
+            form.elements.username.value = 'BetaBrowserPending'; form.requestSubmit(); })()`);
+        await until('document.querySelector(".beta-whitelist-users").textContent.includes("BetaBrowserPending")');
+        const { io: connect } = require('socket.io-client');
+        const tester = connect(origin, { auth: { token: pendingToken, room: 'Cafe' }, reconnection: false, transports: ['websocket'] });
+        peers.push(tester);
+        await new Promise((resolve, reject) => {
+            const timer = setTimeout(() => reject(Error('Approved tester cannot connect')), 4000);
+            tester.once('currentPlayers', () => { clearTimeout(timer); resolve(); });
+        });
+        const removed = new Promise((resolve, reject) => {
+            const timer = setTimeout(() => reject(Error('Removed tester was not disconnected')), 4000);
+            tester.once('accessDenied', () => { clearTimeout(timer); resolve(); });
+        });
+        await evaluate('document.querySelector(".beta-whitelist-user button").click()'); await removed;
+        await until('document.querySelectorAll(".beta-whitelist-user").length === 0');
+        await evaluate(`Array.from(document.querySelectorAll('[data-moderation-owner=betaWhitelistModal] button')).find(button => button.textContent === 'פתיחת הכניסה לכולם').click()`);
+        await until('document.querySelector("[data-moderation-owner=betaWhitelistModal]").textContent.includes("הכניסה פתוחה")');
+        assert.deepEqual(await evaluate('releaseErrors'), []);
+        console.log('PASS: beta notice, waiting after signup/resume, pre-entry owner activation, staff whitelist UI, approval, live removal and open-beta toggle');
+        await send('Browser.close').catch(() => {}); return;
+    }
     const assertPanelBelowNavigation = async () => {
         const layout = await evaluate(`(() => {
             const nav = document.querySelector('.site-navigation').getBoundingClientRect();

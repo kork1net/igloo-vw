@@ -1,3 +1,5 @@
+// Existing feature fixtures run with open entry; beta access has its own tests.
+process.env.VW_WHITELIST_DEFAULT_ENABLED = 'false';
 // Optional smoke test: requires Chrome and the development/game servers running.
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
