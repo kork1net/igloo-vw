@@ -46,9 +46,19 @@ async function room(token, room) {
 (async () => {
     const account = client({ account: true }); await event(account, 'connect');
     const registered = await request(account, 'auth:register', { username: 'QuestNetwork', password: 'test-password-123' });
+    assert.equal(registered.inventory.quests['leo-welcome'].unread, true);
     const admin = await request(account, 'auth:register', { username: 'Koko', password: 'test-password-123' });
     let manager = await room(admin.token, 'Game');
     let square = await room(registered.token, 'Game');
+    const read = await request(square, 'quest:read', { chainId: 'leo-welcome' });
+    assert.equal(read.ok, true); assert.equal(read.inventory.quests['leo-welcome'].unread, false);
+    assert.equal(read.inventory.quests['leo-welcome'].started, false);
+    assert.equal((await request(square, 'quest:read', { chainId: 'leo-welcome' })).inventory.revision, read.inventory.revision);
+    assert.equal((await request(square, 'quest:read', { chainId: 'not-available' })).ok, false);
+    assert.equal((await request(account, 'auth:resume', registered.token)).inventory.quests['leo-welcome'].unread, false);
+    square = await room(registered.token, 'Shop');
+    assert.equal((await request(square, 'quest:read', { chainId: 'leo-welcome' })).ok, false);
+    square = await room(registered.token, 'Game');
     assert.equal((await request(square, 'admin:quests', { residentId: 'leo' })).ok, false);
     assert.equal((await request(square, 'admin:saveQuest', { residentId: 'leo', chainId: 'leo-welcome' })).ok, false);
     assert.equal((await request(manager, 'admin:quests', { residentId: 'mia' })).ok, false);

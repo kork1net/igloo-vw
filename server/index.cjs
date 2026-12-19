@@ -66,7 +66,7 @@ const adminItemSets = new Map();
 const { Trades } = require('./trades.cjs');
 const trades = new Trades({ inventory: inventories, getCatalog, getPlayer: id => players.get(id),
     findUser: name => accounts.findUser(name), send: (id, event, data) => io.to(id).emit(event, data),
-    updateInventory: pushInventory });
+    updateInventory: pushInventory, onPresenceChange: player => broadcastPlayer(player) });
 const tradeTimer = setInterval(() => trades.expire(), 1000);
 tradeTimer?.unref?.();
 io.httpServer?.once('close', () => clearInterval(tradeTimer));
@@ -333,7 +333,8 @@ io.on('connection', (socket) => {
         facingLeft: false,
         isRunning: false,
         isMoving: false,
-        minigame: null
+        minigame: null,
+        trading: false
     });
     socket.emit('inventoryUpdated', inventory);
     socket.emit('itemRaritiesUpdated', rarities.snapshot());
@@ -606,7 +607,7 @@ io.on('connection', (socket) => {
         });
     }
 
-    for (const action of ['quest:accept', 'quest:claim', 'quest:adminComplete']) {
+    for (const action of ['quest:read', 'quest:accept', 'quest:claim', 'quest:adminComplete']) {
         socket.on(action, (request, reply) => {
             if (typeof reply !== 'function') return;
             let questReward;
@@ -617,7 +618,8 @@ io.on('connection', (socket) => {
                 const quest = inventories.snapshot(user, getCatalog()).quests?.[request?.chainId];
                 try { residentQuests.assertResident(quest, room); }
                 catch (error) { throw new InventoryError(error.message); }
-                if (action === 'quest:accept') inventories.acceptQuest(user, request?.chainId, getCatalog());
+                if (action === 'quest:read') inventories.readQuest(user, request?.chainId, getCatalog());
+                else if (action === 'quest:accept') inventories.acceptQuest(user, request?.chainId, getCatalog());
                 else {
                     const step = inventories.snapshot(user, getCatalog()).quests?.[request?.chainId]?.steps?.find(entry => entry.id === request?.stepId);
                     inventories.claimQuest(user, request?.chainId, request?.stepId, getCatalog(), action === 'quest:adminComplete');

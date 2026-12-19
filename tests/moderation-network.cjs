@@ -78,6 +78,11 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
         ['staff:sanction', { ...action, action: 'ban', minutes: 0 }]
     ]) assert.equal((await request(mod, name, data)).ok, false, name);
     const received = [];
+    for (const message of ['😀', '🇮🇱', 'Привет', 'مرحبا', '你好', 'a'.repeat(70) + '😀']) {
+        const result = await request(reporter, 'chatMessage', message);
+        assert.equal(result.ok, false, 'Direct socket requests also reject emoji and other scripts');
+        assert.ok(result.error.includes('אימוג׳ים'));
+    }
     reporter.on('chatMessage', data => received.push(data.message));
     assert.equal((await request(target, 'chatMessage', 'שלום חברים')).ok, true);
     assert.equal((await request(target, 'chatMessage', 'מ.נ.י.א.ק')).ok, false);

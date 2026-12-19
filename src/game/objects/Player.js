@@ -4,7 +4,7 @@ import { Math as PhaserMath } from 'phaser';
 import { createAdminBadge } from './AdminBadge';
 import { createModeratorBadge } from './ModeratorBadge';
 import { adminStyle, stylePlayerName } from '../ui/AdminStyle';
-import { createMinigameBadge } from './MinigameBadge';
+import { createMinigameBadge, createTradeBadge } from './MinigameBadge';
 import { resolveMovement } from '../../../shared/collision';
 
 export class Player {
@@ -62,6 +62,7 @@ export class Player {
         this.moderatorBadge = createModeratorBadge(scene, this.container,
             scene.registry.get('auth')?.user?.isModerator, { showLabel: true });
         this.minigameBadge = createMinigameBadge(scene, this.container);
+        this.tradeBadge = createTradeBadge(scene, this.container);
         this.container.setDepth(10);
 
         // Keep the shared input-reset interface; world movement is mouse-only.
@@ -89,7 +90,14 @@ export class Player {
     }
 
     setMinigame(game) {
-        this.minigameBadge.setVisible(Boolean(game));
+        this.minigame = game;
+        this.minigameBadge.setVisible(Boolean(game) && !this.trading);
+    }
+
+    setTrading(active) {
+        this.trading = active === true;
+        this.tradeBadge.setVisible(this.trading);
+        this.minigameBadge.setVisible(Boolean(this.minigame) && !this.trading);
     }
 
     setShirtEquipped(equipped) {

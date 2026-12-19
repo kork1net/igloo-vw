@@ -9,10 +9,11 @@ import { SERVER_URL, saveToken } from './Auth';
 import { createAdminBadge } from '../objects/AdminBadge';
 import { createModeratorBadge } from '../objects/ModeratorBadge';
 import { playChatSound, silenceChatSound } from '../ui/ChatSound';
-import { createMinigameBadge } from '../objects/MinigameBadge';
+import { createMinigameBadge, createTradeBadge } from '../objects/MinigameBadge';
 import { showPendingAdminGift } from '../ui/AdminGrants';
 import { receiveTradeState, closeTradeWindow } from '../ui/TradeWindow';
 import { receiveStaffAnnouncement, showNextStaffAnnouncement } from '../ui/StaffAnnouncement';
+import { isAllowedChatText, chatTextError } from '../../../shared/chat-text';
 
 class RemotePlayer {
     constructor(scene, data) {
@@ -55,7 +56,8 @@ class RemotePlayer {
         this.isAdmin = data.isAdmin === true;
         this.isModerator = data.isModerator === true;
         this.moderatorBadge = createModeratorBadge(scene, this.container, this.isModerator, { showLabel: true });
-        this.minigameBadge = createMinigameBadge(scene, this.container).setVisible(Boolean(data.minigame));
+        this.minigameBadge = createMinigameBadge(scene, this.container).setVisible(Boolean(data.minigame) && !data.trading);
+        this.tradeBadge = createTradeBadge(scene, this.container).setVisible(data.trading === true);
         this.clothing = new ClothingLayers(scene, this.container, 0, 24, 1, this.body, this.gender);
         this.clothing.setEquipment(this.equipped);
         this.container.setDepth(10);
@@ -77,7 +79,8 @@ class RemotePlayer {
         if (Number.isInteger(data.level)) this.level = Math.max(1, Math.min(rankSettings.maxLevel, data.level));
         if (Number.isFinite(data.rankingPoints)) this.rankingPoints = data.rankingPoints;
         if (Number.isFinite(data.pointsToNextLevel)) this.pointsToNextLevel = data.pointsToNextLevel;
-        this.minigameBadge.setVisible(Boolean(data.minigame));
+        this.minigameBadge.setVisible(Boolean(data.minigame) && !data.trading);
+        this.tradeBadge.setVisible(data.trading === true);
         this.adminBadge.setVisible(data.isAdmin === true);
         this.isAdmin = data.isAdmin === true;
         this.isModerator = data.isModerator === true;
@@ -167,6 +170,12 @@ export default class Multiplayer {
         if (typeof message !== 'string') return Promise.resolve(false);
         const text = message.trim().slice(0, 70);
         if (!text || !this.socket?.connected || this.chatSending) return Promise.resolve(false);
+        if (!isAllowedChatText(message)) {
+            this.lastChatError = chatTextError;
+            this.scene.showItemNotice(chatTextError);
+            this.scene.sound.play('hurt-sfx');
+            return Promise.resolve(false);
+        }
         this.chatSending = true;
         return new Promise(resolve => {
             this.socket.timeout(5000).emit('chatMessage', text, (error, result) => {
@@ -301,6 +310,7 @@ export default class Multiplayer {
             this.scene.setVanishState(players[this.socket.id]?.vanished === true);
             this.scene.player.setAdmin(players[this.socket.id]?.isAdmin, players[this.socket.id]?.isModerator);
             this.scene.player.setMinigame(players[this.socket.id]?.minigame);
+            this.scene.player.setTrading(players[this.socket.id]?.trading);
             for (const [id, data] of Object.entries(players)) {
                 if (id !== this.socket.id) {
                     this.addRemotePlayer(id, data);
@@ -318,7 +328,11 @@ export default class Multiplayer {
 
         this.socket.on('playerMoved', (data) => {
             if (!data || !data.id) return;
-            if (data.id === this.socket.id) { this.scene.player.setMinigame(data.minigame); return; }
+            if (data.id === this.socket.id) {
+                this.scene.player.setMinigame(data.minigame);
+                this.scene.player.setTrading(data.trading);
+                return;
+            }
 
             if (!this.remotePlayers.has(data.id)) {
                 this.addRemotePlayer(data.id, data);

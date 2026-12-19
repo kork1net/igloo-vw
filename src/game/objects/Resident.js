@@ -3,6 +3,7 @@ import { renderResidentQuests } from '../ui/ResidentQuests';
 import { openQuestEditor } from '../ui/QuestEditor';
 import { showChatMessage, clearChatMessage } from './ChatBubble';
 import { openHtmlWindow, closeHtmlWindow, closeWindow } from '../ui/WindowTransition';
+import { hasResidentQuestNotice } from '../../../shared/quest-notices';
 
 export class Resident {
     constructor(scene, definition) {
@@ -158,7 +159,7 @@ export class Resident {
 
     refreshQuestMarker() {
         const quests = this.scene.registry.get('inventory')?.quests || {};
-        const ready = Object.values(quests).some(chain => chain.residentId === this.id && chain.steps.some(step => step.ready));
+        const ready = hasResidentQuestNotice(quests, this.id, this.scene.pendingQuestReads);
         if (ready && !this.questReadyBadge?.visible) clearChatMessage(this);
         this.questReadyBadge?.setVisible(ready);
     }

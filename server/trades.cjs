@@ -2,8 +2,8 @@ const { randomUUID } = require('node:crypto');
 const { InventoryError } = require('./inventory.cjs');
 
 class Trades {
-    constructor({ inventory, getCatalog, getPlayer, findUser, send, updateInventory, now = Date.now }) {
-        Object.assign(this, { inventory, getCatalog, getPlayer, findUser, send, updateInventory, now });
+    constructor({ inventory, getCatalog, getPlayer, findUser, send, updateInventory, onPresenceChange = () => {}, now = Date.now }) {
+        Object.assign(this, { inventory, getCatalog, getPlayer, findUser, send, updateInventory, onPresenceChange, now });
         this.sessions = new Map();
         this.byUser = new Map();
     }
@@ -63,6 +63,7 @@ class Trades {
         if (trade.phase !== 'pending' || trade.sockets[1] !== socketId || typeof request.accept !== 'boolean') throw new InventoryError('בקשת החלפה לא תקינה.');
         if (!request.accept) { this.close(trade, 'בקשת ההחלפה נדחתה.'); return; }
         trade.phase = 'active'; trade.revision++; trade.expiresAt = this.now() + 600000;
+        this.setPresence(trade, true);
         this.broadcast(trade);
     }
 
@@ -102,10 +103,19 @@ class Trades {
         if (trade) this.close(trade, 'ההחלפה בוטלה.');
     }
     expire() { for (const trade of this.sessions.values()) if (trade.expiresAt <= this.now()) this.close(trade, 'זמן ההחלפה הסתיים.'); }
+    setPresence(trade, active) {
+        for (const id of trade.sockets) {
+            const player = this.getPlayer(id);
+            if (!player || Boolean(player.trading) === active) continue;
+            player.trading = active;
+            this.onPresenceChange(player);
+        }
+    }
     close(trade, reason, completed = false) {
         if (!this.sessions.has(trade.id)) return;
         this.sessions.delete(trade.id);
         trade.users.forEach(user => this.byUser.delete(user.id));
+        this.setPresence(trade, false);
         trade.sockets.forEach(socket => this.send(socket, 'trade:closed', { id: trade.id, reason, completed }));
     }
 }

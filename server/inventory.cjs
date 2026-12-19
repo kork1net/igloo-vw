@@ -128,7 +128,9 @@ class Inventories {
             rankingPoints, ...rankForPoints(rankingPoints, user.isAdmin), snowBest: profile.snowBest || 0,
             adminGifts: (profile.adminGrants || []).filter(gift => !gift.acknowledged),
             secrets: { cafePictureCup: Boolean(profile.secrets?.['cafe-picture-cup']) },
-            quests: { [chain.id]: questView(profile, user, catalog, equipped), ...residentQuests.views(profile, user) } };
+            quests: Object.fromEntries(Object.entries({ [chain.id]: questView(profile, user, catalog, equipped),
+                ...residentQuests.views(profile, user) }).map(([id, quest]) => [id, { ...quest,
+                unread: !quest.started && !quest.completed && !(profile.seenQuestChains || []).includes(id) }])) };
     }
 
     claimCafeSecret(user, catalog) {
@@ -182,6 +184,15 @@ class Inventories {
             quests: residentQuests.advance(profile, 'purchaseNew', 1, residentQuests.capture(profile)),
             [currency]: inventory[currency] - offer.price, revision: inventory.revision + 1 });
         return this.snapshot(user, catalog);
+    }
+
+    readQuest(user, chainId, catalog) {
+        const quest = this.snapshot(user, catalog).quests[chainId];
+        if (!quest) throw new InventoryError('שרשרת המשימות אינה זמינה.');
+        if (!quest.unread) return;
+        const profile = this.load(user);
+        this.persist(user, { ...profile, seenQuestChains: [...new Set([...(profile.seenQuestChains || []), chainId])],
+            revision: (profile.revision || 0) + 1 });
     }
 
     acceptQuest(user, chainId, catalog) {

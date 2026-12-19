@@ -7,6 +7,7 @@ const { chains, capture, advance, assertResident } = require('../server/resident
 const { QuestGround } = require('../server/quest-ground.cjs');
 const { getSquareColliders, resolveMovement } = require('../shared/collision.js');
 const { buildCatalog } = require('../scripts/item-catalog.cjs');
+const { hasResidentQuestNotice } = require('../shared/quest-notices.js');
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'vw-resident-quests-'));
 try {
     const store = new Inventories(directory), catalog = buildCatalog();
@@ -14,9 +15,34 @@ try {
     const snapshot = () => store.snapshot(user, catalog);
     const level = points => store.persist(user, { ...store.load(user), rankingPoints: points });
     assert.equal(Object.keys(snapshot().quests).length, 1);
+    const welcome = snapshot().quests['leo-welcome'];
+    assert.equal(welcome.unread, true);
+    assert.equal(hasResidentQuestNotice(snapshot().quests, 'leo'), true);
+    assert.equal(hasResidentQuestNotice(snapshot().quests, 'mia'), false);
+    assert.equal(hasResidentQuestNotice(snapshot().quests, 'leo', new Set(['leo-welcome'])), false);
+    assert.equal(hasResidentQuestNotice({ first: welcome, second: { ...welcome, id: 'another-chain' } },
+        'leo', new Set(['leo-welcome'])), true, 'Other unread chains keep the marker visible');
+    const beforeRead = snapshot();
+    store.readQuest(user, 'leo-welcome', catalog);
+    assert.equal(snapshot().quests['leo-welcome'].unread, false);
+    assert.equal(snapshot().quests['leo-welcome'].started, false, 'Reading does not accept a chain');
+    assert.equal(snapshot().currency, beforeRead.currency); assert.equal(snapshot().rankingPoints, beforeRead.rankingPoints);
+    assert.equal(hasResidentQuestNotice(snapshot().quests, 'leo'), false);
+    assert.equal(new Inventories(directory).snapshot(user, catalog).quests['leo-welcome'].unread, false);
+    const readRevision = snapshot().revision;
+    store.readQuest(user, 'leo-welcome', catalog); assert.equal(snapshot().revision, readRevision);
+    assert.throws(() => store.readQuest(user, chains[0].id, catalog), 'Locked chains cannot be marked read');
+    const stage = { ...welcome, unread: false, started: true, steps: [{ ready: false }] };
+    assert.equal(hasResidentQuestNotice({ stage }, 'leo'), false, 'Starting a later stage does not show a new-chain notice');
+    stage.steps[0].ready = true;
+    assert.equal(hasResidentQuestNotice({ stage }, 'leo'), true, 'Stage completion still shows the marker');
+    stage.residentId = 'mia';
+    assert.equal(hasResidentQuestNotice({ stage }, 'leo'), false);
+    assert.equal(hasResidentQuestNotice({ stage }, 'mia'), true, 'Completion marker follows the handoff resident');
     assert.throws(() => store.acceptQuest(user, chains[0].id, catalog));
     assert.throws(() => store.claimQuest(user, 'leo-welcome', 'first-purchase', catalog, true));
     level(100); assert.equal(Object.keys(snapshot().quests).length, 2);
+    assert.equal(snapshot().quests[chains[0].id].unread, true, 'New rank unlocks an unread chain');
     level(260); assert.equal(Object.keys(snapshot().quests).length, 3);
     level(520); assert.equal(Object.keys(snapshot().quests).length, 5);
     level(940); assert.equal(Object.keys(snapshot().quests).length, 5);

@@ -15,12 +15,14 @@ try {
     players.set('elsewhere', { userId: 'elsewhere', username: 'Elsewhere', room: 'Shop' });
     let now = 0;
     const events = [];
+    const presence = [];
     const trades = new Trades({ inventory, getCatalog: () => catalog, getPlayer: id => players.get(id),
         findUser: name => users.find(user => user.username === name), send: (id, event, data) => events.push({ id, event, data }),
-        updateInventory() {}, now: () => now });
+        updateInventory() {}, onPresenceChange: player => presence.push({ userId: player.userId, trading: player.trading }), now: () => now });
     assert.throws(() => trades.request('alice', 'alice'));
     assert.throws(() => trades.request('alice', 'elsewhere'));
     let id = trades.request('alice', 'bob');
+    assert.equal(presence.length, 0, 'A pending invitation does not display the trading badge');
     assert.throws(() => trades.request('eve', 'bob'));
     assert.throws(() => trades.respond('alice', { id, accept: true }));
     assert.throws(() => trades.respond('eve', { id, accept: true }));
@@ -29,6 +31,7 @@ try {
     id = trades.request('alice', 'bob'); now += 30001; trades.expire();
     assert.equal(trades.sessions.size, 0);
     id = trades.request('alice', 'bob'); trades.respond('bob', { id, accept: true });
+    assert.equal(players.get('alice').trading, true); assert.equal(players.get('bob').trading, true);
     let session = trades.sessions.get(id);
     assert.throws(() => trades.offer('alice', { id, revision: session.revision, items: ['body-color/white'] }));
     assert.throws(() => trades.offer('alice', { id, revision: session.revision, items: [shoes] }));
@@ -50,6 +53,7 @@ try {
     assert.ok(b.items.includes(shirt) && !b.items.includes(shoes));
     assert.equal(a.equipped.shirt, null); assert.equal(b.equipped.shoes, null);
     assert.ok(events.some(event => event.event === 'trade:closed' && event.data.completed));
+    assert.equal(players.get('alice').trading, false); assert.equal(players.get('bob').trading, false);
     const rename = fs.renameSync;
     let failed = false;
     try {

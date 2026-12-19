@@ -4,6 +4,13 @@ const os = require('node:os');
 const path = require('node:path');
 const { Moderation } = require('../server/moderation.cjs');
 const { containsProfanity } = require('../server/chat-filter.cjs');
+const { isAllowedChatText } = require('../shared/chat-text.js');
+for (const text of ['שלום hello 123!', 'שָׁלוֹם', 'מחיר: 35 ₪', '"Hello" (שלום) - תודה…']) {
+    assert.equal(isAllowedChatText(text), true, text);
+}
+for (const text of ['שלום 😀', 'hello 🇮🇱', '1️⃣', '☕', 'Привет', 'مرحبا', '你好', 'café', 'hi\u200bthere', 'hello\u202e']) {
+    assert.equal(isAllowedChatText(text), false, text);
+}
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'vw-moderation-'));
 try {
     for (const bad of ['מניאק', 'מְנִיאָק', 'מ.נ.י.א.ק', 'מננניאק', 'fuck', 'ＦＵＣＫ', 'f u c k', 'f\u200buck', '5h1t', 'בן-זונה']) {

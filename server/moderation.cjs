@@ -4,6 +4,7 @@ const { randomUUID, randomBytes, createHmac } = require('node:crypto');
 const { normalizeIp } = require('./client-ip.cjs');
 const config = require('../shared/moderation.json');
 const { containsProfanity } = require('./chat-filter.cjs');
+const { isAllowedChatText, chatTextError } = require('../shared/chat-text.js');
 const staff = user => user?.isAdmin === true || user?.isModerator === true;
 const level = user => user?.isAdmin ? 2 : user?.isModerator ? 1 : 0;
 const active = (until, now) => until === -1 || until > now;
@@ -80,6 +81,7 @@ class Moderation {
         if (typeof message !== 'string' || !message.trim()) throw Error('ההודעה ריקה.');
         const text = message.trim().slice(0, 70);
         this.checkChatFlood(user.id, text);
+        if (!isAllowedChatText(message)) throw Error(chatTextError);
         if (containsProfanity(text)) throw Error('ההודעה מכילה מילים שאינן מתאימות לצ׳אט. נסו לנסח אותה אחרת.');
         const activity = this.chatActivity.get(user.id);
         activity.sent.push({ at: this.now(), key: this.chatKey(text) });

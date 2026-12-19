@@ -127,5 +127,16 @@ export function openQuestConversation(resident, chainId) {
     });
     document.getElementById('game-container').append(overlay);
     render(); openHtmlWindow(overlay);
+    if (current()?.unread) {
+        scene.pendingQuestReads ||= new Set();
+        scene.pendingQuestReads.add(chainId);
+        resident.refreshQuestMarker();
+        void scene.multiplayer.requestInventory('quest:read', { chainId }).catch(error => {
+            if (overlay.isConnected && !overlay.windowClosing) feedback.textContent = error.message;
+        }).finally(() => {
+            scene.pendingQuestReads.delete(chainId);
+            if (scene.sys.isActive()) resident.refreshQuestMarker();
+        });
+    }
     actions.querySelector('button')?.focus();
 }
