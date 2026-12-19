@@ -3,6 +3,7 @@
   "itemPrice": 35,
   "hairPrice": 90,
   "colorPrice": 150,
+  "exclusivePrice": 10,
   "itemPrices": {
     "shirt/red-dress--white": 55,
     "shirt/red-dress--black": 55,

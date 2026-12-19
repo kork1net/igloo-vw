@@ -367,11 +367,12 @@ export class BaseRoom extends Scene {
 
         const barY = height - 47;
         const barWidth = Math.min(width - 80, 650);
-        const barRight = width / 2 + barWidth / 2;
-        const inputWidth = barWidth - 294;
+        const inputWidth = barWidth - 310;
         const inputHeight = 38;
         const buttonWidth = 42;
         const buttonHeight = buttonWidth * 41 / 38;
+        const inputX = width / 2 - 91;
+        const sendX = inputX - inputWidth / 2 - buttonWidth / 2 - 2;
 
         // Create HTML input with fixed dimensions
         const input = document.createElement('input');
@@ -392,27 +393,35 @@ export class BaseRoom extends Scene {
             color: '#17324d'
         });
 
-        // Chat bar background
-        this.add.nineslice(width / 2, barY, 'chat-bar-frame', undefined,
-            barWidth, 72, 12, 12, 12, 12)
-        .setScrollFactor(0)
-        .setDepth(100)
-        .setInteractive()
-        .on('pointerdown', (pointer, localX, localY, event) => event.stopPropagation());
+        // Keep every frame edge on the SVG's four-pixel grid, including at
+        // half-size display scales, so opposite borders rasterize equally.
+        const panelHeight = 76;
+        const panelY = Math.round((barY - panelHeight / 2) / 4) * 4 + panelHeight / 2;
+        const addBarPanel = (x, panelWidth) => this.add.nineslice(x, panelY, 'chat-bar-frame', undefined,
+            panelWidth, panelHeight, 12, 12, 12, 12)
+            .setScrollFactor(0).setDepth(100).setInteractive()
+            .on('pointerdown', (pointer, localX, localY, event) => event.stopPropagation());
+        const chatLeft = Math.floor((sendX - buttonWidth / 2 - 16) / 4) * 4;
+        const chatRight = Math.ceil((inputX + inputWidth / 2 + 16) / 4) * 4;
+        addBarPanel((chatLeft + chatRight) / 2, chatRight - chatLeft);
+        const controlsWidth = 216;
+        const controlsX = chatRight + 12 + controlsWidth / 2;
+        addBarPanel(controlsX, controlsWidth);
 
-        // HTML input
+        // Anchor the outer CSS box directly: Phaser measures the input's inner
+        // dimensions, which would offset a centered input by its border/padding.
         this.chatInput = this.add.dom(
-            width / 2 - 79,
-            barY - 3,
+            inputX - inputWidth / 2,
+            panelY - inputHeight / 2,
             input
-        ).setOrigin(0.5)
+        ).setOrigin(0)
         .setDepth(101)
         .setScrollFactor(0);
 
          // Custom send button
         const sendButton = this.add.image(
-            barRight - barWidth + 41,
-            barY,
+            sendX,
+            panelY,
             'send-button'
         )
             .setDisplaySize(buttonWidth, buttonHeight)
@@ -422,8 +431,8 @@ export class BaseRoom extends Scene {
         // Inventory button
 
         const inventoryButton = this.add.image(
-            barRight - 189,
-            barY,
+            controlsX - 72,
+            panelY,
             'inv-button'
         )
         .setDisplaySize(buttonWidth, buttonHeight)
@@ -438,11 +447,11 @@ export class BaseRoom extends Scene {
 
         this.addButtonHover(sendButton);
         this.addButtonHover(inventoryButton);
-        const questButton = this.add.image(barRight - 93, barY, 'quest-button')
+        const questButton = this.add.image(controlsX + 24, panelY, 'quest-button')
             .setScale(buttonHeight / this.textures.get('quest-button').getSourceImage().height)
             .setInteractive({ useHandCursor: true }).setDepth(101).setScrollFactor(0);
         this.addButtonHover(questButton);
-        const questReadyMark = this.add.image(questButton.x, barY - buttonHeight / 2 - 9, 'quest-mark')
+        const questReadyMark = this.add.image(questButton.x, panelY - buttonHeight / 2 - 9, 'quest-mark')
             .setDepth(102).setScrollFactor(0);
         questReadyMark.setScale(22 / questReadyMark.height);
         const questReadyOutline = addHoverOutline(this, questReadyMark).setAlpha(1);
@@ -474,7 +483,7 @@ export class BaseRoom extends Scene {
             this.sound.play('wood-tap-ui');
             openActiveQuests(this);
         });
-        const settingsButton = this.add.image(barRight - 45, barY, 'settings-button')
+        const settingsButton = this.add.image(controlsX + 72, panelY, 'settings-button')
             .setDisplaySize(buttonWidth, buttonHeight).setInteractive({ useHandCursor: true })
             .setDepth(101).setScrollFactor(0);
         this.addButtonHover(settingsButton);
@@ -484,11 +493,11 @@ export class BaseRoom extends Scene {
             this.sound.play('wood-tap-ui');
             openSettings(this);
         });
-        this.emojiButton = this.add.image(barRight - 141, barY, 'emoji-button')
+        this.emojiButton = this.add.image(controlsX - 24, panelY, 'emoji-button')
             .setDisplaySize(buttonWidth, buttonHeight).setInteractive({ useHandCursor: true })
             .setDepth(101).setScrollFactor(0);
         this.addButtonHover(this.emojiButton);
-        this.emojiMenu = createEmojiMenu(this, this.emojiButton, barRight - 165, barY - 124);
+        this.emojiMenu = createEmojiMenu(this, this.emojiButton, controlsX - 48, panelY - 124);
 
         const sendMessage = async () => {
             const message = input.value.trim();

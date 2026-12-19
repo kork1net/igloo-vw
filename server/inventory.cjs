@@ -486,7 +486,7 @@ class Inventories {
         const filename = catalogId === 'main' ? shopCatalogFile
             : path.join(__dirname, catalogId === 'exclusive' ? 'exclusive-catalog.json' : catalogId === 'hair' ? 'hair-catalog.json' : 'color-catalog.json');
         const price = catalogId === 'hair' ? economy.hairPrice
-            : catalogId === 'colors' ? economy.colorPrice : catalogId === 'exclusive' ? 5 : economy.itemPrice;
+            : catalogId === 'colors' ? economy.colorPrice : catalogId === 'exclusive' ? economy.exclusivePrice : economy.itemPrice;
         const shopItems = JSON.parse(fs.readFileSync(filename, 'utf8'));
         return catalog.items.filter(item => shopItems.includes(item.id))
             .map(item => ({ id: item.id, price: catalogId === 'exclusive' ? price : economy.itemPrices?.[item.id] ?? price,

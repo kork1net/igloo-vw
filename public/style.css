@@ -833,6 +833,7 @@ body:has(#game-container:fullscreen) > .world-site-navigation { display: none; }
     border-image: url('assets/ui/quest-entry-frame.svg') 4 fill / 4px / 0 stretch;
     background: none;
 }
+.game-chat-input { box-shadow: none; filter: drop-shadow(0 5px 0 #244d7066); }
 .resident-dialogue .quest-entry:hover {
     border-color: transparent;
     background: none;

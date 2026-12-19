@@ -16,7 +16,7 @@ try {
     assert.equal(store.snapshot(user, catalog).superCoins, 0);
     const offers = store.shopCatalog(catalog, 'exclusive');
     assert.equal(offers.length, 3);
-    assert.ok(offers.every(offer => offer.price === 5 && offer.currency === 'superCoins'));
+    assert.ok(offers.every(offer => offer.price === 10 && offer.currency === 'superCoins'));
     assert.throws(() => store.purchase(user, offers[0].id, catalog, 'exclusive'),
         error => error.code === 'INSUFFICIENT_FUNDS');
     assert.equal(store.snapshot(user, catalog).currency, 1000);
@@ -36,13 +36,13 @@ try {
     store.persist = originalPersist;
     store.purchase(user, offers[0].id, catalog, 'exclusive');
     const saved = new Inventories(directory).snapshot(user, catalog);
-    assert.equal(saved.superCoins, 5);
+    assert.equal(saved.superCoins, 0);
     assert.equal(saved.currency, 1000);
     assert.ok(saved.items.includes(offers[0].id));
     assert.throws(() => store.purchase(user, offers[1].id, catalog, 'main'));
     const ordinary = store.shopCatalog(catalog, 'main')[0];
     store.purchase(user, ordinary.id, catalog, 'main');
-    assert.equal(store.snapshot(user, catalog).superCoins, 5);
+    assert.equal(store.snapshot(user, catalog).superCoins, 0);
     assert.equal(store.snapshot(user, catalog).currency, 1000 - ordinary.price);
     store.grant(user, admin, { id: 'super-remove-test', kind: 'superCoins', amount: 100, operation: 'remove' });
     assert.equal(store.snapshot(user, catalog).superCoins, 0);
