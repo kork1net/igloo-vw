@@ -20,7 +20,6 @@ export function showNextStaffAnnouncement(scene) {
     const overlay = document.createElement('div');
     overlay.className = 'resident-screen staff-announcement-screen'; overlay.dir = 'rtl';
     overlay.innerHTML = `<section class="resident-dialogue staff-announcement-dialogue" role="dialog" aria-modal="true" aria-labelledby="staff-announcement-title">
-        <button class="resident-close" type="button" aria-label="סגירה"><img src="assets/ui/x-button.png" alt="" /></button>
         <h2 id="staff-announcement-title"></h2>
         <div class="staff-announcement-content">
             <div class="staff-announcement-portrait"></div>

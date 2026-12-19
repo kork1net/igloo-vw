@@ -171,6 +171,7 @@ export function openSnowCatch(scene) {
                 startButton.setAttribute('aria-label', 'שחקו שוב');
                 startButton.hidden = false; startButton.disabled = false;
                 finishButton.hidden = false;
+                overlay.querySelector('.resident-close').hidden = true;
                 recoverButton.hidden = true;
                 keys.clear();
                 startButton.focus();
@@ -202,6 +203,7 @@ export function openSnowCatch(scene) {
         scene.sound.play('wood-tap-ui');
         starting = true; startButton.disabled = true; state = null;
         finishButton.hidden = true;
+        overlay.querySelector('.resident-close').hidden = false;
         particles.length = 0; floatingPoints.length = 0; impactAt = -Infinity;
         resultLabel.textContent = 'מתכוננים...';
         try {

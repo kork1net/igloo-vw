@@ -20,11 +20,13 @@ export function openQuestConversation(resident, chainId) {
     const objective = overlay.querySelector('.quest-objective');
     const feedback = overlay.querySelector('.quest-talk-feedback');
     const actions = overlay.querySelector('.quest-talk-actions');
+    const closeButton = overlay.querySelector('.resident-close');
     const name = scene.registry.get('auth')?.user?.username || scene.player.username;
     const personalize = value => (value || '').replaceAll('{username}', name);
     let busy = false, celebration = false, rewardWindow;
     const current = () => scene.registry.get('inventory')?.quests?.[chainId];
     const button = (action, callback) => {
+        closeButton.hidden = ['close', 'continue'].includes(action);
         const control = createQuestButton(action, callback); actions.append(control);
         return control;
     };
@@ -117,7 +119,7 @@ export function openQuestConversation(resident, chainId) {
         event.stopPropagation();
         if (event.key === 'Escape') close();
         if (event.key === 'Tab') {
-            const controls = [...overlay.querySelectorAll('button')].filter(control => !control.disabled);
+            const controls = [...overlay.querySelectorAll('button')].filter(control => !control.disabled && !control.hidden);
             event.preventDefault();
             const index = controls.indexOf(document.activeElement);
             controls[(index + (event.shiftKey ? -1 : 1) + controls.length) % controls.length]?.focus();

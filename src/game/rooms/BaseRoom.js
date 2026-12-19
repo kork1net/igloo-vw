@@ -14,6 +14,8 @@ import { mountWorldSiteNavigation } from '../ui/WorldSiteNavigation';
 import Multiplayer from '../network/Multiplayer';
 import { showLoadingScreen } from '../ui/LoadingScreen';
 import { addButtonHover } from '../ui/ButtonHover';
+import { styleStaffButton } from '../ui/StaffButtonStyle';
+import { toggleGameFullscreen } from '../ui/Fullscreen';
 import { openWindow, closeWindow } from '../ui/WindowTransition';
 import { openRarityManager } from '../ui/RarityManager';
 import { layoutItemIcon } from '../ui/ItemIcon';
@@ -117,19 +119,19 @@ export class BaseRoom extends Scene {
                 fontFamily: 'Rubik, Arial, sans-serif', fontSize: '16px', fontStyle: 'bold',
                 color: '#176b75', backgroundColor: '#e8f9ff', padding: { x: 10, y: 8 }
             }).setOrigin(0, 1).setDepth(100).setScrollFactor(0).setInteractive({ useHandCursor: true });
-            this.addButtonHover(this.staffButton);
+            styleStaffButton(this, this.staffButton);
             this.staffButton.on('pointerdown', (pointer, localX, localY, event) => {
                 event.stopPropagation(); this.sound.play('wood-tap-ui'); openStaffInbox(this);
             });
         }
         this.vanished = false;
         if (this.registry.get('auth')?.user?.isAdmin) {
-            this.vanishButton = this.add.text(16, this.scale.height - 64, 'VANISH', {
+            this.vanishButton = this.add.text(16, this.scale.height - 54, 'VANISH', {
                 fontFamily: 'Rubik, Arial, sans-serif', fontSize: '12px', fontStyle: 'bold',
                 color: '#173f80', backgroundColor: '#d8efff', padding: { x: 6, y: 4 }
             }).setOrigin(0, 1).setDepth(100).setScrollFactor(0)
                 .setInteractive({ useHandCursor: true });
-            this.addButtonHover(this.vanishButton);
+            styleStaffButton(this, this.vanishButton);
             this.vanishButton.on('pointerdown', async (pointer, localX, localY, event) => {
                 event.stopPropagation();
                 if (this.vanishPending) return;
@@ -151,6 +153,25 @@ export class BaseRoom extends Scene {
                 this.multiplayer.logout();
             });
         this.addButtonHover(logoutButton);
+        const fullscreenButton = this.add.image(this.scale.width - 6, this.scale.height - 6, 'fullscreen-button')
+            .setOrigin(1, 1).setScale(48 / 70).setDepth(100).setScrollFactor(0)
+            .setInteractive({ useHandCursor: true });
+        const updateFullscreenButton = () => fullscreenButton.setFrame(
+            document.fullscreenElement === this.game.canvas.parentElement ? 1 : 0);
+        updateFullscreenButton();
+        document.addEventListener('fullscreenchange', updateFullscreenButton);
+        fullscreenButton.on('pointerdown', (pointer, localX, localY, event) => {
+            event.stopPropagation();
+            this.sound.play('wood-tap-ui');
+            void toggleGameFullscreen(this.game);
+        });
+        this.addButtonHover(fullscreenButton);
+        const fullscreenFloat = this.tweens.add({ targets: fullscreenButton,
+            y: fullscreenButton.y - 6, duration: 1000, ease: 'Sine.easeInOut', yoyo: true, repeat: -1 });
+        this.events.once('shutdown', () => {
+            document.removeEventListener('fullscreenchange', updateFullscreenButton);
+            fullscreenFloat.stop();
+        });
         const exclusiveButton = this.add.image(14, 14, 'exclusive-scroll')
             .setOrigin(0, 0).setScale(68 / this.textures.get('exclusive-scroll').getSourceImage().height)
             .setDepth(100).setScrollFactor(0).setInteractive({ useHandCursor: true });
@@ -291,6 +312,7 @@ export class BaseRoom extends Scene {
             frameWidth: 44, frameHeight: 44
         });
         this.load.image('logout-symbol', 'assets/ui/logout-symbol.png');
+        this.load.spritesheet('fullscreen-button', 'assets/ui/tilemapfullscreen.png', { frameWidth: 67, frameHeight: 70 });
         this.load.image('x-button', 'assets/ui/x-button.png');
         this.load.image('page-arrow-left', 'assets/ui/arrowLeft-button.png');
         this.load.image('settings-button', 'assets/ui/settings-button.png');

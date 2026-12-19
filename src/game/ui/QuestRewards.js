@@ -8,7 +8,6 @@ export function showQuestRewards(scene, parent, earned, onDone) {
     const overlay = document.createElement('div');
     overlay.className = 'resident-screen quest-rewards-screen'; overlay.dir = 'rtl';
     overlay.innerHTML = `<section class="resident-dialogue quest-rewards" role="dialog" aria-modal="true" aria-labelledby="quest-rewards-title">
-        <button class="resident-close" type="button" aria-label="סגירה"><img src="assets/ui/x-button.png" alt="" /></button>
         <h2 id="quest-rewards-title">כל הכבוד!</h2><p>השלמתם את הבקשה וקיבלתם:</p>
         <div class="quest-prizes"></div><div class="quest-reward-actions"></div>
     </section>`;
@@ -59,7 +58,6 @@ export function showQuestRewards(scene, parent, earned, onDone) {
             if (notify && parent.isConnected && !parent.windowClosing) onDone();
         }, animate);
     };
-    overlay.querySelector('.resident-close').addEventListener('click', () => close());
     const done = createQuestButton('rewards-done', () => close());
     overlay.querySelector('.quest-reward-actions').append(done);
     overlay.addEventListener('pointerdown', event => event.stopPropagation());

@@ -182,6 +182,7 @@ export function showPendingAdminGift(scene) {
     const gift = gifts[0];
     if (!gift) return;
     const overlay = createOverlay(`קיבלתם מהמנהל ${gift.senderName}`, 'admin-gift-notification');
+    overlay.querySelector('.resident-close').remove();
     overlay.dataset.giftId = gift.id; overlay.dataset.senderId = gift.senderId;
     const content = overlay.querySelector('.admin-grant-content');
     const money = gift.currency ?? (gift.kind === 'currency' ? gift.amount : 0);

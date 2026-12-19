@@ -190,6 +190,9 @@ io.on('connection', (socket) => {
     socket.on('staff:resolve', staffRequest((actor, request) => {
         moderation.resolve(actor, request?.id); notifyStaff(); return {};
     }));
+    socket.on('staff:deleteReport', staffRequest((actor, request) => {
+        moderation.deleteReport(actor, request?.id); notifyStaff(); return {};
+    }));
     socket.on('staff:announce', staffRequest((actor, request) => {
         const recipients = [...players.values()].filter(player => request?.scope === 'all' || player.room === room);
         const result = moderation.announcement(actor, room, request, recipients.length);

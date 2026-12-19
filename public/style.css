@@ -194,7 +194,8 @@ html, body {
 .site-navigation svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 .site-navigation [data-view="play"] svg { fill: currentColor; stroke: none; }
 .site-navigation { min-height: 46px; padding: 6px 22px; border-bottom-width: 3px; }
-.site-navigation .site-navigation-logo { width: 92px; height: 34px; }
+.site-navigation[dir="rtl"] { padding-right: 8px; }
+.site-navigation .site-navigation-logo { width: 126px; height: 38px; object-position: right center; transform: scale(1.15); transform-origin: right center; }
 .site-navigation button { box-sizing: border-box; min-width: 96px; min-height: 38px; padding: 6px 28px; font-size: 15px; border-radius: 7px; gap: 7px; }
 .site-navigation button img, .site-navigation svg { width: 20px; height: 22px; }
 .world-site-navigation { position: absolute; top: 0; left: 0; width: 100%; }

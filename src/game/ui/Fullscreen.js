@@ -1,6 +1,11 @@
 import { installRenderDensity } from './RenderDensity.js';
 import { installTextDensity } from './TextDensity.js';
 
+const fullscreenToggles = new WeakMap();
+export function toggleGameFullscreen(game) {
+    return fullscreenToggles.get(game)?.();
+}
+
 // Keep world dimensions fixed while matching fullscreen raster detail to the display.
 export function installFullscreen(game, { width, height }) {
     const canvas = game.canvas;
@@ -56,12 +61,12 @@ export function installFullscreen(game, { width, height }) {
     }
 
     async function toggleFullscreen(event) {
-        if (event.key !== 'F11' || event.ctrlKey || event.altKey || event.metaKey) return;
+        if (event && (event.key !== 'F11' || event.ctrlKey || event.altKey || event.metaKey)) return;
         // Leave the browser's normal shortcut available if the API is unsupported.
         if (!parent.requestFullscreen || !document.exitFullscreen) return;
-        event.preventDefault();
-        event.stopPropagation();
-        if (event.repeat || pending) return;
+        event?.preventDefault();
+        event?.stopPropagation();
+        if (event?.repeat || pending) return;
         pending = true;
         try {
             if (document.fullscreenElement) await document.exitFullscreen();
@@ -77,6 +82,7 @@ export function installFullscreen(game, { width, height }) {
 
     // Also run after Phaser's own resize/fullscreen callbacks so input bounds,
     // HTML chat and the decorative frame all follow the same canvas position.
+    fullscreenToggles.set(game, toggleFullscreen);
     game.scale.on('resize', alignCanvas);
     document.addEventListener('keydown', toggleFullscreen, true);
     window.addEventListener('resize', updateDisplay);
@@ -86,6 +92,7 @@ export function installFullscreen(game, { width, height }) {
 
     return () => {
         disposed = true;
+        fullscreenToggles.delete(game);
         game.scale.off('resize', alignCanvas);
         document.removeEventListener('keydown', toggleFullscreen, true);
         window.removeEventListener('resize', updateDisplay);

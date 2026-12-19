@@ -140,6 +140,7 @@ export function openCoffeeMemory(scene) {
         $('.coffee-summary').hidden = next.phase !== 'finished';
         $('.coffee-play').hidden = next.phase !== 'finished';
         $('.coffee-done').hidden = next.phase !== 'finished';
+        $('.resident-close').hidden = next.phase === 'finished';
         overlay.dataset.phase = next.phase;
         overlay.dataset.feedback = next.feedback || '';
         $('.coffee-prompt').textContent = next.feedback === 'correct' ? 'ההזמנה מוכנה! כל הכבוד!'
@@ -261,6 +262,7 @@ export function openCoffeeMemory(scene) {
     const disconnected = () => {
         queuedActions.length = 0;
         state = null; lastLayout = null;
+        $('.coffee-done').hidden = true; $('.resident-close').hidden = false;
         $('.coffee-message').hidden = false; $('.coffee-summary').hidden = true;
         $('.coffee-intro').hidden = false; $('.coffee-play').hidden = false;
         $('.coffee-status').textContent = 'החיבור נותק. אפשר להתחיל משחק חדש אחרי ההתחברות מחדש.';

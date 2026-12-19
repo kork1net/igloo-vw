@@ -7,7 +7,6 @@ export function showSecretReward(scene, reward) {
     const overlay = document.createElement('div');
     overlay.className = 'resident-screen'; overlay.dir = 'rtl';
     overlay.innerHTML = `<section class="resident-dialogue quest-rewards" role="dialog" aria-modal="true" aria-labelledby="secret-reward-title">
-        <button class="resident-close" type="button" aria-label="סגירה"><img src="assets/ui/x-button.png" alt="" /></button>
         <h2 id="secret-reward-title"></h2><p></p><div class="quest-prizes"></div><div class="quest-reward-actions"></div>
     </section>`;
     overlay.querySelector('h2').textContent = reward.claimed ? 'מצאתם הפתעה!' : 'כבר מצאתם את הספל הסודי';

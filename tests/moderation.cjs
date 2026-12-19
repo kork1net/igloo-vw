@@ -92,7 +92,17 @@ try {
     assert.ok(store.banMessage(mod.id));
     store.resolve(mod, report);
     assert.equal(store.inbox(admin).openCount, 0);
+    assert.throws(() => store.deleteReport(player, report));
+    assert.throws(() => store.deleteReport(mod, report));
+    assert.throws(() => store.deleteReport(admin, 'missing'));
+    store.deleteReport(admin, report);
+    assert.equal(store.inbox(mod).reports.length, 0);
+    assert.equal(store.data.actions.at(-1).action, 'deleteReport');
+    assert.throws(() => store.resolve(mod, report), 'Deleted reports cannot return to the list');
+    assert.throws(() => store.report(player, target, 'Game', { reason: 'abuse', details: 'duplicate after deletion' }),
+        'Deleting must not reset the daily reporting quota');
     const reloaded = new Moderation(filename, () => now);
+    assert.equal(reloaded.inbox(admin).reports.length, 0, 'Deletion survives restarting');
     assert.ok(reloaded.banMessage(mod.id));
     reloaded.sanction(admin, mod, { action: 'unban', reason: 'reviewed' });
     assert.equal(reloaded.banMessage(mod.id), null);

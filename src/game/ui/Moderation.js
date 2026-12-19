@@ -144,6 +144,12 @@ export function openStaffInbox(scene) {
                 current.openCount = current.reports.filter(item => item.status === 'open').length;
                 render();
             })));
+            if (scene.registry.get('auth')?.user?.isAdmin) card.append(button('מחיקת דיווח', () =>
+                view.request('staff:deleteReport', { id: report.id }, () => {
+                    current.reports = current.reports.filter(item => item.id !== report.id);
+                    current.openCount = current.reports.filter(item => item.status === 'open').length;
+                    render();
+                })));
             reports.append(card);
         }
         if (!current.reports.length) reports.append(text('p', 'אין עדיין דיווחים.'));
@@ -152,7 +158,7 @@ export function openStaffInbox(scene) {
         const names = { mute: 'השתקה', unmute: 'ביטול השתקה', ban: 'הרחקה', unban: 'ביטול הרחקה', ipban: 'BAN-IP', ipunban: 'ביטול BAN-IP' };
         for (const action of current.actions) history.append(text('p', action.action === 'announcement'
             ? `${action.actor} - הודעה ${action.scope === 'all' ? 'לכל המשחק' : 'לחדר'}: ${action.message}`
-            : `${action.actor} - ${names[action.action]} - ${action.target}: ${action.reason}`));
+            : `${action.actor} - ${action.action === 'deleteReport' ? 'מחיקת דיווח' : names[action.action]} - ${action.target}: ${action.reason}`));
         view.body.append(history);
     };
     refresh();

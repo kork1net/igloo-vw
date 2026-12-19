@@ -12,6 +12,6 @@ export function playChatSound(scene) {
     const now = performance.now();
     if (now - (playedAt.get(sound) ?? -Infinity) < 350) return;
     sound.stopByKey('ui-chat');
-    sound.play('ui-chat');
+    sound.play('ui-chat', { volume: 0.4 });
     playedAt.set(sound, now);
 }

@@ -15,7 +15,7 @@ class Events {
 }
 
 (async () => {
-    const { installFullscreen } = await import('../src/game/ui/Fullscreen.js');
+    const { installFullscreen, toggleGameFullscreen } = await import('../src/game/ui/Fullscreen.js');
     const previousWindow = global.window, previousDocument = global.document;
     const window = new Events(), document = new Events();
     Object.assign(window, { innerWidth: 1920, innerHeight: 1080, devicePixelRatio: 1 });
@@ -135,6 +135,10 @@ class Events {
         assert.equal(document.fullscreenElement, null);
         await document.dispatch('keydown', key());
         assert.equal(document.fullscreenElement, parent); // A denied request must remain retryable.
+        await toggleGameFullscreen(game);
+        assert.equal(document.fullscreenElement, null, 'The screen button exits fullscreen');
+        await toggleGameFullscreen(game);
+        assert.equal(document.fullscreenElement, parent, 'The screen button enters fullscreen');
         cleanup(); cleanup = null;
         assert.equal(window.listenerCount, 0);
         assert.equal(document.listenerCount, 0);
@@ -142,6 +146,8 @@ class Events {
         const before = enters;
         await document.dispatch('keydown', key());
         assert.equal(enters, before);
+        await toggleGameFullscreen(game);
+        assert.equal(enters, before, 'Destroyed games no longer accept button requests');
         console.log('PASS: F11 toggle, fixed resolution, fullscreen fit scaling and restored normal zoom, DPR alignment, Escape, failed request retry and cleanup');
     } finally {
         cleanup?.();

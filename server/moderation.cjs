@@ -133,15 +133,25 @@ class Moderation {
     inbox(user) {
         if (!staff(user)) throw Error('הגישה זמינה לצוות בלבד.');
         return { reports: [...this.data.reports.filter(report => report.status === 'open').reverse(),
-            ...this.data.reports.filter(report => report.status !== 'open').slice(-50).reverse()],
+            ...this.data.reports.filter(report => report.status === 'resolved').slice(-50).reverse()],
             openCount: this.data.reports.filter(report => report.status === 'open').length,
             actions: this.data.actions.slice(-100).reverse(), sanctions: this.data.sanctions };
     }
     resolve(user, id) {
         if (!staff(user)) throw Error('הגישה זמינה לצוות בלבד.');
-        if (!this.data.reports.some(report => report.id === id)) throw Error('הדיווח לא נמצא.');
+        if (!this.data.reports.some(report => report.id === id && report.status !== 'deleted')) throw Error('הדיווח לא נמצא.');
         this.save({ ...this.data, reports: this.data.reports.map(report => report.id === id
             ? { ...report, status: 'resolved', resolvedBy: user.username, resolvedAt: this.now() } : report) });
+    }
+    deleteReport(user, id) {
+        if (!user?.isAdmin) throw Error('מחיקת דיווחים זמינה למנהלים בלבד.');
+        const report = this.data.reports.find(report => report.id === id && report.status !== 'deleted');
+        if (!report) throw Error('הדיווח לא נמצא.');
+        // Retain the record for audit and daily report quotas, but hide it from inboxes.
+        this.save({ ...this.data, reports: this.data.reports.map(entry => entry.id === id
+            ? { ...entry, status: 'deleted', deletedBy: user.username, deletedAt: this.now() } : entry),
+            actions: [...this.data.actions, { id: randomUUID(), action: 'deleteReport', actor: user.username,
+                actorId: user.id, target: report.targetName, reportId: id, reason: 'מחיקת דיווח מהרשימה', at: this.now() }] });
     }
     announcement(user, room, request, recipientCount) {
         if (!staff(user)) throw Error('הפעולה זמינה לצוות בלבד.');
