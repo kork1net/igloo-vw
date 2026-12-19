@@ -1,8 +1,12 @@
 const { randomUUID } = require('node:crypto');
 const config = require('../shared/coffee-memory.json');
 
-function coffeeRewards(score, orders) {
-    return orders > 0 ? { coins: 2 + 2 * Math.floor(score / 100), rankingPoints: 4 + 2 * Math.floor(score / 60) }
+function coffeeRewards(score, orders, elapsed = 0) {
+    const multiplier = Math.min(3, 1 + Math.floor(Math.max(0, elapsed) / 30000) * 0.25);
+    return orders > 0 ? {
+        coins: Math.floor((1 + Math.floor(score / 200)) * multiplier),
+        rankingPoints: Math.floor((1 + Math.floor(score / 120)) * multiplier)
+    }
         : { coins: 0, rankingPoints: 0 };
 }
 
@@ -52,14 +56,19 @@ class CoffeeRound {
                 this.tickets = this.tickets.filter(ticket => ticket.expiresAt > at);
                 this.lives = Math.max(0, this.lives - expired.length);
                 this.feedback('expired', at);
-                if (!this.lives) this.finished = true;
+                if (!this.lives) { this.finished = true; this.finishedAt = at; }
             } else {
                 this.spawn(at);
                 this.nextArrivalAt = at + this.difficulty(at).interval;
             }
         }
     }
-    finish() { this.advance(); this.finished = true; }
+    finish() {
+        this.advance();
+        if (this.finished) return;
+        this.finishedAt = this.clock();
+        this.finished = true;
+    }
     snapshot() {
         this.advance();
         const now = this.clock();

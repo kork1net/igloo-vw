@@ -302,7 +302,8 @@ class Inventories {
         if (!round.finished) throw new InventoryError('המשחק עדיין לא הסתיים.');
         const profile = this.load(user);
         if (profile.lastCoffeeRound?.id === round.id) return profile.lastCoffeeRound;
-        const earned = coffeeRewards(round.score, round.orders);
+        const earned = coffeeRewards(round.score, round.orders,
+            Math.max(0, (round.finishedAt ?? round.startedAt) - round.startedAt));
         const rankingPoints = (profile.rankingPoints || 0) + earned.rankingPoints;
         const result = { id: round.id, score: round.score, orders: round.orders, ...earned };
         const step = activeQuestStep(profile);
