@@ -181,6 +181,26 @@ html, body {
 .account-beta-notice { margin: 0 0 12px; color: #315d80; font-size: 12px; line-height: 1.5; text-align: center; }
 .account-beta-owner { padding: 8px; margin: 8px 0; background: #d8ecf9; }
 .account-beta-owner label { font-size: 12px; }
+.account-beta-request { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 8px 0 12px; }
+.account-panel .beta-request-send {
+    min-height: 36px;
+    max-width: 100%;
+    padding: 6px 16px;
+    border: 4px solid transparent;
+    border-image: url('assets/ui/quest-entry-frame.svg') 4 / 4px / 0 stretch;
+    background: linear-gradient(#f2fcff, #a4d5f1);
+    box-shadow: inset 0 0 0 2px #e8faff;
+    color: #234f76;
+    font: 700 13px Rubik, Arial, sans-serif;
+    text-shadow: 0 1px 0 #fff;
+    cursor: pointer;
+    transition: scale 160ms ease, transform 160ms ease, box-shadow 160ms ease, filter 160ms ease;
+}
+.account-panel .beta-request-send:hover:not(:disabled) { scale: 1.04; transform: translateY(-2px); filter: brightness(1.07); }
+.account-panel .beta-request-send:active:not(:disabled) { scale: 1; transform: translateY(2px); box-shadow: inset 0 0 0 2px #e8faff; }
+.account-panel .beta-request-send:focus-visible { outline: 2px solid #377ca9; outline-offset: 4px; }
+@media (prefers-reduced-motion: reduce) { .account-panel .beta-request-send { transition: none; } }
+.beta-whitelist-requests { max-height: 25vh; overflow-y: auto; scrollbar-width: none; }
 .beta-whitelist-users { max-height: 35vh; overflow-y: auto; scrollbar-width: none; }
 .beta-whitelist-user { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid #bad4e5; padding: 8px 0; }
 .site-navigation { position: relative; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-shrink: 0; align-self: stretch; margin: 0; padding: 12px 30px; min-height: 64px; box-sizing: border-box; background: linear-gradient(180deg, #377fc1, #65b0de 78%, #bce9f7); border-bottom: 4px solid #e9fbff; box-shadow: 0 4px 0 #427da644; }

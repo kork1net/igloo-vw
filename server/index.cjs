@@ -95,6 +95,16 @@ io.on('connection', (socket) => {
         socket.on('beta:status', (request, reply) => {
             if (typeof reply === 'function') reply({ ok: true, enabled: whitelist.data.enabled });
         });
+        socket.on('auth:requestBeta', (request, reply) => {
+            if (typeof reply !== 'function') return;
+            try {
+                const user = accounts.authenticate(request?.token);
+                if (!user) throw Error('החיבור פג. התחברו שוב כדי לשלוח בקשה.');
+                const denied = moderation.networkBanMessage(address) || moderation.banMessage(user.id);
+                if (denied) throw Error(denied);
+                reply({ ok: true, access: whitelist.requestEntry(user) });
+            } catch (error) { reply({ ok: false, error: error.code ? 'לא ניתן לשמור את הבקשה כרגע. נסו שוב.' : error.message }); }
+        });
         socket.on('auth:activateAdmin', (request, reply) => {
             if (typeof reply !== 'function') return;
             try {

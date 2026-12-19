@@ -22,7 +22,7 @@ export class MainMenu extends Scene {
         root.dir = 'rtl';
         root.innerHTML = `
             <header><img class="account-logo" src="assets/logo.png" alt="IGLOO" /></header>
-            <p class="account-beta-notice" hidden>איגלו בבטא סגורה - אפשר להירשם, והכניסה לעולם מתאפשרת לאחר אישור הצוות.</p>
+            <p class="account-beta-notice" hidden>איגלו בבטא סגורה - אפשר להירשם ולשלוח בקשת כניסה. הכניסה לעולם מתאפשרת לאחר אישור הצוות.</p>
             <div class="account-tabs" role="tablist" aria-label="כניסה למשחק">
                 <button type="button" role="tab" data-mode="login">התחברות</button>
                 <button type="button" role="tab" data-mode="register">הרשמה</button>
@@ -36,6 +36,9 @@ export class MainMenu extends Scene {
                     autocomplete="new-password" minlength="8" maxlength="128" /></label>
                 <p class="account-hint"></p>
                 <p class="account-status" role="status" aria-live="polite"></p>
+                <div class="account-beta-request" hidden>
+                    <button class="moderation-button beta-request-send" type="button">בקשת כניסה לבטא</button>
+                </div>
                 <div class="account-beta-owner" hidden>
                     <label>הפעלת הרשאת מנהל<input name="ownerSecret" type="password" autocomplete="off" maxlength="256" placeholder="קוד ההפעלה שהוגדר בשרת" /></label>
                     <button class="moderation-button" type="button">הפעלת מנהל</button>
@@ -265,6 +268,16 @@ export class MainMenu extends Scene {
             if (register) reveal(preview, 32, 110);
         };
         let pendingBetaAccount;
+        username.addEventListener('input', () => {
+            pendingBetaAccount = null;
+            root.querySelector('.account-beta-request').hidden = true;
+            root.querySelector('.account-beta-owner').hidden = true;
+        });
+        const updateBetaRequest = access => {
+            const send = root.querySelector('.beta-request-send');
+            send.hidden = access.requestStatus === 'pending' || access.retryAt > Date.now();
+            root.querySelector('.account-beta-request').hidden = send.hidden;
+        };
         const enterGame = result => {
             saveToken(result.token);
             root.querySelector('.account-beta-notice').hidden = !result.access?.enabled;
@@ -275,6 +288,7 @@ export class MainMenu extends Scene {
                 password.value = confirm.value = '';
                 status.textContent = result.access.message;
                 root.querySelector('.account-beta-owner').hidden = !result.user.canActivateAdmin;
+                updateBetaRequest(result.access);
                 return;
             }
             this.registry.set('auth', result);
@@ -282,6 +296,20 @@ export class MainMenu extends Scene {
             const room = rooms.includes(result.inventory?.lastRoom) ? result.inventory.lastRoom : 'Game';
             this.scene.start(room, { fromRoom: 'MainMenu' });
         };
+        root.querySelector('.beta-request-send').addEventListener('click', async () => {
+            if (busy || !pendingBetaAccount) return;
+            setBusy(true);
+            try {
+                const result = await requestAccount('requestBeta', { token: pendingBetaAccount.token }, controller.signal);
+                if (!active) return;
+                if (result.access.allowed) {
+                    enterGame(await requestAccount('resume', pendingBetaAccount.token, controller.signal)); return;
+                }
+                pendingBetaAccount.access = result.access;
+                status.textContent = result.access.message; updateBetaRequest(result.access);
+            } catch (error) { if (active) status.textContent = error.message; }
+            finally { if (active) setBusy(false); }
+        });
         root.querySelector('.account-beta-owner button').addEventListener('click', async () => {
             if (busy || !pendingBetaAccount) return;
             setBusy(true);

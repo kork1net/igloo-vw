@@ -115,9 +115,13 @@ const peers = [];
         assert.equal(await evaluate('document.querySelector(".account-beta-notice").hidden'), false);
         assert.equal(await evaluate('document.querySelector(".account-beta-owner").hidden'), true);
         assert.equal(await evaluate('!!document.querySelector(".game-chat-input")'), false);
+        await evaluate('document.querySelector(".beta-request-send").click()');
+        await until('document.querySelector(".account-status").textContent.includes("ממתינה לאישור מנהל")');
+        assert.equal(await evaluate('document.querySelector(".beta-request-send").hidden'), true);
+        assert.equal(await evaluate('!!document.querySelector(".beta-request-check")'), false);
         const pendingToken = await evaluate('sessionStorage.getItem("vw.session")');
         await send('Page.reload');
-        await until('document.querySelector(".account-status")?.textContent.includes("אישור הצוות")');
+        await until('document.querySelector(".account-status")?.textContent.includes("ממתינה לאישור מנהל")');
         await register('ReleaseTester');
         await until('document.querySelector(".account-beta-owner").hidden === false');
         await evaluate(`(() => {
@@ -135,6 +139,11 @@ const peers = [];
         await until(`Array.from(document.querySelectorAll('[data-moderation-owner=staffModal] button')).some(button => button.textContent === 'ניהול רשימת הבטא')`);
         await evaluate(`Array.from(document.querySelectorAll('[data-moderation-owner=staffModal] button')).find(button => button.textContent === 'ניהול רשימת הבטא').click()`);
         await until('!!document.querySelector(".beta-whitelist-form")');
+        await until('document.querySelector(".beta-whitelist-requests").textContent.includes("BetaBrowserPending")');
+        await evaluate(`Array.from(document.querySelectorAll('.beta-whitelist-request button')).find(button => button.textContent === 'אישור').click()`);
+        await until('document.querySelectorAll(".beta-whitelist-request").length === 0');
+        await until('document.querySelector(".beta-whitelist-users").textContent.includes("BetaBrowserPending")');
+        // Keep exercising the manual name entry as well as request approval.
         await evaluate(`(() => { const form = document.querySelector('.beta-whitelist-form');
             form.elements.username.value = 'BetaBrowserPending'; form.requestSubmit(); })()`);
         await until('document.querySelector(".beta-whitelist-users").textContent.includes("BetaBrowserPending")');

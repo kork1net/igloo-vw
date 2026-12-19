@@ -201,6 +201,17 @@ export function openBetaWhitelist(scene) {
             : 'הכניסה פתוחה לכל המשתמשים. הרשימה נשמרת לשימוש עתידי.'));
         view.body.append(button('רענון', refresh), button(result.enabled ? 'פתיחת הכניסה לכולם' : 'הפעלת בטא סגורה', () =>
             view.request('admin:updateWhitelist', { action: 'setEnabled', enabled: !result.enabled }, render)));
+        view.body.append(text('h3', `בקשות כניסה ממתינות: ${(result.requests || []).length}`));
+        const requests = document.createElement('div'); requests.className = 'beta-whitelist-requests';
+        for (const request of result.requests || []) {
+            const row = document.createElement('div'); row.className = 'beta-whitelist-user beta-whitelist-request';
+            row.append(text('strong', request.username), text('small', new Date(request.requestedAt).toLocaleString('he-IL')),
+                button('אישור', () => view.request('admin:updateWhitelist', { action: 'add', username: request.username }, render)),
+                button('דחייה', () => view.request('admin:updateWhitelist', { action: 'decline', username: request.username }, render)));
+            requests.append(row);
+        }
+        if (!requests.children.length) requests.append(text('p', 'אין בקשות ממתינות כרגע.'));
+        view.body.append(requests);
         const form = document.createElement('form'); form.className = 'moderation-form beta-whitelist-form';
         form.innerHTML = `<label>שם משתמש לאישור<input name="username" required maxlength="20" autocomplete="off" /></label>
             <button class="moderation-button" type="submit">הוספה לרשימה</button>`;
