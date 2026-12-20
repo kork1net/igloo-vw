@@ -3,6 +3,7 @@ import { createQuestButton } from './QuestButton';
 import { createCoinIcon } from './CoinIcon';
 import { createRankingIcon } from './RankingIcon';
 import { hasOpenMinigame } from './NotificationGate';
+import { clothingItems, getClothingItem } from '../items/Clothing';
 
 const modalStates = new WeakMap();
 
@@ -105,12 +106,17 @@ export function openAdminGrants(scene) {
         <label>פעולה<select name="operation"><option value="add">הענקה</option><option value="remove">הפחתה</option></select></label>
         <label>יעד הפעולה<select name="scope"><option value="player">שחקן מסוים</option><option value="room">כל השחקנים בחדר</option></select></label>
         <label class="admin-recipient">שם השחקן<input name="username" required maxlength="20" autocomplete="off" /></label>
-        <label>סוג היתרה<select name="kind"><option value="currency">כסף</option><option value="superCoins">סופר קוין</option><option value="rankingPoints">נקודות דירוג</option><option value="both">כסף ונקודות דירוג</option></select></label>
+        <label>סוג המתנה<select name="kind"><option value="currency">כסף</option><option value="superCoins">סופר קוין</option><option value="rankingPoints">נקודות דירוג</option><option value="both">כסף ונקודות דירוג</option><option value="item">פריט</option></select></label>
+        <label class="admin-item" hidden>בחירת פריט<select name="itemId" disabled></select></label>
         <label class="admin-primary-amount"><span class="admin-amount-label">סכום כסף</span><input name="amount" type="number" min="1" max="1000000" step="1" required /></label>
         <label class="admin-ranking-amount" hidden>נקודות דירוג<input name="rankingAmount" type="number" min="1" max="1000000" step="1" disabled /></label>
         <p class="admin-grant-hint"></p>
     </form>`;
     const form = content.querySelector('form');
+    for (const item of [...clothingItems].sort((a, b) => a.name.localeCompare(b.name, 'he'))) {
+        const option = document.createElement('option'); option.value = item.id;
+        option.textContent = `${item.name} (${item.id})`; form.elements.itemId.append(option);
+    }
     const status = overlay.querySelector('.admin-grant-status');
     const submit = createQuestButton('admin-grant', () => {});
     submit.type = 'submit'; submit.setAttribute('aria-label', 'שליחת מתנה'); submit.title = 'שליחת מתנה';
@@ -118,8 +124,17 @@ export function openAdminGrants(scene) {
     let busy = false, requestId;
     const syncControls = () => {
         const removing = form.elements.operation.value === 'remove';
-        form.elements.scope.querySelector('[value="room"]').disabled = removing;
-        if (removing) form.elements.scope.value = 'player';
+        const item = form.elements.kind.value === 'item';
+        form.elements.kind.querySelector('[value="item"]').disabled = removing;
+        if (item && removing) { form.elements.operation.value = 'add'; }
+        form.elements.operation.querySelector('[value="remove"]').disabled = item;
+        form.elements.scope.querySelector('[value="room"]').disabled = removing || item;
+        if (removing || item) form.elements.scope.value = 'player';
+        form.querySelector('.admin-item').hidden = !item;
+        form.elements.itemId.disabled = !item;
+        form.querySelector('.admin-primary-amount').hidden = item;
+        form.elements.amount.disabled = item;
+        form.elements.amount.required = !item;
         const room = form.elements.scope.value === 'room';
         const both = form.elements.kind.value === 'both';
         form.dataset.combined = String(both);
@@ -133,7 +148,8 @@ export function openAdminGrants(scene) {
             : form.elements.kind.value === 'rankingPoints' ? 'נקודות דירוג' : 'סכום כסף';
         submit.setAttribute('aria-label', removing ? 'הפחתת יתרה' : 'שליחת מתנה');
         submit.title = submit.getAttribute('aria-label');
-        form.querySelector('.admin-grant-hint').textContent = removing
+        form.querySelector('.admin-grant-hint').textContent = item
+            ? 'עותק אחד יתווסף לתיק החפצים. אפשר להעניק גם לשחקן שאינו מחובר, עד 20 עותקים לפריט.' : removing
             ? 'הפחתה משחקן מסוים, גם אם אינו מחובר. היתרה לא תרד מתחת לאפס ולא תוצג לו הודעה.' : room
             ? 'כל מי שבחדר הנוכחי יקבל את הכמות שציינתם, כולל המנהל. כל משתמש מקבל פעם אחת. עד 1,000,000 מכל סוג.'
             : 'אפשר להעניק גם לשחקן שאינו מחובר. עד 1,000,000 מכל סוג.';
@@ -147,7 +163,8 @@ export function openAdminGrants(scene) {
         if (busy) return;
         const username = form.elements.username.value.trim();
         const kind = form.elements.kind.value;
-        const amount = Number(form.elements.amount.value);
+        const amount = kind === 'item' ? 1 : Number(form.elements.amount.value);
+        const itemId = kind === 'item' ? form.elements.itemId.value : undefined;
         const scope = form.elements.scope.value;
         const operation = form.elements.operation.value;
         const rankingAmount = kind === 'both' ? Number(form.elements.rankingAmount.value) : undefined;
@@ -157,7 +174,7 @@ export function openAdminGrants(scene) {
         controls.forEach(element => { element.disabled = true; });
         status.textContent = operation === 'remove' ? 'מעדכן יתרה…' : 'שולח מתנה…';
         try {
-            const result = await scene.multiplayer.requestInventory('admin:grant', { id: requestId, scope, username, kind, amount, rankingAmount, operation });
+            const result = await scene.multiplayer.requestInventory('admin:grant', { id: requestId, scope, username, kind, amount, rankingAmount, operation, itemId });
             if (!overlay.isConnected) return;
             status.textContent = operation === 'remove' ? `היתרה של ${result.username} עודכנה.` : scope === 'room'
                 ? `המתנה נשלחה ל־${result.recipientCount} שחקנים בחדר.`
@@ -195,7 +212,13 @@ export function showPendingAdminGift(scene) {
         const number = document.createElement('strong'); number.textContent = value.toLocaleString();
         amount.append(icon(64), number); content.append(amount);
     }
-    const explanation = document.createElement('p'); explanation.textContent = 'המתנה נוספה ליתרה שלכם!';
+    if (gift.kind === 'item') {
+        const item = document.createElement('h3');
+        item.textContent = getClothingItem(gift.itemId)?.name || gift.itemId;
+        content.append(item);
+    }
+    const explanation = document.createElement('p'); explanation.textContent = gift.kind === 'item'
+        ? 'הפריט נוסף לתיק החפצים שלכם!' : 'המתנה נוספה ליתרה שלכם!';
     content.append(explanation);
     let busy = false;
     const acknowledge = async () => {

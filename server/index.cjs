@@ -550,7 +550,7 @@ io.on('connection', (socket) => {
             if (request?.scope && request.scope !== 'player') throw new InventoryError('בחרו למי לשלוח את המתנה.');
             const recipient = accounts.findUser(request?.username);
             if (!recipient) throw new InventoryError('לא נמצא שחקן בשם הזה.');
-            const gift = inventories.grant(recipient, user, request);
+            const gift = inventories.grant(recipient, user, request, getCatalog());
             pushInventory(recipient);
             reply({ ok: true, gift, username: recipient.username });
         } catch (error) {

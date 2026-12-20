@@ -95,6 +95,27 @@ try {
         assert.throws(() => afterRestart.grant(deductedUser, admin, { ...deduction, id: 'deduct-failure-001' }));
     } finally { fs.renameSync = rename; }
     assert.deepEqual(afterRestart.snapshot(deductedUser, catalog), beforeDeductionFailure);
+    const itemUser = { id: 'item-recipient', username: 'ItemRecipient' };
+    const itemId = catalog.items.find(item => item.slot === 'shirt').id;
+    const itemRequest = { id: 'item-gift-001', scope: 'player', kind: 'item', itemId, amount: 1 };
+    assert.throws(() => store.grant(itemUser, itemUser, itemRequest, catalog));
+    assert.throws(() => store.grant(itemUser, admin, { ...itemRequest, itemId: 'missing' }, catalog));
+    assert.throws(() => store.grant(itemUser, admin, { ...itemRequest, operation: 'remove' }, catalog));
+    assert.throws(() => store.grant(itemUser, admin, { ...itemRequest, scope: 'room' }, catalog));
+    store.grant(itemUser, admin, itemRequest, catalog);
+    store.grant(itemUser, admin, itemRequest, catalog);
+    assert.equal(store.snapshot(itemUser, catalog).quantities[itemId], 1);
+    assert.equal(store.snapshot(itemUser, catalog).adminGifts[0].itemId, itemId);
+    const reloadedItems = new Inventories(directory);
+    reloadedItems.grant(itemUser, admin, itemRequest, catalog);
+    assert.equal(reloadedItems.snapshot(itemUser, catalog).quantities[itemId], 1);
+    for (let i = 2; i <= 20; i++) reloadedItems.grant(itemUser, admin, { ...itemRequest, id: `item-gift-${i}` }, catalog);
+    assert.throws(() => reloadedItems.grant(itemUser, admin, { ...itemRequest, id: 'item-gift-overflow' }, catalog));
+    assert.equal(reloadedItems.snapshot(itemUser, catalog).quantities[itemId], 20);
+    const adminBefore = reloadedItems.snapshot(admin, catalog);
+    reloadedItems.grant(admin, admin, itemRequest, catalog);
+    assert.deepEqual(reloadedItems.snapshot(admin, catalog).quantities, adminBefore.quantities);
+    console.log('PASS: item gifts, authorization, valid catalog items, persistence, duplicate protection and quantity cap');
     console.log('PASS: silent admin deductions, authorization, zero floor, rank recalculation, durable deduplication and rollback');
     console.log('PASS: admin grants, validation, duplicate protection after acknowledgement, offline notices, progression, persistence and atomic rollback');
     console.log('PASS: combined gifts, unique room members, persisted recipient list, late joiners and partial batch retries');

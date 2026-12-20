@@ -65,6 +65,13 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.deepEqual(await request(admin, 'staff:recentRegistrations', {}), {
         ok: true, usernames: ['TargetTest', 'ReporterTest', 'ModeratorTest', 'Koko']
     });
+    const itemGift = { id: 'network-item-gift', scope: 'player', username: 'TargetTest', kind: 'item', itemId: 'body-color/blue', amount: 1 };
+    assert.equal((await request(reporter, 'admin:grant', itemGift)).ok, false);
+    assert.equal((await request(admin, 'admin:grant', itemGift)).gift.itemId, itemGift.itemId);
+    assert.equal((await request(admin, 'admin:grant', itemGift)).ok, true);
+    const giftedAccount = await request(account, 'auth:resume', targetAuth.token);
+    assert.equal(giftedAccount.inventory.quantities[itemGift.itemId], 1);
+    assert.equal(giftedAccount.inventory.adminGifts[0].itemId, itemGift.itemId);
     assert.equal((await request(reporter, 'staff:sanction', action)).ok, false);
     assert.equal((await request(reporter, 'staff:role', { username: 'ModeratorTest', enabled: true })).ok, false);
     const promoted = event(mod, 'roleUpdated');

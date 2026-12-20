@@ -404,7 +404,9 @@ class Inventories {
         if (!request || typeof request.id !== 'string' || !/^[a-zA-Z0-9_-]{8,80}$/.test(request.id)
             || !['add', 'remove'].includes(request.operation ?? 'add')
             || (request.operation === 'remove' && request.scope === 'room')
-            || !['currency', 'rankingPoints', 'both', 'superCoins'].includes(request.kind)
+            || !['currency', 'rankingPoints', 'both', 'superCoins', 'item'].includes(request.kind)
+            || (request.kind === 'item' && ((request.operation ?? 'add') !== 'add'
+                || request.scope === 'room' || request.amount !== 1 || typeof request.itemId !== 'string'))
             || !Number.isSafeInteger(request.amount) || request.amount < 1 || request.amount > 1000000
             || (request.kind === 'both' && (!Number.isSafeInteger(request.rankingAmount)
                 || request.rankingAmount < 1 || request.rankingAmount > 1000000))) {
@@ -412,7 +414,7 @@ class Inventories {
         }
     }
 
-    grant(user, sender, request) {
+    grant(user, sender, request, catalog) {
         this.validateGrant(sender, request);
         const operation = request.operation ?? 'add';
         const rankingAmount = request.kind === 'both' ? request.rankingAmount : 0;
@@ -421,8 +423,17 @@ class Inventories {
         const previous = history.find(gift => gift.id === request.id && gift.senderId === sender.id);
         if (previous) {
             if ((previous.operation ?? 'add') !== operation || previous.kind !== request.kind || previous.amount !== request.amount
-                || (previous.rankingAmount || 0) !== rankingAmount) throw new InventoryError('מזהה הבקשה כבר שימש למתנה אחרת.');
+                || (previous.rankingAmount || 0) !== rankingAmount
+                || previous.itemId !== request.itemId) throw new InventoryError('מזהה הבקשה כבר שימש למתנה אחרת.');
             return previous;
+        }
+        if (request.kind === 'item') {
+            if (!catalog?.items.some(item => item.id === request.itemId)) throw new InventoryError('הפריט לא נמצא.');
+            const gift = { id: request.id, senderId: sender.id, senderName: sender.username,
+                kind: 'item', itemId: request.itemId, amount: 1, operation: 'add', createdAt: Date.now(), acknowledged: false };
+            const items = user.isAdmin ? {} : this.addItem(profile, request.itemId);
+            this.persist(user, { ...profile, ...items, adminGrants: [...history, gift], revision: (profile.revision || 0) + 1 });
+            return gift;
         }
         const money = ['currency', 'both'].includes(request.kind) ? request.amount : 0;
         const superAmount = request.kind === 'superCoins' ? request.amount : 0;
