@@ -219,6 +219,10 @@ io.on('connection', (socket) => {
         moderators: actor.isAdmin ? [...accounts.users.values()].map(user => accounts.findUser(user.username))
             .filter(user => user.isModerator).map(user => user.username) : [] })));
     socket.on('staff:chatlog', staffRequest((actor, request) => staffLog.list(actor, request?.before)));
+    socket.on('staff:recentRegistrations', staffRequest(actor => {
+        if (!staff(actor)) throw Error('הפעולה זמינה לצוות בלבד.');
+        return { usernames: accounts.recentRegistrations() };
+    }));
     socket.on('staff:resolve', staffRequest((actor, request) => {
         moderation.resolve(actor, request?.id); notifyStaff(); return {};
     }));

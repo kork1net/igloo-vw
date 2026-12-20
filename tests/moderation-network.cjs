@@ -5,6 +5,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { io: connect } = require('socket.io-client');
+const { Accounts } = require('../server/accounts.cjs');
+const registrationFixture = { users: new Map(Array.from({ length: 25 }, (_, index) =>
+    [String(index), { username: `Player${index}`, hash: 'private', salt: 'private' }])) };
+assert.deepEqual(Accounts.prototype.recentRegistrations.call(registrationFixture),
+    Array.from({ length: 20 }, (_, index) => `Player${24 - index}`));
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'vw-staff-network-'));
 Object.assign(process.env, { NODE_ENV: 'test', VW_DATA_DIR: path.join(directory, 'data'), VW_PORT: '0' });
 const { io } = require('../server/index.cjs');
@@ -56,6 +61,10 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     let target = client({ token: targetAuth.token, room: 'Game' }); await event(target, 'currentPlayers');
     const action = { username: 'TargetTest', action: 'mute', minutes: 5, reason: 'flood' };
     assert.equal((await request(reporter, 'staff:inbox', {})).ok, false);
+    assert.equal((await request(reporter, 'staff:recentRegistrations', {})).ok, false);
+    assert.deepEqual(await request(admin, 'staff:recentRegistrations', {}), {
+        ok: true, usernames: ['TargetTest', 'ReporterTest', 'ModeratorTest', 'Koko']
+    });
     assert.equal((await request(reporter, 'staff:sanction', action)).ok, false);
     assert.equal((await request(reporter, 'staff:role', { username: 'ModeratorTest', enabled: true })).ok, false);
     const promoted = event(mod, 'roleUpdated');
@@ -65,6 +74,8 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.equal(role.inventory.unlimitedItems, false); assert.equal(role.inventory.level, 1);
     assert.deepEqual(role.inventory.items, ['body-color/white']);
     assert.equal(role.inventory.quests['leo-welcome'].started, false);
+    assert.deepEqual((await request(mod, 'staff:recentRegistrations', {})).usernames,
+        ['TargetTest', 'ReporterTest', 'ModeratorTest', 'Koko']);
     mod.disconnect();
     mod = client({ token: modAuth.token, room: 'Game' });
     const modPlayers = await event(mod, 'currentPlayers');

@@ -158,6 +158,11 @@ class Accounts {
         }
     }
 
+    recentRegistrations() {
+        // Accounts are persisted in registration order; profile updates retain it.
+        return [...this.users.values()].slice(-20).reverse().map(user => user.username);
+    }
+
     findUser(username) {
         if (typeof username !== 'string') return null;
         const user = this.users.get(username.normalize('NFKC').trim().toLowerCase());

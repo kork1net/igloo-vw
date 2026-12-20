@@ -172,6 +172,7 @@ export function openStaffInbox(scene) {
         reportsSection.append(reports);
         const logs = section('יומנים ופעילות', true);
         logs.append(button('יומן צ׳אט וכניסות', () => openStaffChatlog(scene)));
+        logs.append(button('20 הנרשמים האחרונים', () => openRecentRegistrations(scene)));
         const history = document.createElement('details'); history.append(text('summary', 'פעולות צוות אחרונות'));
         const names = { mute: 'השתקה', unmute: 'ביטול השתקה', ban: 'הרחקה', unban: 'ביטול הרחקה', ipban: 'BAN-IP', ipunban: 'ביטול BAN-IP' };
         for (const action of current.actions) history.append(text('p', action.action === 'announcement'
@@ -179,6 +180,18 @@ export function openStaffInbox(scene) {
             : `${action.actor} - ${action.action === 'deleteReport' ? 'מחיקת דיווח' : names[action.action]} - ${action.target}: ${action.reason}`));
         logs.append(history);
     };
+    refresh();
+}
+
+function openRecentRegistrations(scene) {
+    if (scene.recentRegistrationsModal) return;
+    const view = panel(scene, '20 הנרשמים האחרונים', 'recentRegistrationsModal');
+    const entries = document.createElement('ol'); entries.className = 'staff-chatlog-entries';
+    const refresh = () => view.request('staff:recentRegistrations', {}, result => {
+        entries.replaceChildren(...result.usernames.map(username => text('li', username)));
+        if (!result.usernames.length) entries.append(text('li', 'אין עדיין משתמשים רשומים.'));
+    });
+    view.body.append(text('p', 'מההרשמה החדשה ביותר לישנה ביותר'), button('רענון', refresh), entries);
     refresh();
 }
 
