@@ -16,7 +16,11 @@ export function addSuperCoinEffect(scene, panel, icon) {
     const pulse = scene.tweens.add({ targets: icon,
         scaleX: icon.scaleX * 1.15, scaleY: icon.scaleY * 1.15,
         duration: 1000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    let disposed = false;
     const update = time => {
+        // An update emission can already contain this listener when closing
+        // the window destroys its texture earlier in the same frame.
+        if (disposed || !panel.scene || !icon.scene || panel.windowClosing) return;
         sparkles.clear();
         halo.clear();
         const breath = (Math.sin(time / 420) + 1) / 2;
@@ -67,11 +71,18 @@ export function addSuperCoinEffect(scene, panel, icon) {
         }
     };
     scene.events.on('update', update);
-    sparkles.once('destroy', () => {
+    const cleanup = () => {
+        if (disposed) return;
+        disposed = true;
         scene.events.off('update', update);
         pulse.stop();
-        halo.destroy();
-        shine.destroy();
+    };
+    // Let the container destroy its own children without removing siblings
+    // from the child list while Phaser is iterating over it.
+    panel.once('destroy', cleanup);
+    sparkles.once('destroy', cleanup);
+    shine.once('destroy', () => {
+        cleanup();
         scene.textures.remove(shineKey);
     });
 }

@@ -365,7 +365,7 @@ export class BaseRoom extends Scene {
     createChat() {
         const { width, height } = this.scale;
 
-        const barY = height - 47;
+        const barY = height - 43;
         const barWidth = Math.min(width - 80, 650);
         const inputWidth = barWidth - 310;
         const inputHeight = 38;
@@ -395,7 +395,7 @@ export class BaseRoom extends Scene {
 
         // Keep every frame edge on the SVG's four-pixel grid, including at
         // half-size display scales, so opposite borders rasterize equally.
-        const panelHeight = 76;
+        const panelHeight = 72;
         const panelY = Math.round((barY - panelHeight / 2) / 4) * 4 + panelHeight / 2;
         const addBarPanel = (x, panelWidth) => this.add.nineslice(x, panelY, 'chat-bar-frame', undefined,
             panelWidth, panelHeight, 12, 12, 12, 12)
@@ -624,9 +624,9 @@ export class BaseRoom extends Scene {
                 if (this.sys.isActive()) this.showItemNotice(error.message);
             });
         });
-        const report = add(this.add.image(centerX - 162, centerY + 183, 'report-button')
+        const report = add(this.add.image(centerX - 170, centerY - 199, 'report-button')
             .setInteractive({ useHandCursor: true, pixelPerfect: true, alphaTolerance: 1 }));
-        report.setScale(74 / report.height);
+        report.setScale(48 / report.height);
         this.addButtonHover(report);
         this.addButtonTooltip(report, 'דיווח');
         report.on('pointerdown', (pointer, localX, localY, event) => {

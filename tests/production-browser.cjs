@@ -307,6 +307,24 @@ const peers = [];
         form.requestSubmit();
     `);
     await until('!!document.querySelector(".game-chat-input")');
+    if (process.argv.includes('--exclusive-close')) {
+        await sleep(600);
+        await evaluate(`window.releaseErrorStacks=[];addEventListener('error', e=>releaseErrorStacks.push(e.error?.stack||e.message));`);
+        for (const delay of Array.from({length: 20}, (_, i) => [0, 50, 200, 450, 800][i % 5])) {
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.openShopCatalog('exclusive')`);
+            await sleep(delay);
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.toggleInventory()`);
+            await sleep(600);
+            const state = await evaluate(`(() => {const scene=document.querySelector('.game-chat-input').phaser.scene;
+                return {panels:scene.children.list.filter(o=>o.windowOverlay).map(o=>({y:o.y,closing:o.windowClosing,active:o.active,children:o.list.length})),
+                    errors:releaseErrors,stacks:releaseErrorStacks,inventory:!!scene.inventoryWindow,input:scene.input.enabled};})()`);
+            assert.deepEqual(state.panels, []);
+            assert.equal(state.inventory, false); assert.equal(state.input,true);
+            assert.deepEqual(state.errors, [], JSON.stringify(state.stacks));
+        }
+        console.log('PASS: 20 exclusive-shop closes during and after opening leave no modal overlays, blocked input or effect errors');
+        await send('Browser.close').catch(() => {}); return;
+    }
     if (process.argv.includes('--trade-layout')) {
         const { io: connect } = require('socket.io-client');
         const connectPeer = async auth => {
@@ -349,6 +367,20 @@ const peers = [];
     }
     if (process.argv.includes('--chat-focus')) {
         await sleep(1600);
+        const alignment = await evaluate(`(() => {
+            const input=document.querySelector('.game-chat-input'), scene=input.phaser.scene;
+            const canvas=document.querySelector('#game-container > canvas').getBoundingClientRect(), r=input.getBoundingClientRect();
+            const panels=scene.children.list.filter(o=>o.texture?.key==='chat-bar-frame');
+            const buttons=['inv-button','emoji-button','quest-button','settings-button'].map(key=>scene.children.list.find(o=>o.texture?.key===key));
+            const send=scene.children.list.find(o=>o.texture?.key==='send-button');
+            return {inputCenterY:((r.top+r.bottom)/2-canvas.top)*720/canvas.height,
+                contentCenterX:(send.x-send.displayWidth/2+(r.right-canvas.left)*1280/canvas.width)/2,
+                chatX:panels[0].x, y:panels[0].y, controlsX:panels[1].x, buttons:buttons.map(o=>({x:o.x,y:o.y}))};
+        })()`);
+        assert(Math.abs(alignment.inputCenterY-alignment.y)<1);
+        assert(Math.abs(alignment.contentCenterX-alignment.chatX)<=1);
+        assert.equal((alignment.buttons[0].x+alignment.buttons[3].x)/2, alignment.controlsX);
+        alignment.buttons.forEach(button=>assert.equal(button.y,alignment.y));
         await evaluate('document.querySelector(".game-chat-input").focus()');
         for (const message of ['hello first', 'hello again']) {
             await evaluate(`(() => { const input = document.querySelector('.game-chat-input'); input.value = ${JSON.stringify(message)};
@@ -359,7 +391,7 @@ const peers = [];
         }
         await evaluate('document.querySelector(".game-chat-input").value = "hello send button"');
         const position = await evaluate(`(() => { const r = document.querySelector('#game-container > canvas').getBoundingClientRect();
-            return { x: r.left + 356 * r.width / 1280, y: r.top + 673 * r.height / 720 }; })()`);
+            return { x: r.left + 356 * r.width / 1280, y: r.top + 676 * r.height / 720 }; })()`);
         await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...position, button: 'left', clickCount: 1 });
         await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...position, button: 'left', clickCount: 1 });
         await until('document.querySelector(".game-chat-input").value === ""');
