@@ -307,6 +307,46 @@ const peers = [];
         form.requestSubmit();
     `);
     await until('!!document.querySelector(".game-chat-input")');
+    if (process.argv.includes('--trade-layout')) {
+        const { io: connect } = require('socket.io-client');
+        const connectPeer = async auth => {
+            const peer = connect(origin, { auth, transports: ['websocket'], reconnection: false });
+            peers.push(peer);
+            await new Promise(resolve => peer.once(auth.account ? 'connect' : 'currentPlayers', resolve));
+            return peer;
+        };
+        const request = (peer, name, data) => new Promise((resolve, reject) =>
+            peer.timeout(4000).emit(name, data, (error, value) => error ? reject(error) : resolve(value)));
+        const accountPeer = await connectPeer({ account: true });
+        const auth = await request(accountPeer, 'auth:register', { username: 'TradePeer', password: 'browser-peer-password' });
+        const peer = await connectPeer({ token: auth.token, room: 'Game' });
+        const targetId = await evaluate('document.querySelector(".game-chat-input").phaser.scene.multiplayer.socket.id');
+        assert.equal((await request(peer, 'trade:request', { targetId })).ok, true);
+        await until('!!document.querySelector(".trade-request-actions")');
+        await evaluate('document.querySelector("[data-quest-action=trade-accept]").click()');
+        await until('!!document.querySelector(".trade-inventory")');
+        // Populate the visual fixture with many items to exercise scrolling.
+        await evaluate(`(() => {const w=document.querySelector('.game-chat-input').phaser.scene.tradeWindow;
+            w.state.unlimitedItems=true;w.render();})()`);
+        for (const [width, height] of [[1280, 900], [1366, 768], [1100, 620], [900, 560]]) {
+            await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+            await sleep(700);
+            const layout = await evaluate(`(() => {
+                const inventory=document.querySelector('.trade-inventory'), slot=inventory.querySelector('.trade-slot');
+                inventory.scrollTop=0;
+                const rect=e=>{const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,height:r.height};};
+                return {inventory:rect(inventory),slot:rect(slot),chat:rect(document.querySelector('.trade-chat')),
+                    dialogue:rect(document.querySelector('.trade-dialogue')),scrollable:inventory.scrollHeight>inventory.clientHeight};
+            })()`);
+            assert(layout.slot.bottom <= layout.inventory.bottom + 1, `Items clipped at ${width}x${height}: ${JSON.stringify(layout)}`);
+            assert(layout.inventory.bottom <= layout.chat.top + 1, 'Chat must not cover the item list');
+            assert(layout.dialogue.top >= 0 && layout.dialogue.bottom <= height, 'Trade dialogue fits the viewport');
+            assert(layout.scrollable, 'Additional item rows remain scrollable');
+            console.log(`PASS: trade inventory and chat fit at ${width}x${height}`);
+        }
+        assert.deepEqual(await evaluate('releaseErrors'), []);
+        await send('Browser.close').catch(() => {}); return;
+    }
     if (process.argv.includes('--chat-focus')) {
         await sleep(1600);
         await evaluate('document.querySelector(".game-chat-input").focus()');

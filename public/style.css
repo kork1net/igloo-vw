@@ -769,7 +769,9 @@ body:has(#game-container:fullscreen) > .world-site-navigation { display: none; }
 .trade-chat-form input { flex: 1; min-width: 0; padding: 9px 12px; border: 2px solid #91b6ce; background: #f3faff; color: #17324d; font: 16px Rubik, Arial, sans-serif; }
 .trade-chat-form button { padding: 8px 18px; border: 2px solid #7199bd; background: #d7eaf6; color: #244d70; font: 500 16px Rubik, Arial, sans-serif; }
 .trade-dialogue .trade-chat-form button:hover { scale: 1; background: #c7e2f3; }
-.trade-screen:not(.trade-request-screen) .trade-dialogue { height: min(640px, 100%); }
+.trade-screen:not(.trade-request-screen) .trade-dialogue {
+    width: 980px; height: 640px; max-width: none; max-height: none; flex-shrink: 0;
+}
 .trade-screen:not(.trade-request-screen) .trade-dialogue > .window-content {
     display: flex; flex-direction: column; flex: 1; overflow: hidden;
 }
@@ -777,7 +779,7 @@ body:has(#game-container:fullscreen) > .world-site-navigation { display: none; }
     flex-shrink: 0; padding-bottom: 8px; border-bottom: 2px solid #bdd6e7; font-size: 24px;
 }
 .trade-screen:not(.trade-request-screen) .trade-content {
-    display: grid; grid-template-rows: auto auto minmax(0, 1fr); flex: 1; min-height: 0;
+    display: grid; grid-template-rows: auto auto minmax(84px, 1fr); flex: 1; min-height: 0;
 }
 .trade-screen:not(.trade-request-screen) .trade-inventory { min-height: 0; max-height: none; align-content: start; }
 .trade-side { background: linear-gradient(#f3faff, #e4eff7); }
@@ -800,6 +802,7 @@ body:has(#game-container:fullscreen) > .world-site-navigation { display: none; }
 @media (max-width: 800px) {
     .trade-sides { grid-template-columns: 1fr; }
 }
+.trade-screen:not(.trade-request-screen) .trade-sides { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .quest-prize strong { font-size: 28px; }
 #game-container .quest-prize canvas { width: 96px; height: 96px; image-rendering: pixelated; }
 .quest-reward-actions { display: flex; justify-content: center; padding-top: 12px; }

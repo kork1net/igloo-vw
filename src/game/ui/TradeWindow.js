@@ -35,6 +35,7 @@ export function receiveTradeState(scene, state) {
     let busy = false, category = 'all';
     const inventoryScroll = new Map();
     let cleanupChat = () => {};
+    let cleanupLayout = () => {};
     const bubbles = new Map(), bubbleTimers = new Map();
     const refreshBubbles = () => {
         for (const avatar of overlay.querySelectorAll('[data-trade-speaker]')) {
@@ -56,6 +57,7 @@ export function receiveTradeState(scene, state) {
         scene.tradeWindow = null;
         scene.events.off('shutdown', shutdown);
         cleanupChat();
+        cleanupLayout();
         closeModal(animate);
     } };
     scene.tradeWindow = window;
@@ -219,6 +221,21 @@ export function receiveTradeState(scene, state) {
         inventory.scrollTop = inventoryScroll.get(category) || 0;
     }
     render();
+    if (state.phase !== 'pending') {
+        const dialog = overlay.querySelector('.trade-dialogue');
+        const fit = () => {
+            const style = getComputedStyle(overlay);
+            const width = overlay.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+            const height = overlay.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+            // Scale the complete layout, rather than squeezing the inventory
+            // down to a partial row when browser chrome reduces available height.
+            dialog.style.zoom = String(Math.min(1, Math.max(1, width) / 980, Math.max(1, height) / 640));
+        };
+        const observer = new ResizeObserver(fit);
+        observer.observe(overlay);
+        cleanupLayout = () => observer.disconnect();
+        fit();
+    }
 }
 
 function mountRequest(overlay, dismiss) {
