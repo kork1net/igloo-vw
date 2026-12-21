@@ -209,7 +209,7 @@ const peers = [];
     assert.equal(await evaluate('document.querySelectorAll(".main-menu-shop-package").length'), 3);
     const largePackageLayout = await evaluate(`(() => {
         const card = document.querySelector('.main-menu-shop-package[data-package="large"]').getBoundingClientRect();
-        const element = document.querySelector('.super-coin-mountain img');
+        const element = document.querySelector('.main-menu-shop .super-coin-bag img');
         const image = element.getBoundingClientRect();
         const canvas = document.createElement('canvas'); canvas.width = element.naturalWidth; canvas.height = element.naturalHeight;
         const ctx = canvas.getContext('2d'); ctx.drawImage(element, 0, 0);
@@ -218,12 +218,32 @@ const peers = [];
         for (let y = 0; y < canvas.height; y++) for (let x = 0; x < canvas.width; x++) {
             if (pixels[(y * canvas.width + x) * 4 + 3] > 8) { left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y); }
         }
-        const holder = document.querySelector('.super-coin-mountain').getBoundingClientRect();
+        const holder = document.querySelector('.main-menu-shop .super-coin-bag').getBoundingClientRect();
         return { card: { x: card.x, width: card.width }, image: { x: image.x, width: image.width }, holder: { x: holder.x, width: holder.width },
             artworkOffset: image.left + (left + right + 1) / 2 * image.width / canvas.width - card.left - card.width / 2,
             offset: image.left + image.width / 2 - card.left - card.width / 2 };
     })()`);
     assert.ok(Math.abs(largePackageLayout.artworkOffset) < 1, 'Visible artwork must be horizontally centered in its card');
+    const packageLayout = await evaluate(`(() => {
+        const cards=[...document.querySelectorAll('.main-menu-shop-package')];
+        const page=document.querySelector('.site-page-content');
+        return {prices:cards.map(c=>c.querySelector('.main-menu-shop-price').getBoundingClientRect().top),
+            buttons:cards.map(c=>c.querySelector('button').getBoundingClientRect().top),
+            images:cards.map(c=>c.querySelector('img').getAttribute('src')),
+            horizontal:page.scrollWidth>page.clientWidth};})()`);
+    assert(Math.max(...packageLayout.prices)-Math.min(...packageLayout.prices)<1);
+    assert(Math.max(...packageLayout.buttons)-Math.min(...packageLayout.buttons)<1);
+    assert.equal(packageLayout.images[1], 'assets/ui/MiddlePack.png');
+    assert.equal(packageLayout.images[2], 'assets/ui/bag-of-supercoins.png');
+    assert.equal(packageLayout.horizontal, false);
+    for (const [width, height] of [[900, 560], [420, 740], [1280, 900]]) {
+        await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+        await sleep(250);
+        const overflow = await evaluate(`(() => {const p=document.querySelector('.site-page-content');
+            p.scrollLeft=999;return {overflow:p.scrollWidth>p.clientWidth,left:p.scrollLeft};})()`);
+        assert.equal(overflow.overflow, false, `Store must not overflow horizontally at ${width}x${height}`);
+        assert.equal(overflow.left, 0);
+    }
     assert.equal(await evaluate('document.querySelectorAll(".main-menu-shop-package button:disabled").length'), 3);
     assert.ok(await evaluate('document.querySelector(".main-menu-shop-notice").textContent.includes("אינה זמינה")'));
     assert.equal(await evaluate('document.querySelectorAll(".main-menu-shop input").length'), 0);

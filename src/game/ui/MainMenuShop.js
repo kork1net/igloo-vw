@@ -10,7 +10,7 @@ export function createMainMenuShop() {
     dialog.setAttribute('role', 'tabpanel');
     dialog.setAttribute('aria-labelledby', 'main-menu-shop-title');
     dialog.innerHTML = `<header>
-        <div><span class="main-menu-shop-eyebrow">איגלו</span><h2 id="main-menu-shop-title">חנות המשחק</h2></div>
+        <div><h2 id="main-menu-shop-title">חנות המשחק</h2></div>
         </header>
         <p class="main-menu-shop-intro">סופר קוינס לפריטים מיוחדים בחנות האקסקלוסיבית</p>
         <p class="main-menu-shop-notice" role="status">החנות בהכנה - רכישה בכסף אמיתי עדיין אינה זמינה. המחירים להמחשה ועשויים להשתנות.</p>
@@ -31,21 +31,21 @@ export function createMainMenuShop() {
         const coins = document.createElement('div'); coins.className = 'main-menu-shop-coins';
         const icon = createCoinIcon(78, 'superCoins');
         if (pack.id === 'medium') {
+            icon.classList.add('super-coin-middle');
+            icon.style.width = '142px'; icon.style.height = 'auto'; icon.style.aspectRatio = '116 / 95';
+            const image = icon.querySelector('img');
+            image.src = 'assets/ui/MiddlePack.png';
+            image.alt = 'שק סופר קוינס';
+            image.width = 116; image.height = 95;
+        }
+        if (pack.id === 'large') {
             icon.classList.add('super-coin-bag');
-            icon.style.width = '130px'; icon.style.height = '110px';
+            icon.style.width = '148px'; icon.style.height = 'auto';
+            icon.style.maxWidth = '100%'; icon.style.aspectRatio = '91 / 77';
             const image = icon.querySelector('img');
             image.src = 'assets/ui/bag-of-supercoins.png';
             image.alt = 'שק סופר קוינס';
             image.width = 91; image.height = 77;
-        }
-        if (pack.id === 'large') {
-            icon.classList.add('super-coin-mountain');
-            icon.style.width = '200px'; icon.style.height = 'auto';
-            icon.style.maxWidth = '100%'; icon.style.aspectRatio = '183 / 111';
-            const image = icon.querySelector('img');
-            image.src = 'assets/ui/mountainSuperCoins.png';
-            image.alt = 'הר סופר קוינס';
-            image.width = 183; image.height = 111;
         }
         coins.append(icon);
         card.dataset.package = pack.id;
