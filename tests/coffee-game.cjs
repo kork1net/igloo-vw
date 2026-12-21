@@ -30,8 +30,17 @@ assert.equal(round.snapshot().phase, 'prepare');
 assert.equal(round.snapshot().tickets.length, 1);
 assert.equal(round.difficulty(0).lifetime, 15000);
 assert.equal(round.difficulty(10000).capacity, 2);
-assert.equal(round.difficulty(60000).interval, 1200);
-assert.equal(round.difficulty(70000).lifetime, 5500);
+assert.equal(round.difficulty(60000).interval, 2600);
+assert.equal(round.difficulty(70000).lifetime, 9500);
+let humanTime = 0;
+const humanRound = new CoffeeRound('human-paced', () => humanTime, () => 0);
+for (let order = 0; order < 30; order++) {
+    humanTime += 700;
+    const ticket = humanRound.snapshot().tickets.toSorted((a, b) => a.expiresAt - b.expiresAt)[0];
+    for (const ingredient of ticket.recipe) { humanTime += 350; humanRound.choose(ingredient); }
+}
+assert.equal(humanRound.orders, 30, 'A readable human-paced sequence remains achievable after order 15');
+assert.equal(humanRound.lives, 3);
 const recipePressure = new CoffeeRound('difficulty-test', () => 0, () => 0);
 for (let order = 0; order < 6; order++) for (const ingredient of [...recipePressure.tickets[0].recipe]) recipePressure.choose(ingredient);
 assert.equal(recipePressure.tickets[0].recipe.length, 5, 'Five-ingredient orders arrive after six successful orders');
@@ -54,11 +63,11 @@ now = 3600000;
 assert.equal(round.snapshot().phase, 'finished', 'Background time still expires orders');
 assert.equal(round.lives, 0); assert.equal(round.score, 40);
 assert.deepEqual(coffeeRewards(0, 0), { coins: 0, rankingPoints: 0 });
-assert.deepEqual(coffeeRewards(300, 8), { coins: 2, rankingPoints: 4 });
-assert.deepEqual(coffeeRewards(300, 8, 60000), { coins: 3, rankingPoints: 6 });
-assert.deepEqual(coffeeRewards(300, 8, 120000), { coins: 4, rankingPoints: 8 });
-assert.deepEqual(coffeeRewards(300, 8, 240000), { coins: 6, rankingPoints: 12 });
-assert.deepEqual(coffeeRewards(300, 8, 3600000), { coins: 6, rankingPoints: 12 });
+assert.deepEqual(coffeeRewards(300, 8), { coins: 4, rankingPoints: 8 });
+assert.deepEqual(coffeeRewards(300, 8, 60000), { coins: 6, rankingPoints: 12 });
+assert.deepEqual(coffeeRewards(300, 8, 120000), { coins: 8, rankingPoints: 16 });
+assert.deepEqual(coffeeRewards(300, 8, 240000), { coins: 12, rankingPoints: 24 });
+assert.deepEqual(coffeeRewards(300, 8, 3600000), { coins: 12, rankingPoints: 24 });
 assert.deepEqual(coffeeRewards(0, 0, 120000), { coins: 0, rankingPoints: 0 });
 assert.ok(round.finishedAt < now, 'A background tab stops earning survival time at the actual loss');
 const lostAt = round.finishedAt;

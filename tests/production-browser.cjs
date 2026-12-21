@@ -20,6 +20,23 @@ const peers = [];
     Object.assign(process.env, { NODE_ENV: 'production', VW_DATA_DIR: path.join(directory, 'data'),
         VW_PORT: String(port), VW_PUBLIC_URL: origin, VW_ADMIN_IDS: '' });
     const activationSecret = randomBytes(24).toString('hex');
+    let snowElapsed = 0;
+    if (process.argv.includes('--snow-rank-up')) {
+        const { Inventories } = require('../server/inventory.cjs');
+        const newProfile = Inventories.prototype.newProfile;
+        Inventories.prototype.newProfile = function (user) {
+            const profile = newProfile.call(this, user);
+            return user.username === 'ReleaseTest' ? { ...profile, rankingPoints: 259 } : profile;
+        };
+        const { SnowGames } = require('../server/snow-game.cjs');
+        const start = SnowGames.prototype.start;
+        SnowGames.prototype.start = function (...args) {
+            const round = start.apply(this, args);
+            round.clock = () => round.startedAt + snowElapsed;
+            round.flakes = [{ id: 0, type: 'snow', x: round.x, at: 0, speed: 200, resolved: false }];
+            return round;
+        };
+    }
     if (process.argv.includes('--admin-activation') || process.argv.includes('--moderation') || process.argv.includes('--beta-whitelist')) Object.assign(process.env, {
         VW_BOOTSTRAP_ADMIN_USERNAME: 'ReleaseTest', VW_BOOTSTRAP_ADMIN_SECRET: activationSecret
     });
@@ -330,6 +347,33 @@ const peers = [];
         form.requestSubmit();
     `);
     await until('!!document.querySelector(".game-chat-input")');
+    if (process.argv.includes('--snow-rank-up')) {
+        await sleep(600);
+        assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').level`), 2);
+        await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+            s.snowGameEntry.list.find(o=>o.texture?.key==='snow-game-snowman').emit('pointerdown',{},0,0,{stopPropagation(){}});})()`);
+        await until('!!document.querySelector(".snow-start")');
+        await evaluate(`document.querySelector('.snow-start').click()`);
+        await until(`document.querySelector('.snow-start').hidden`);
+        if (process.argv.includes('--pending-invitation')) {
+            await evaluate(`(() => {const n=document.createElement('div');n.className='resident-screen trade-request-screen';
+                n.dataset.testInvitation='true';document.getElementById('game-container').append(n);})()`);
+        }
+        snowElapsed = process.argv.includes('--natural-snow') ? require('../shared/snow-catch.json').duration : 2500;
+        await sleep(400);
+        if (!process.argv.includes('--natural-snow')) await evaluate(`document.querySelector('.snow-catch-dialogue .resident-close').click()`);
+        await until(`!document.querySelector('.snow-finish').hidden`);
+        assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').level`), 3);
+        assert.equal(await evaluate(`!!document.querySelector('.rank-up-screen')`), false, 'Celebration waits for results to close');
+        await evaluate(`document.querySelector('.snow-finish').click()`);
+        await until(`!!document.querySelector('.rank-up-screen')`);
+        assert.equal(await evaluate(`document.querySelector('.rank-up-caption').textContent`), 'מדרגה 2 לדרגה 3');
+        await evaluate(`document.querySelector('[data-quest-action=rank-up-done]').click()`);
+        await until(`!document.querySelector('.rank-up-screen')`);
+        assert.deepEqual(await evaluate('releaseErrors'), []);
+        console.log('PASS: real snow reward advances rank 2 to 3, defers through results and celebrates after close');
+        await send('Browser.close').catch(() => {}); return;
+    }
     if (process.argv.includes('--rank-up')) {
         await sleep(600);
         await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;

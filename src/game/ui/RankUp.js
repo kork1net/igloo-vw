@@ -24,7 +24,7 @@ export function showNextRankUp(scene) {
     if (queue[0].userId !== userId) { scene.registry.set('rankUpQueue', []); return; }
     if (!scene.sys.isActive() || !scene.multiplayer?.socket?.connected || !scene.input.enabled
         || hasOpenMinigame(scene) || scene.rankUpModal || scene.inventoryWindow || scene.playerCard
-        || scene.activeResident || document.querySelector('.resident-screen')) return;
+        || scene.activeResident || document.querySelector('.resident-screen:not(.trade-request-screen)')) return;
     const entry = queue[0];
     const overlay = document.createElement('div');
     overlay.className = 'resident-screen rank-up-screen'; overlay.dir = 'rtl';

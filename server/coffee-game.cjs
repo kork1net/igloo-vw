@@ -4,8 +4,8 @@ const config = require('../shared/coffee-memory.json');
 function coffeeRewards(score, orders, elapsed = 0) {
     const multiplier = Math.min(3, 1 + Math.floor(Math.max(0, elapsed) / 30000) * 0.25);
     return orders > 0 ? {
-        coins: Math.floor((1 + Math.floor(score / 170)) * multiplier),
-        rankingPoints: Math.floor((1 + Math.floor(score / 100)) * multiplier)
+        coins: 2 * Math.floor((1 + Math.floor(score / 170)) * multiplier),
+        rankingPoints: 2 * Math.floor((1 + Math.floor(score / 100)) * multiplier)
     }
         : { coins: 0, rankingPoints: 0 };
 }
@@ -21,8 +21,8 @@ class CoffeeRound {
     difficulty(at) {
         const level = Math.floor(Math.max(0, at - this.startedAt) / config.difficultyStep);
         return { capacity: Math.min(config.maxTickets, 1 + level),
-            interval: Math.max(config.minArrivalInterval, config.arrivalInterval - level * 800),
-            lifetime: Math.max(config.minOrderTime, config.orderTime - level * 1500) };
+            interval: Math.max(config.minArrivalInterval, config.arrivalInterval - level * 450),
+            lifetime: Math.max(config.minOrderTime, config.orderTime - level * 800) };
     }
     spawn(at) {
         const difficulty = this.difficulty(at);
