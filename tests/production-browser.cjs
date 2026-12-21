@@ -307,6 +307,46 @@ const peers = [];
         form.requestSubmit();
     `);
     await until('!!document.querySelector(".game-chat-input")');
+    if (process.argv.includes('--rank-up')) {
+        await sleep(600);
+        await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+            window.rankUpSounds=0; const play=s.sound.play;
+            s.sound.play=function(key,...args){if(key==='levelup-sfx')window.rankUpSounds++;return play.call(this,key,...args);};
+            if(!s.cache.audio.exists('levelup-sfx'))throw Error('Missing rank-up sound');})()`);
+        await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+            s.snowGame={};s.multiplayer.applyInventory({...s.registry.get('inventory'),level:2,rankingPoints:100});})()`);
+        await sleep(250);
+        assert.equal(await evaluate('!!document.querySelector(".rank-up-screen")'), false);
+        assert.equal(await evaluate('rankUpSounds'), 0, 'Sound waits until the celebration appears');
+        await evaluate(`document.querySelector('.game-chat-input').phaser.scene.snowGame=null`);
+        await until('!!document.querySelector(".rank-up-screen")');
+        await sleep(1800);
+        assert.equal(await evaluate(`getComputedStyle(document.querySelector('.rank-up-old')).opacity`), '0');
+        assert.equal(await evaluate(`getComputedStyle(document.querySelector('.rank-up-new')).opacity`), '1');
+        assert.equal(await evaluate(`document.querySelector('.rank-up-caption').textContent`), 'מדרגה 1 לדרגה 2');
+        assert.equal(await evaluate('rankUpSounds'), 1);
+        assert.equal(await evaluate(`document.querySelector('.rank-up-screen').style.getPropertyValue('--rank-rgb')`), '71, 169, 247');
+        await evaluate(`document.querySelector('[data-quest-action=rank-up-done]').click()`);
+        await until('!document.querySelector(".rank-up-screen")');
+        assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.input.enabled`), true);
+        await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+            s.multiplayer.applyInventory({...s.registry.get('inventory')});})()`);
+        await sleep(300);
+        assert.equal(await evaluate('!!document.querySelector(".rank-up-screen")'), false);
+        assert.equal(await evaluate('rankUpSounds'), 1, 'Repeated inventory does not replay the sound');
+        for (const [level, color] of [[3,'206, 89, 231'],[4,'239, 80, 84'],[5,'245, 173, 47'],[6,'90, 207, 94']]) {
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                s.multiplayer.applyInventory({...s.registry.get('inventory'),level:${level}});})()`);
+            await until('!!document.querySelector(".rank-up-screen")');
+            assert.equal(await evaluate(`document.querySelector('.rank-up-screen').style.getPropertyValue('--rank-rgb')`), color);
+            assert.equal(await evaluate('rankUpSounds'), level-1);
+            await evaluate(`document.querySelector('[data-quest-action=rank-up-done]').click()`);
+            await until('!document.querySelector(".rank-up-screen")');
+        }
+        assert.deepEqual(await evaluate('releaseErrors'), []);
+        console.log('PASS: rank-up animation, minigame deferral, confirmation, input restoration and no duplicate celebration');
+        await send('Browser.close').catch(() => {}); return;
+    }
     if (process.argv.includes('--exclusive-close')) {
         await sleep(600);
         await evaluate(`window.releaseErrorStacks=[];addEventListener('error', e=>releaseErrorStacks.push(e.error?.stack||e.message));`);

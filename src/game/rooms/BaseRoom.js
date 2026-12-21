@@ -355,7 +355,7 @@ export class BaseRoom extends Scene {
         if (!this.cache.audio.exists('sfx-buy')) {
             this.load.audio('sfx-buy', 'sfx/sfx-buy.mp3');
         }
-        for (const key of ['coin-sfx', 'hurt-sfx', 'snowball-sfx']) {
+        for (const key of ['coin-sfx', 'hurt-sfx', 'snowball-sfx', 'levelup-sfx']) {
             if (!this.cache.audio.exists(key)) this.load.audio(key, `sfx/${key}.mp3`);
         }
         loadClothing(this);

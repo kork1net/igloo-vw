@@ -4,8 +4,8 @@ const config = require('../shared/coffee-memory.json');
 function coffeeRewards(score, orders, elapsed = 0) {
     const multiplier = Math.min(3, 1 + Math.floor(Math.max(0, elapsed) / 30000) * 0.25);
     return orders > 0 ? {
-        coins: Math.floor((1 + Math.floor(score / 200)) * multiplier),
-        rankingPoints: Math.floor((1 + Math.floor(score / 120)) * multiplier)
+        coins: Math.floor((1 + Math.floor(score / 170)) * multiplier),
+        rankingPoints: Math.floor((1 + Math.floor(score / 100)) * multiplier)
     }
         : { coins: 0, rankingPoints: 0 };
 }

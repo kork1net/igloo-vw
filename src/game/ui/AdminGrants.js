@@ -189,6 +189,7 @@ export function openAdminGrants(scene) {
 }
 
 export function showPendingAdminGift(scene) {
+    if (scene.rankUpModal) return;
     if (hasOpenMinigame(scene) || scene.tradeModal || scene.staffAnnouncementModal || scene.staffAnnouncementClosing) return;
     if (!scene.sys.isActive() || !scene.multiplayer?.socket?.connected) return;
     const gifts = scene.registry.get('inventory')?.adminGifts || [];

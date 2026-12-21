@@ -15,6 +15,7 @@ export function receiveStaffAnnouncement(scene, message) {
 }
 
 export function showNextStaffAnnouncement(scene) {
+    if (scene.rankUpModal) return;
     if (hasOpenMinigame(scene) || scene.adminModal || scene.staffAnnouncementModal || scene.staffAnnouncementClosing || !scene.sys.isActive()) return;
     const message = scene.registry.get('staffAnnouncements')?.[0];
     if (!message) return;

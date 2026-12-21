@@ -14,6 +14,7 @@ import { showPendingAdminGift } from '../ui/AdminGrants';
 import { receiveTradeState, closeTradeWindow } from '../ui/TradeWindow';
 import { receiveStaffAnnouncement, showNextStaffAnnouncement } from '../ui/StaffAnnouncement';
 import { isAllowedChatText, chatTextError } from '../../../shared/chat-text';
+import { queueRankUp, showNextRankUp } from '../ui/RankUp';
 
 class RemotePlayer {
     constructor(scene, data) {
@@ -214,6 +215,7 @@ export default class Multiplayer {
         if (!inventory || !Array.isArray(inventory.items) || !inventory.equipped) return;
         const previous = this.scene.registry.get('inventory');
         if (JSON.stringify(previous) === JSON.stringify(inventory)) return;
+        queueRankUp(this.scene, previous, inventory);
         this.scene.registry.set('inventory', inventory);
         if (!this.scene.sys.isActive()) return;
         this.scene.player?.setEquipment(inventory.equipped);
@@ -434,6 +436,7 @@ export default class Multiplayer {
     }
 
     update(delta) {
+        showNextRankUp(this.scene);
         showNextStaffAnnouncement(this.scene);
         showPendingAdminGift(this.scene);
         for (const remotePlayer of this.remotePlayers.values()) {

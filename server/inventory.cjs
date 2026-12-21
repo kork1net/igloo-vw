@@ -303,7 +303,8 @@ class Inventories {
         const profile = this.load(user);
         if (profile.lastCoffeeRound?.id === round.id) return profile.lastCoffeeRound;
         const earned = coffeeRewards(round.score, round.orders,
-            Math.max(0, (round.finishedAt ?? round.startedAt) - round.startedAt));
+            Number.isFinite(round.finishedAt) && Number.isFinite(round.startedAt)
+                ? Math.max(0, round.finishedAt - round.startedAt) : 0);
         const rankingPoints = (profile.rankingPoints || 0) + earned.rankingPoints;
         const result = { id: round.id, score: round.score, orders: round.orders, ...earned };
         const step = activeQuestStep(profile);

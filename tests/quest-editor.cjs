@@ -5,6 +5,7 @@ const path = require('node:path');
 const { QuestEditor } = require('../server/quest-editor.cjs');
 const { chains } = require('../server/resident-quests.cjs');
 const { chain } = require('../server/quests.cjs');
+const { views } = require('../server/resident-quests.cjs');
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'vw-quest-editor-'));
 const originals = {};
 try {
@@ -12,7 +13,24 @@ try {
         originals[file] = fs.readFileSync(path.join(__dirname, '../shared', file), 'utf8');
         fs.writeFileSync(path.join(directory, file), originals[file]);
     }
+    const stale = JSON.parse(originals['resident-quests.json']);
+    const display = stale.find(value => value.id === 'rani-display');
+    display.level = 4;
+    display.introduction = 'Preserved resident dialogue';
+    display.steps[0].target = 999;
+    display.steps[0].story = 'Preserved stage dialogue';
+    stale.splice(stale.findIndex(value => value.id === 'square-winter'), 1);
+    fs.writeFileSync(path.join(directory, 'resident-quests.json'), JSON.stringify(stale));
     const editor = new QuestEditor(directory);
+    const restoredDisplay = editor.list('rani').find(value => value.id === 'rani-display');
+    assert.equal(restoredDisplay.level, 3, 'Persistent text must not restore an outdated unlock rank');
+    assert.equal(restoredDisplay.introduction, 'Preserved resident dialogue');
+    assert.equal(restoredDisplay.steps[0].story, 'Preserved stage dialogue');
+    assert.equal(restoredDisplay.steps[0].target, 24);
+    assert.ok(chains.some(value => value.id === 'square-winter'), 'New shipped quests survive an older persistent copy');
+    assert.equal(views({ rankingPoints: 259 }, {})['rani-display'], undefined);
+    assert.equal(views({ rankingPoints: 260 }, {})['rani-display'].residentId, 'rani');
+    assert.equal(views({ rankingPoints: 260 }, {})['rani-display'].completed, false);
     assert.throws(() => editor.list('__proto__'));
     const quests = editor.list('leo');
     const delivery = quests.find(chain => chain.id === 'lost-delivery');

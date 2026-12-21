@@ -3,8 +3,8 @@ const config = require('../shared/snow-catch.json');
 
 function rewards(score, catches) {
     if (catches <= 0 || score <= 0) return { coins: 0, rankingPoints: 0 };
-    return { coins: 1 + Math.floor(score / 110),
-        rankingPoints: 2 + Math.floor(score / 60) };
+    return { coins: 1 + Math.floor(score / 95),
+        rankingPoints: 2 + Math.floor(score / 50) };
 }
 
 class SnowRound {

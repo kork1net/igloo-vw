@@ -5,6 +5,18 @@ const { chain } = require('./quests.cjs');
 const { chains } = require('./resident-quests.cjs');
 const fields = { chain: ['title', 'introduction', 'ending'],
     step: ['title', 'story', 'description', 'completion', 'reminder'] };
+// The persistent editor stores full documents, but only owns their text.
+// Freeze shipped mechanics before publish() mutates the live quest objects.
+const shipped = { welcome: structuredClone(chain), residents: structuredClone(chains) };
+function restoreText(base, saved) {
+    const result = structuredClone(base);
+    for (const key of fields.chain) if (typeof saved?.[key] === 'string') result[key] = saved[key];
+    for (const step of result.steps) {
+        const previous = saved?.steps?.find(entry => entry.id === step.id);
+        for (const key of fields.step) if (typeof previous?.[key] === 'string') step[key] = previous[key];
+    }
+    return result;
+}
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 class QuestEditor {
@@ -16,7 +28,13 @@ class QuestEditor {
     }
 
     read(document) {
-        const value = JSON.parse(fs.readFileSync(document.filename, 'utf8'));
+        let value = JSON.parse(fs.readFileSync(document.filename, 'utf8'));
+        if (path.resolve(document.filename) !== path.resolve(__dirname, '../shared', path.basename(document.filename))) {
+            // Keep current unlock levels, residents, stages and rewards, even
+            // when the persistent copy predates a deployment. Match text by ID.
+            value = document.array ? shipped.residents.map(base => restoreText(base, value.find(entry => entry.id === base.id)))
+                : restoreText(shipped.welcome, value);
+        }
         return { value, revision: digest(value) };
     }
 

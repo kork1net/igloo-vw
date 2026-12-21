@@ -694,6 +694,36 @@ body:has(#game-container:fullscreen) > .world-site-navigation { display: none; }
 .admin-grant-status { min-height: 22px; font-size: 15px; }
 .admin-gift-amount { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 30px 0; }
 .admin-gift-amount strong { font-size: 40px; color: #244d70; }
+.rank-up-dialogue { width: 480px; text-align: center; background: #e4f5ff; }
+.rank-up-dialogue h2 { color: #245c85; font-size: 32px; text-shadow: 0 2px #fff; }
+.rank-up-stage { position: relative; display: grid; place-items: center; height: 212px; isolation: isolate; }
+.rank-up-badge { position: absolute; width: 184px; height: 184px; object-fit: contain; image-rendering: pixelated; }
+.rank-up-old { animation: rank-up-depart 650ms 450ms ease-in forwards; }
+.rank-up-new { opacity: 0; filter: drop-shadow(0 0 8px rgba(var(--rank-rgb), .6)); animation: rank-up-arrive 700ms 950ms cubic-bezier(.2,.8,.25,1.2) forwards, rank-up-breathe 2s 1650ms ease-in-out infinite; }
+.rank-up-rays { position: absolute; width: 240px; height: 240px; z-index: -1;
+    background: repeating-conic-gradient(rgba(var(--rank-rgb), .2) 0deg 12deg, transparent 12deg 45deg);
+    clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+    animation: rank-up-rays 18s linear infinite; }
+.rank-up-aura { position: absolute; width: 220px; height: 200px; z-index: -1;
+    background: radial-gradient(ellipse, #ffffff 0 15%, rgba(var(--rank-rgb), .65) 38%, rgba(var(--rank-rgb), .2) 55%, transparent 72%);
+    animation: rank-up-glow 1600ms ease-in-out infinite alternate; }
+.rank-up-sparks { position: absolute; width: 6px; height: 6px; background: #fff;
+    box-shadow: -110px -50px #fff, 98px -62px rgb(var(--rank-rgb)), -90px 65px rgb(var(--rank-rgb)), 105px 60px #fff,
+        -46px -90px rgb(var(--rank-rgb)), 55px 88px rgb(var(--rank-rgb));
+    animation: rank-up-sparkle 1500ms ease-in-out infinite; }
+.rank-up-caption { color: #355f80; font: 700 20px Rubik, Arial, sans-serif; margin: 12px 0; }
+.rank-up-actions { display: flex; justify-content: center; padding-top: 6px; }
+@keyframes rank-up-depart { to { opacity: 0; transform: translateY(-26px) scale(.55) rotate(-10deg); } }
+@keyframes rank-up-arrive { 0% { opacity: 0; transform: translateY(28px) scale(.35); } 70% { opacity: 1; transform: translateY(-6px) scale(1.12); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes rank-up-breathe { 0%, 100% { scale: 1; } 50% { scale: 1.06; } }
+@keyframes rank-up-glow { to { opacity: .55; scale: 1.12; } }
+@keyframes rank-up-rays { to { transform: rotate(360deg); } }
+@keyframes rank-up-sparkle { 0%, 100% { opacity: .35; transform: translateY(4px); } 50% { opacity: 1; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) {
+    .rank-up-old { display: none; }
+    .rank-up-new { opacity: 1; }
+    .rank-up-dialogue * { animation: none; }
+}
 .trade-screen { z-index: 60; }
 .trade-dialogue { width: 980px; padding: 22px 28px; }
 .trade-dialogue h2 { margin: 0 0 14px; }
