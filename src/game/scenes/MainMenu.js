@@ -1,6 +1,7 @@
 import { Scene } from 'phaser';
 import { requestAccount, requestBetaStatus, savedToken, saveToken } from '../network/Auth';
 import registration from '../../../shared/registration.json';
+import { registrationNameError } from '../../../shared/registration-name';
 import rooms from '../../../shared/rooms.json';
 import { getClothingItem } from '../items/Clothing';
 import { createSnowOverlay } from '../ui/Snow';
@@ -181,6 +182,7 @@ export class MainMenu extends Scene {
             previewName.textContent = username.value.normalize('NFKC').trim() || 'שם השחקן שלכם';
         };
         username.addEventListener('input', updatePreviewName);
+        username.addEventListener('input', () => username.setCustomValidity(mode === 'register' && username.value ? registrationNameError(username.value) : ''));
         updatePreviewName();
         const colorButtons = registration.starterColors.map(id => {
             const item = getClothingItem(id);
@@ -245,9 +247,11 @@ export class MainMenu extends Scene {
                 else button.removeAttribute('aria-current');
             });
             username.minLength = register ? 4 : 3;
+            username.maxLength = register ? 12 : 20;
+            username.setCustomValidity(register && username.value ? registrationNameError(username.value) : '');
             if (register) {
-                username.pattern = '[A-Za-zא-ת0-9]{4,20}';
-                username.title = '4-20 תווים: אותיות בעברית ובאנגלית וספרות בלבד, ללא מקפים או סימנים.';
+                username.pattern = '[A-Za-zא-ת0-9]{4,12}';
+                username.title = '4-12 תווים: אותיות בעברית ובאנגלית וספרות. אין לבחור רק מספרים או לחזור על אותה אות בלבד.';
             } else {
                 username.removeAttribute('pattern');
                 username.removeAttribute('title');

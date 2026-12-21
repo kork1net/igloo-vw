@@ -1,4 +1,4 @@
-// Existing feature fixtures run with open entry; beta access has its own tests.
+﻿// Existing feature fixtures run with open entry; beta access has its own tests.
 process.env.VW_WHITELIST_DEFAULT_ENABLED = process.argv.includes('--beta-whitelist') || process.argv.includes('--entry-stability') ? 'true' : 'false';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -21,7 +21,7 @@ const peers = [];
         VW_PORT: String(port), VW_PUBLIC_URL: origin, VW_ADMIN_IDS: '' });
     const activationSecret = randomBytes(24).toString('hex');
     if (process.argv.includes('--admin-activation') || process.argv.includes('--moderation') || process.argv.includes('--beta-whitelist')) Object.assign(process.env, {
-        VW_BOOTSTRAP_ADMIN_USERNAME: 'ReleaseTester', VW_BOOTSTRAP_ADMIN_SECRET: activationSecret
+        VW_BOOTSTRAP_ADMIN_USERNAME: 'ReleaseTest', VW_BOOTSTRAP_ADMIN_SECRET: activationSecret
     });
     ({ io } = require('../server/index.cjs'));
     const profile = path.join(directory, 'chrome');
@@ -138,7 +138,7 @@ const peers = [];
         const pendingToken = await evaluate('sessionStorage.getItem("vw.session")');
         await send('Page.reload');
         await until('document.querySelector(".account-status")?.textContent.includes("ממתינה לאישור מנהל")');
-        await register('ReleaseTester');
+        await register('ReleaseTest');
         await until('document.querySelector(".account-beta-owner").hidden === false');
         await evaluate(`(() => {
             document.querySelector('[name=ownerSecret]').value = ${JSON.stringify(activationSecret)};
@@ -325,7 +325,7 @@ const peers = [];
         input.value = 'שלוםTest'; return input.checkValidity(); })()`), true);
     await evaluate(`
         const form = document.querySelector('.account-panel form');
-        form.elements.username.value = 'ReleaseTester';
+        form.elements.username.value = 'ReleaseTest';
         form.elements.password.value = form.elements.confirm.value = 'release-test-password';
         form.requestSubmit();
     `);
@@ -357,7 +357,7 @@ const peers = [];
         await sleep(300);
         assert.equal(await evaluate('!!document.querySelector(".rank-up-screen")'), false);
         assert.equal(await evaluate('rankUpSounds'), 1, 'Repeated inventory does not replay the sound');
-        for (const [level, color] of [[3,'206, 89, 231'],[4,'239, 80, 84'],[5,'245, 173, 47'],[6,'90, 207, 94']]) {
+        for (const [level, color] of [[3,'206, 89, 231'],[4,'239, 80, 84'],[5,'245, 173, 47'],[6,'90, 207, 94'],[7,'157, 57, 239']]) {
             await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
                 s.multiplayer.applyInventory({...s.registry.get('inventory'),level:${level}});})()`);
             await until('!!document.querySelector(".rank-up-screen")');
@@ -517,7 +517,7 @@ const peers = [];
     console.log('PASS: animated logo sizes, world navigation, shop/blog panels, unchanged canvas size and fullscreen hiding');
     // Saved credentials use the built bundle's same-origin server URL, never localhost:3001.
     const saved = JSON.parse(fs.readFileSync(path.join(directory, 'data', 'accounts.json'), 'utf8'));
-    assert.equal(saved.users[0].username, 'ReleaseTester');
+    assert.equal(saved.users[0].username, 'ReleaseTest');
     assert.ok(fs.existsSync(path.join(directory, 'data', 'players', saved.users[0].id + '.json')));
     if (process.argv.includes('--admin-activation') || process.argv.includes('--moderation')) {
         await sleep(1600);
@@ -542,7 +542,7 @@ const peers = [];
         assert.ok(record.bootstrapAdminHash);
         const { Accounts } = require('../server/accounts.cjs');
         const account = await new Accounts(path.join(directory, 'data', 'accounts.json'))
-            .login({ username: 'ReleaseTester', password: 'release-test-password' });
+            .login({ username: 'ReleaseTest', password: 'release-test-password' });
         assert.equal(account.user.isAdmin, true);
         await clickSettings();
         await until('!!document.querySelector(".settings-screen")');
@@ -571,7 +571,7 @@ const peers = [];
             await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...position, button: 'left', clickCount: 1 });
         };
         await sleep(500);
-        assert.equal(Object.values(initial).some(player => player.username === 'ReleaseTester'), false);
+        assert.equal(Object.values(initial).some(player => player.username === 'ReleaseTest'), false);
         const ownerJoined = new Promise(resolve => peer.once('playerJoined', resolve));
         await clickWorld(50, 644);
         const ownerId = (await ownerJoined).id;
@@ -598,10 +598,10 @@ const peers = [];
             form.elements.scope.value = 'all'; form.elements.message.value = 'Browser <img src=x> announcement'; form.requestSubmit();
         })()`);
         await until('!!document.querySelector(".staff-announcement-screen")');
-        assert.equal(await evaluate('document.querySelector("#staff-announcement-title").textContent'), 'המנהל ReleaseTester מוסר:');
+        assert.equal(await evaluate('document.querySelector("#staff-announcement-title").textContent'), 'המנהל ReleaseTest מוסר:');
         assert.equal(await evaluate('document.querySelector(".staff-announcement-message").textContent'), 'Browser <img src=x> announcement');
         assert.equal(await evaluate('document.querySelectorAll(".staff-announcement-message img").length'), 0);
-        assert.equal(await evaluate('document.querySelector(".staff-announcement-avatar")?.getAttribute("aria-label")'), 'ReleaseTester');
+        assert.equal(await evaluate('document.querySelector(".staff-announcement-avatar")?.getAttribute("aria-label")'), 'ReleaseTest');
         assert.equal(await evaluate('document.querySelector(".staff-announcement-avatar").getBoundingClientRect().height > 0'), true);
         assert.equal(await evaluate('document.querySelectorAll(".staff-announcement-label").length'), 0);
         assert.equal(await evaluate('document.querySelector(".staff-announcement-badge")?.getAttribute("aria-label")'), 'מנהל');

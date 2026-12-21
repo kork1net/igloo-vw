@@ -54,7 +54,7 @@ const once = (socket, event) => new Promise((resolve, reject) => {
     process.env.VW_ADMIN_IDS = registered.user.id;
     const login = await request(auth, 'auth:login', { username: 'Koko', password: 'hosting-test-password' });
     assert.equal(login.user.isAdmin, true);
-    assert.equal(login.inventory.level, 6);
+    assert.equal(login.inventory.level, 7);
     const player = client({ token: login.token, room: 'Game' }); await once(player, 'currentPlayers');
     for (const event of ['payments:catalog', 'payments:create', 'payments:simulate']) {
         assert.equal((await request(player, event, {})).ok, false, 'No public simulation endpoint');

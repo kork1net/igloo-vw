@@ -3,9 +3,9 @@ import { createQuestButton } from './QuestButton';
 import { hasOpenMinigame } from './NotificationGate';
 import settings from '../../../shared/rank-settings.json';
 
-// Match the six frames in levels-symbols.png, from indigo through green.
+// Match the seven frames in levels-symbols.png, from indigo through violet.
 const rankColors = ['122, 111, 245', '71, 169, 247', '206, 89, 231',
-    '239, 80, 84', '245, 173, 47', '90, 207, 94'];
+    '239, 80, 84', '245, 173, 47', '90, 207, 94', '157, 57, 239'];
 
 export function queueRankUp(scene, previous, inventory) {
     if (!Number.isInteger(previous?.level) || !Number.isInteger(inventory?.level)

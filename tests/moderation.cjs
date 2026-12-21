@@ -86,6 +86,7 @@ try {
     assert.equal(store.chat(target, 'Game', 'another message'), 'another message');
     now += 1000;
     assert.throws(() => store.chat(target, 'Game', 'מניאק'));
+    assert.throws(() => store.report(player, { ...target, isAdmin: true }, 'Game', { reason: 'abuse', details: 'admin report' }), /לא ניתן לדווח על מנהלים/);
     const report = store.report(player, target, 'Game', { reason: 'abuse', details: '<script>unsafe</script>' });
     assert.equal(store.inbox(mod).reports[0].details, '<script>unsafe</script>');
     assert.equal(store.inbox(mod).reports[0].context.length, 2);

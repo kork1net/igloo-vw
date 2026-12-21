@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const { registrationNameError } = require('../shared/registration-name.js');
 const { randomBytes, randomUUID, scrypt, timingSafeEqual, createHash } = require('node:crypto');
 const { promisify } = require('node:util');
 const deriveKey = promisify(scrypt);
@@ -60,9 +61,8 @@ class Accounts {
     }
 
     async register(data) {
-        if (typeof data?.username === 'string' && !/^[A-Za-zא-ת0-9]+$/u.test(data.username.trim())) {
-            throw new AccountError('שם המשתמש יכול להכיל אותיות בעברית ובאנגלית בלבד וספרות, ללא מקפים או סימנים.');
-        }
+        const nameError = registrationNameError(data?.username);
+        if (nameError) throw new AccountError(nameError);
         const { username, key, password } = this.credentials(data, 4);
         const starterColor = data.starterColor ?? starterColors[0];
         const gender = data.gender ?? 'male';

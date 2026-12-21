@@ -630,7 +630,13 @@ export class BaseRoom extends Scene {
         this.addButtonHover(report);
         this.addButtonTooltip(report, 'דיווח');
         report.on('pointerdown', (pointer, localX, localY, event) => {
-            event.stopPropagation(); this.sound.play('wood-tap-ui'); this.closePlayerCard(false);
+            event.stopPropagation();
+            if (remotePlayer.isAdmin) {
+                this.sound.play('hurt-sfx');
+                this.showItemNotice('לא ניתן לדווח על מנהלים.');
+                return;
+            }
+            this.sound.play('wood-tap-ui'); this.closePlayerCard(false);
             openReport(this, remotePlayer.username);
         });
         const viewer = this.registry.get('auth')?.user;

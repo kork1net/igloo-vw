@@ -112,6 +112,7 @@ class Moderation {
         }
     }
     report(reporter, target, room, request) {
+        if (target?.isAdmin === true) throw Error('לא ניתן לדווח על מנהלים.');
         if (!target || reporter.id === target.id || !config.reasons.some(reason => reason.id === request?.reason)
             || typeof request.details !== 'string' || request.details.length > 1000 || !request.details.trim()) throw Error('בחרו סיבה והוסיפו תיאור קצר.');
         const now = this.now();

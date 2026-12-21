@@ -88,7 +88,7 @@ function request(socket, name, data) {
     assert.equal(players[game.id].level, 1);
     const admin = await request(account, 'auth:register', { username: 'Koko', password });
     assert.equal(admin.user.isAdmin, true);
-    assert.equal(admin.inventory.level, 6);
+    assert.equal(admin.inventory.level, 7);
     assert.equal(admin.inventory.rankingPoints, 0);
     assert.equal(admin.inventory.pointsToNextLevel, 0);
     const catalog = require('../scripts/item-catalog.cjs').buildCatalog();
@@ -96,7 +96,7 @@ function request(socket, name, data) {
     const adminSocket = await client({ token: admin.token, room: 'Game' });
     const adminPlayers = await event(adminSocket, 'currentPlayers');
     assert.equal(adminPlayers[adminSocket.id].isAdmin, true);
-    assert.equal(adminPlayers[adminSocket.id].level, 6);
+    assert.equal(adminPlayers[adminSocket.id].level, 7);
     const observer = await client({ token: concurrent.find(result => result.ok).token, room: 'Game' });
     await event(observer, 'currentPlayers');
     assert.equal((await request(game, 'admin:items', {})).ok, false);
