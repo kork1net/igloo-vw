@@ -9,13 +9,17 @@ const documents = {
 // These are local, trusted documents. Build text and links as DOM nodes rather
 // than interpreting document content as HTML.
 function appendText(element, value) {
-    const links = /\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g;
+    const links = /\[([^\]]+)\]\(((?:https:\/\/|mailto:)[^\s)]+)\)/g;
     let position = 0;
     for (const match of value.matchAll(links)) {
         element.append(document.createTextNode(value.slice(position, match.index).replace(/`/g, '')));
         const link = document.createElement('a');
         link.textContent = match[1]; link.href = match[2];
-        link.target = '_blank'; link.rel = 'noopener noreferrer';
+        if (match[2].startsWith('mailto:')) {
+            link.dir = 'ltr'; link.style.unicodeBidi = 'isolate';
+        } else {
+            link.target = '_blank'; link.rel = 'noopener noreferrer';
+        }
         element.append(link); position = match.index + match[0].length;
     }
     element.append(document.createTextNode(value.slice(position).replace(/`/g, '')));
