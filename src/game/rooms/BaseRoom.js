@@ -10,6 +10,7 @@ import { Player } from '../objects/Player';
 import { createAdminBadge } from '../objects/AdminBadge';
 import { createModeratorBadge } from '../objects/ModeratorBadge';
 import { openReport, openSanctions, openStaffInbox } from '../ui/Moderation';
+import { compareItems } from '../../../shared/item-order';
 import { mountWorldSiteNavigation } from '../ui/WorldSiteNavigation';
 import Multiplayer from '../network/Multiplayer';
 import { showLoadingScreen } from '../ui/LoadingScreen';
@@ -689,7 +690,7 @@ export class BaseRoom extends Scene {
         this.inventoryCategory = category.id;
         const items = itemIds.map(getClothingItem)
             .filter(item => item && category.slots.includes(item.slot))
-            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.name.localeCompare(b.name));
+            .sort(compareItems);
         const centerX = width / 2;
         const centerY = height / 2 - 25;
         const panel = this.add.container(0, 0).setDepth(200).setScrollFactor(0);
@@ -885,16 +886,6 @@ export class BaseRoom extends Scene {
                 const x = this.catalogOpen ? centerX + 127 + ((rowCount - 1) / 2 - index % 3) * 140
                     : centerX + 250 - (index % 3) * 140;
                 const y = centerY + (exclusiveCatalog ? 27 : this.catalogOpen ? -8 : -108) + Math.floor(index / 3) * 145;
-                if (exclusiveCatalog) {
-                    const limitedLabel = text(x, y - 77, 'זמין לזמן מוגבל!', 14).setStyle({
-                        fontStyle: 'bold', color: '#b33932', stroke: '#fff8df', strokeThickness: 3
-                    });
-                    const limitedPulse = this.tweens.add({
-                        targets: limitedLabel, scale: 1.06, duration: 900,
-                        ease: 'Sine.easeInOut', yoyo: true, repeat: -1
-                    });
-                    limitedLabel.once('destroy', () => limitedPulse.stop());
-                }
                 const owned = inventory.items.includes(item.id);
                 const selected = (this.catalogOpen ? this.catalogPreviewEquipment : inventory.equipped)?.[item.slot] === item.id;
                 const rarity = this.registry.get('itemRarities')?.[item.id] || 'C';

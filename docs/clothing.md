@@ -120,6 +120,11 @@ variant can use `palette`: an object mapping original `#rrggbb` colors to replac
 colors. For example, `"palette": { "#7d534c": "#e5c36c", "#663931": "#b88a42" }`.
 Alpha and unmapped colors are preserved. Each recolored sheet is generated once and
 cached for both renderers, inventory/catalog previews and local/remote characters.
+All current clothing variants use exact palettes or tint. Prefer `palette` for
+new pixel-art color variants: include each colored source shade, keep distinct
+shades distinct, and leave neutral details unmapped when they should stay unchanged.
+The legacy `hue` examples below remain supported for compatibility, but the live
+catalog no longer uses color-matrix hue filters, which can soften small details.
 The two hair metadata files demonstrate this; their six brown/blonde/black items
 are explicitly listed in `server/hair-catalog.json` and sold from the hair stand.
 The clothing rack uses `server/shop-catalog.json`. Catalog category buttons only
@@ -151,7 +156,7 @@ sheets and resets to white when selecting the original item. Hue and tint can
 also be combined in the same variant.
 
 The same color treatment is applied to inventory icons, local/remote players and
-preview cards. WebGL uses a color-matrix filter; Canvas caches recolored textures
+preview cards. Legacy hue variants use a WebGL color-matrix filter; Canvas caches recolored textures
 once per sheet and hue. The loader downloads each source sheet only once.
 
 ## Development and deployment

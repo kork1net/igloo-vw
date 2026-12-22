@@ -55,6 +55,7 @@ function buildCatalog(directory = itemsDirectory) {
                 };
             }
             const item = { id, slot, name: metadata.name || path.basename(id),
+                ...(metadata.sortGroup ? { sortGroup: metadata.sortGroup } : {}),
                 texture: `clothing:${id}`, path: `assets/items/${relative}`,
                 frameWidth, frameHeight, walkTextures };
             items.push(item);

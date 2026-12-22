@@ -1,5 +1,7 @@
 {
+  "sortGroup": "shirt/classic-shirt",
   "variants": [
+    { "id": "gray", "name": "חולצה אפורה", "palette": { "#d35151": "#8f8f8f", "#b43e3e": "#626262", "#7b1e1e": "#3f3f3f" } },
     {
       "id": "pink",
       "name": "pink-shirt",

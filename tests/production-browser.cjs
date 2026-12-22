@@ -347,6 +347,40 @@ const peers = [];
         form.requestSubmit();
     `);
     await until('!!document.querySelector(".game-chat-input")');
+    if (process.argv.includes('--clothing-pixels')) {
+        const items = require('../scripts/item-catalog.cjs').buildCatalog().items
+            .filter(item => item.palette && item.id !== 'hat/hanukia-bow--colorful');
+        const result = await evaluate(`(() => {
+            const s=document.querySelector('.game-chat-input').phaser.scene;
+            let checked=0;
+            const pixels=image=>{const c=document.createElement('canvas');c.width=image.width;c.height=image.height;
+                const ctx=c.getContext('2d');ctx.drawImage(image,0,0);return ctx.getImageData(0,0,c.width,c.height).data;};
+            for(const item of ${JSON.stringify(items)}) {
+                s.player.clothing.setEquipment({[item.slot]:item.id});
+                s.player.clothing.update(0,false,0,'player');
+                const sprite=s.player.clothing.sprites.get(item.slot);
+                const source=s.textures.get(item.texture).getSourceImage(), output=sprite.texture.getSourceImage();
+                if(source.width!==output.width||source.height!==output.height)throw Error(item.id+': resized sheet');
+                const before=pixels(source),after=pixels(output);
+                for(let i=0;i<before.length;i+=4){
+                    if(before[i+3]!==after[i+3])throw Error(item.id+': changed transparency');
+                    if(!before[i+3])continue;
+                    const rgb=(before[i]<<16)|(before[i+1]<<8)|before[i+2];
+                    const hex='#'+rgb.toString(16).padStart(6,'0');
+                    const expected=item.palette[hex]?parseInt(item.palette[hex].slice(1),16):rgb;
+                    const actual=(after[i]<<16)|(after[i+1]<<8)|after[i+2];
+                    if(expected!==actual)throw Error(item.id+': pixel mismatch at '+i/4);
+                }
+                if(sprite.clothingColorFilter?.active)throw Error(item.id+': active hue filter');
+                checked++;
+            }
+            return checked;
+        })()`);
+        assert.equal(result, items.length);
+        assert.deepEqual(await evaluate('releaseErrors'), []);
+        console.log(`PASS: ${result} clothing palettes preserve every pixel location, alpha and exact mapped color in the browser`);
+        await send('Browser.close').catch(() => {}); return;
+    }
     if (process.argv.includes('--snow-rank-up')) {
         await sleep(600);
         assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').level`), 2);

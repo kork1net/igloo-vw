@@ -65,7 +65,39 @@ try {
     const withoutShirt = { ...catalog, items: catalog.items.filter(item => item.id !== shirt) };
     assert.equal(store.snapshot(user, withoutShirt).equipped.shirt, null);
     assert.equal(store.snapshot(user, catalog).equipped.shirt, shirt);
-    assert.equal(store.shopCatalog(catalog).length, 34);
+    assert.equal(store.shopCatalog(catalog).length, 56);
+    for (const suffix of ['', '--purple', '--red', '--blue']) {
+        const id = `hat/winter-beanie${suffix}`;
+        assert.equal(store.shopCatalog(catalog).find(item => item.id === id)?.price, 35);
+        const buyer = { id: `beanie${suffix}`, username: 'BeanieBuyer' };
+        assert.equal(store.purchase(buyer, id, catalog).currency, economy.startingCurrency - 35);
+    }
+    assert.ok(catalog.items.some(item => item.id === 'shirt/winter-sweater--black-white'));
+    assert.ok(!store.shopCatalog(catalog).some(item => item.id === 'shirt/winter-sweater--black-white'));
+    for (const suffix of ['', '--red', '--blue', '--green']) {
+        const id = `shirt/winter-sweater${suffix}`;
+        assert.equal(store.shopCatalog(catalog).find(item => item.id === id)?.price, 70);
+        const buyer = { id: `sweater${suffix}`, username: 'SweaterBuyer' };
+        assert.equal(store.purchase(buyer, id, catalog).currency, economy.startingCurrency - 70);
+    }
+    for (const color of ['blue', 'purple', 'red']) {
+        const id = `accessory/gray-glasses--${color}`;
+        assert.equal(catalog.items.find(item => item.id === id)?.slot, 'glasses');
+        assert.equal(store.shopCatalog(catalog).find(item => item.id === id)?.price, 35);
+        const buyer = { id: `glasses-${color}`, username: 'GlassesBuyer' };
+        assert.equal(store.purchase(buyer, id, catalog).currency, economy.startingCurrency - 35);
+    }
+    for (const color of ['red', 'blue', 'purple']) {
+        const id = `accessory/scarf-necklace--${color}`;
+        assert.equal(store.shopCatalog(catalog).find(item => item.id === id)?.price, 35);
+        const buyer = { id: `scarf-${color}`, username: 'ScarfBuyer' };
+        assert.equal(store.purchase(buyer, id, catalog).currency, economy.startingCurrency - 35);
+    }
+    for (const suffix of ['', '--white', '--black']) {
+        const id = `accessory/scarf-necklace${suffix}`;
+        assert.equal(catalog.items.find(item => item.id === id)?.slot, 'necklace');
+        assert.ok(!store.shopCatalog(catalog).some(item => item.id === id));
+    }
     assert.ok(store.shopCatalog(catalog).some(item => item.id === 'shirt/red-shirt--pink' && item.price === 35));
     for (const suffix of ['', '--green', '--blue', '--black', '--pink']) {
         const id = `shirt/simple-red-shirt${suffix}`;
@@ -81,28 +113,65 @@ try {
     assert.ok(!store.shopCatalog(catalog).some(item => item.id.startsWith('pants/baggy-gray-pants--')));
     assert.ok(!store.shopCatalog(catalog).some(item => item.id.startsWith('hair/')));
     const shopHair = store.shopCatalog(catalog, 'hair');
-    assert.ok(shopHair.every(item => item.id.startsWith('hair/')));
-    assert.equal(shopHair.length, 6);
-    for (const base of ['eye-cover-girl-hair', 'short-hair']) {
-        for (const suffix of ['', '--blonde', '--black']) assert.ok(shopHair.some(item => item.id === `hair/${base}${suffix}`));
+    const trainingItems = ['', '--green', '--burgundy', '--purple'].map(suffix => `pants/training-pants${suffix}`);
+    const grayItems = ['pants/blue-jeans--gray', 'pants/blue-shorts--gray',
+        'shirt/red-shirt--gray', 'shirt/simple-red-shirt--gray'];
+    for (const [index, id] of [...trainingItems, ...grayItems].entries()) {
+        const price = 55;
+        assert.equal(store.shopCatalog(catalog).find(item => item.id === id)?.price, price);
+        const buyer = { id: `new-clothes-${index}`, username: 'ClothesBuyer' };
+        const bought = store.purchase(buyer, id, catalog);
+        assert.equal(bought.currency, economy.startingCurrency - price);
+        assert.equal(bought.quantities[id], 1);
     }
-    assert.ok(!shopHair.some(item => item.id === 'hair/boy-messy-hair-1'));
+    for (const suffix of ['--black', '--white', '--gray']) {
+        const id = `pants/training-pants${suffix}`;
+        assert.ok(catalog.items.some(item => item.id === id));
+        assert.ok(!store.shopCatalog(catalog).some(item => item.id === id));
+        assert.throws(() => store.purchase(other, id, catalog));
+    }
+    assert.ok(shopHair.every(item => item.id.startsWith('hair/')));
+    assert.equal(shopHair.length, 18);
+    for (const base of ['eye-cover-girl-hair', 'short-hair']) {
+        for (const suffix of ['', '--blonde', '--black', '--blue', '--pink', '--green']) assert.equal(shopHair.find(item => item.id === `hair/${base}${suffix}`)?.price, 90);
+    }
+    for (const base of ['long-hair-with-bangs', 'boy-messy-hair-1']) {
+        for (const suffix of ['', '--blonde', '--black', '--blue', '--pink', '--green']) {
+            const id = `hair/${base}${suffix}`;
+            const colorful = ['--blue', '--pink', '--green'].includes(suffix);
+            const exclusiveOffer = store.shopCatalog(catalog, 'exclusive').find(item => item.id === id);
+            if (colorful) {
+                assert.equal(shopHair.find(item => item.id === id)?.price, 90);
+                assert.equal(exclusiveOffer, undefined);
+            } else {
+                assert.ok(!shopHair.some(item => item.id === id));
+                assert.equal(exclusiveOffer?.price, 10);
+                assert.equal(exclusiveOffer?.currency, 'superCoins');
+            }
+        }
+    }
+    assert.ok(!catalog.items.some(item => item.slot === 'hair' && item.id.endsWith('--purple')));
+    for (const suffix of ['', '--blonde', '--black', '--blue', '--pink', '--green']) {
+        assert.ok(catalog.items.some(item => item.id === `hair/long-hair-with-bangs${suffix}`));
+    }
     for (const suffix of ['--blonde', '--black']) {
         const item = catalog.items.find(item => item.id === `hair/boy-messy-hair-1${suffix}`);
         assert.equal(item?.slot, 'hair');
         assert.equal(item?.sourceItem, 'hair/boy-messy-hair-1');
     }
     const hairBuyer = { id: 'hair-buyer', username: 'HairBuyer' };
-    assert.throws(() => store.purchase(hairBuyer, shopHair[0].id, catalog));
+    const regularHair = shopHair.find(item => item.id === 'hair/short-hair');
+    assert.throws(() => store.purchase(hairBuyer, regularHair.id, catalog));
+    assert.throws(() => store.purchase(hairBuyer, 'hair/long-hair-with-bangs', catalog, 'hair'));
     assert.throws(() => store.purchase(hairBuyer, shirt, catalog, 'hair'));
     assert.throws(() => store.shopCatalog(catalog, '__proto__'));
-    store.purchase(hairBuyer, shopHair[0].id, catalog, 'hair');
-    assert.ok(store.snapshot(hairBuyer, catalog).items.includes(shopHair[0].id));
+    store.purchase(hairBuyer, regularHair.id, catalog, 'hair');
+    assert.ok(store.snapshot(hairBuyer, catalog).items.includes(regularHair.id));
     assert.equal(store.snapshot(hairBuyer, catalog).currency, economy.startingCurrency - economy.hairPrice);
     const premiumItems = ['shirt/red-dress--white', 'shirt/red-dress--black', 'shirt/black-shirt', 'shirt/simple-red-shirt--black',
         'pants/blue-jeans--black', 'pants/blue-shorts--black'];
     for (const item of store.shopCatalog(catalog)) {
-        assert.equal(item.price, premiumItems.includes(item.id) ? 55 : 35);
+        assert.equal(item.price, economy.itemPrices[item.id] ?? 35);
     }
     for (const [index, id] of premiumItems.entries()) {
         const buyer = { id: `premium-buyer-${index}`, username: `PremiumBuyer${index}` };
@@ -122,7 +191,7 @@ try {
     const shopColors = store.shopCatalog(catalog, 'colors');
     assert.equal(shopColors.length, 8);
     assert.ok(shopColors.every(item => item.id.startsWith('body-color/') && item.price === 150));
-    assert.ok(shopHair.every(item => item.price === 90));
+    assert.ok(shopHair.every(item => item.price === (economy.itemPrices[item.id] ?? 90)));
     assert.throws(() => store.purchase(other, blue, catalog, 'colors'));
     assert.equal(store.snapshot(other, catalog).currency, economy.startingCurrency);
     for (const id of ['shirt/red-dress', 'shirt/red-dress--blue', 'shirt/red-dress--green', 'shirt/red-dress--purple']) {

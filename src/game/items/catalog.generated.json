@@ -76,6 +76,21 @@
       }
     },
     {
+      "id": "accessory/gray-glasses--blue",
+      "slot": "glasses",
+      "name": "משקפי ראייה כחולים",
+      "texture": "clothing:accessory/gray-glasses",
+      "path": "assets/items/accessory/gray-glasses.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "accessory/gray-glasses",
+      "hue": 0,
+      "palette": {
+        "#707070": "#477fd4"
+      }
+    },
+    {
       "id": "accessory/gray-glasses--gold",
       "slot": "glasses",
       "name": "משקפיים מוזהבים",
@@ -91,6 +106,36 @@
       }
     },
     {
+      "id": "accessory/gray-glasses--purple",
+      "slot": "glasses",
+      "name": "משקפי ראייה סגולים",
+      "texture": "clothing:accessory/gray-glasses",
+      "path": "assets/items/accessory/gray-glasses.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "accessory/gray-glasses",
+      "hue": 0,
+      "palette": {
+        "#707070": "#9d61c5"
+      }
+    },
+    {
+      "id": "accessory/gray-glasses--red",
+      "slot": "glasses",
+      "name": "משקפי ראייה אדומים",
+      "texture": "clothing:accessory/gray-glasses",
+      "path": "assets/items/accessory/gray-glasses.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "accessory/gray-glasses",
+      "hue": 0,
+      "palette": {
+        "#707070": "#d35151"
+      }
+    },
+    {
       "id": "accessory/gray-glasses--white",
       "slot": "glasses",
       "name": "משקפיים לבנים",
@@ -103,6 +148,106 @@
       "hue": 0,
       "palette": {
         "#707070": "#e0e5eb"
+      }
+    },
+    {
+      "id": "accessory/scarf-necklace",
+      "slot": "necklace",
+      "name": "צעיף ירוק",
+      "texture": "clothing:accessory/scarf-necklace",
+      "path": "assets/items/accessory/scarf-necklace.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {}
+    },
+    {
+      "id": "accessory/scarf-necklace--black",
+      "slot": "necklace",
+      "name": "צעיף שחור",
+      "texture": "clothing:accessory/scarf-necklace",
+      "path": "assets/items/accessory/scarf-necklace.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "accessory/scarf-necklace",
+      "hue": 0,
+      "palette": {
+        "#2cb617": "#4a5261",
+        "#0f7700": "#141923",
+        "#16a800": "#303541",
+        "#149800": "#252b36"
+      }
+    },
+    {
+      "id": "accessory/scarf-necklace--blue",
+      "slot": "necklace",
+      "name": "צעיף כחול",
+      "texture": "clothing:accessory/scarf-necklace",
+      "path": "assets/items/accessory/scarf-necklace.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "accessory/scarf-necklace",
+      "hue": 0,
+      "palette": {
+        "#2cb617": "#486bba",
+        "#0f7700": "#001a54",
+        "#16a800": "#425888",
+        "#149800": "#2f4c8e"
+      }
+    },
+    {
+      "id": "accessory/scarf-necklace--purple",
+      "slot": "necklace",
+      "name": "צעיף סגול",
+      "texture": "clothing:accessory/scarf-necklace",
+      "path": "assets/items/accessory/scarf-necklace.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "accessory/scarf-necklace",
+      "hue": 0,
+      "palette": {
+        "#2cb617": "#9d61c5",
+        "#0f7700": "#4c216d",
+        "#16a800": "#8d4eaf",
+        "#149800": "#733994"
+      }
+    },
+    {
+      "id": "accessory/scarf-necklace--red",
+      "slot": "necklace",
+      "name": "צעיף אדום",
+      "texture": "clothing:accessory/scarf-necklace",
+      "path": "assets/items/accessory/scarf-necklace.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "accessory/scarf-necklace",
+      "hue": 0,
+      "palette": {
+        "#2cb617": "#d35151",
+        "#0f7700": "#7b1e1e",
+        "#16a800": "#c34848",
+        "#149800": "#b43e3e"
+      }
+    },
+    {
+      "id": "accessory/scarf-necklace--white",
+      "slot": "necklace",
+      "name": "צעיף לבן",
+      "texture": "clothing:accessory/scarf-necklace",
+      "path": "assets/items/accessory/scarf-necklace.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "accessory/scarf-necklace",
+      "hue": 0,
+      "palette": {
+        "#2cb617": "#fafcff",
+        "#0f7700": "#8197ab",
+        "#16a800": "#e4edf5",
+        "#149800": "#bccbd9"
       }
     },
     {
@@ -205,6 +350,7 @@
       "id": "hair/boy-messy-hair-1",
       "slot": "hair",
       "name": "שיער פרוע חום",
+      "sortGroup": "hair/02-boy-messy-hair-1",
       "texture": "clothing:hair/boy-messy-hair-1",
       "path": "assets/items/hair/boy-messy-hair-1.png",
       "frameWidth": 64,
@@ -215,6 +361,7 @@
       "id": "hair/boy-messy-hair-1--black",
       "slot": "hair",
       "name": "שיער פרוע שחור",
+      "sortGroup": "hair/02-boy-messy-hair-1",
       "texture": "clothing:hair/boy-messy-hair-1",
       "path": "assets/items/hair/boy-messy-hair-1.png",
       "frameWidth": 64,
@@ -225,13 +372,15 @@
       "palette": {
         "#7d534c": "#303541",
         "#663931": "#171c27",
-        "#8e625b": "#4a5261"
+        "#8e625b": "#4a5261",
+        "#5d403f": "#10151e"
       }
     },
     {
       "id": "hair/boy-messy-hair-1--blonde",
       "slot": "hair",
       "name": "שיער פרוע בלונדיני",
+      "sortGroup": "hair/02-boy-messy-hair-1",
       "texture": "clothing:hair/boy-messy-hair-1",
       "path": "assets/items/hair/boy-messy-hair-1.png",
       "frameWidth": 64,
@@ -242,7 +391,65 @@
       "palette": {
         "#7d534c": "#e5c36c",
         "#663931": "#b88a42",
-        "#8e625b": "#f4dc92"
+        "#8e625b": "#f4dc92",
+        "#5d403f": "#8d6938"
+      }
+    },
+    {
+      "id": "hair/boy-messy-hair-1--blue",
+      "slot": "hair",
+      "name": "שיער פרוע כחול",
+      "sortGroup": "hair/02-boy-messy-hair-1",
+      "texture": "clothing:hair/boy-messy-hair-1",
+      "path": "assets/items/hair/boy-messy-hair-1.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hair/boy-messy-hair-1",
+      "hue": 0,
+      "palette": {
+        "#7d534c": "#477fd4",
+        "#663931": "#2b4e95",
+        "#8e625b": "#73a2ed",
+        "#5d403f": "#263f74"
+      }
+    },
+    {
+      "id": "hair/boy-messy-hair-1--green",
+      "slot": "hair",
+      "name": "שיער פרוע ירוק",
+      "sortGroup": "hair/02-boy-messy-hair-1",
+      "texture": "clothing:hair/boy-messy-hair-1",
+      "path": "assets/items/hair/boy-messy-hair-1.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hair/boy-messy-hair-1",
+      "hue": 0,
+      "palette": {
+        "#7d534c": "#58a38b",
+        "#663931": "#356c60",
+        "#8e625b": "#83c4ab",
+        "#5d403f": "#284e46"
+      }
+    },
+    {
+      "id": "hair/boy-messy-hair-1--pink",
+      "slot": "hair",
+      "name": "שיער פרוע ורוד",
+      "sortGroup": "hair/02-boy-messy-hair-1",
+      "texture": "clothing:hair/boy-messy-hair-1",
+      "path": "assets/items/hair/boy-messy-hair-1.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hair/boy-messy-hair-1",
+      "hue": 0,
+      "palette": {
+        "#7d534c": "#df79ad",
+        "#663931": "#9c4b79",
+        "#8e625b": "#f3a4cb",
+        "#5d403f": "#703856"
       }
     },
     {
@@ -269,7 +476,8 @@
       "palette": {
         "#7d534c": "#303541",
         "#663931": "#171c27",
-        "#8e625b": "#4a5261"
+        "#8e625b": "#4a5261",
+        "#5d403f": "#10151e"
       }
     },
     {
@@ -286,7 +494,168 @@
       "palette": {
         "#7d534c": "#e5c36c",
         "#663931": "#b88a42",
-        "#8e625b": "#f4dc92"
+        "#8e625b": "#f4dc92",
+        "#5d403f": "#8d6938"
+      }
+    },
+    {
+      "id": "hair/eye-cover-girl-hair--blue",
+      "slot": "hair",
+      "name": "שיער מכסה עין כחול",
+      "texture": "clothing:hair/eye-cover-girl-hair",
+      "path": "assets/items/hair/eye-cover-girl-hair.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hair/eye-cover-girl-hair",
+      "hue": 0,
+      "palette": {
+        "#7d534c": "#477fd4",
+        "#663931": "#2b4e95",
+        "#8e625b": "#73a2ed",
+        "#5d403f": "#263f74"
+      }
+    },
+    {
+      "id": "hair/eye-cover-girl-hair--green",
+      "slot": "hair",
+      "name": "שיער מכסה עין ירוק",
+      "texture": "clothing:hair/eye-cover-girl-hair",
+      "path": "assets/items/hair/eye-cover-girl-hair.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hair/eye-cover-girl-hair",
+      "hue": 0,
+      "palette": {
+        "#7d534c": "#58a38b",
+        "#663931": "#356c60",
+        "#8e625b": "#83c4ab",
+        "#5d403f": "#284e46"
+      }
+    },
+    {
+      "id": "hair/eye-cover-girl-hair--pink",
+      "slot": "hair",
+      "name": "שיער מכסה עין ורוד",
+      "texture": "clothing:hair/eye-cover-girl-hair",
+      "path": "assets/items/hair/eye-cover-girl-hair.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hair/eye-cover-girl-hair",
+      "hue": 0,
+      "palette": {
+        "#7d534c": "#df79ad",
+        "#663931": "#9c4b79",
+        "#8e625b": "#f3a4cb",
+        "#5d403f": "#703856"
+      }
+    },
+    {
+      "id": "hair/long-hair-with-bangs",
+      "slot": "hair",
+      "name": "שיער ארוך עם פוני חום",
+      "sortGroup": "hair/01-long-hair-with-bangs",
+      "texture": "clothing:hair/long-hair-with-bangs",
+      "path": "assets/items/hair/long-hair-with-bangs.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {}
+    },
+    {
+      "id": "hair/long-hair-with-bangs--black",
+      "slot": "hair",
+      "name": "שיער ארוך עם פוני שחור",
+      "sortGroup": "hair/01-long-hair-with-bangs",
+      "texture": "clothing:hair/long-hair-with-bangs",
+      "path": "assets/items/hair/long-hair-with-bangs.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hair/long-hair-with-bangs",
+      "hue": 0,
+      "palette": {
+        "#7d534c": "#303541",
+        "#663931": "#171c27",
+        "#8e625b": "#4a5261",
+        "#5d403f": "#10151e"
+      }
+    },
+    {
+      "id": "hair/long-hair-with-bangs--blonde",
+      "slot": "hair",
+      "name": "שיער ארוך עם פוני בלונדיני",
+      "sortGroup": "hair/01-long-hair-with-bangs",
+      "texture": "clothing:hair/long-hair-with-bangs",
+      "path": "assets/items/hair/long-hair-with-bangs.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hair/long-hair-with-bangs",
+      "hue": 0,
+      "palette": {
+        "#7d534c": "#e5c36c",
+        "#663931": "#b88a42",
+        "#8e625b": "#f4dc92",
+        "#5d403f": "#8d6938"
+      }
+    },
+    {
+      "id": "hair/long-hair-with-bangs--blue",
+      "slot": "hair",
+      "name": "שיער ארוך עם פוני כחול",
+      "sortGroup": "hair/01-long-hair-with-bangs",
+      "texture": "clothing:hair/long-hair-with-bangs",
+      "path": "assets/items/hair/long-hair-with-bangs.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hair/long-hair-with-bangs",
+      "hue": 0,
+      "palette": {
+        "#7d534c": "#477fd4",
+        "#663931": "#2b4e95",
+        "#8e625b": "#73a2ed",
+        "#5d403f": "#263f74"
+      }
+    },
+    {
+      "id": "hair/long-hair-with-bangs--green",
+      "slot": "hair",
+      "name": "שיער ארוך עם פוני ירוק",
+      "sortGroup": "hair/01-long-hair-with-bangs",
+      "texture": "clothing:hair/long-hair-with-bangs",
+      "path": "assets/items/hair/long-hair-with-bangs.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hair/long-hair-with-bangs",
+      "hue": 0,
+      "palette": {
+        "#7d534c": "#58a38b",
+        "#663931": "#356c60",
+        "#8e625b": "#83c4ab",
+        "#5d403f": "#284e46"
+      }
+    },
+    {
+      "id": "hair/long-hair-with-bangs--pink",
+      "slot": "hair",
+      "name": "שיער ארוך עם פוני ורוד",
+      "sortGroup": "hair/01-long-hair-with-bangs",
+      "texture": "clothing:hair/long-hair-with-bangs",
+      "path": "assets/items/hair/long-hair-with-bangs.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hair/long-hair-with-bangs",
+      "hue": 0,
+      "palette": {
+        "#7d534c": "#df79ad",
+        "#663931": "#9c4b79",
+        "#8e625b": "#f3a4cb",
+        "#5d403f": "#703856"
       }
     },
     {
@@ -313,7 +682,8 @@
       "palette": {
         "#7d534c": "#303541",
         "#663931": "#171c27",
-        "#8e625b": "#4a5261"
+        "#8e625b": "#4a5261",
+        "#5d403f": "#10151e"
       }
     },
     {
@@ -330,7 +700,62 @@
       "palette": {
         "#7d534c": "#e5c36c",
         "#663931": "#b88a42",
-        "#8e625b": "#f4dc92"
+        "#8e625b": "#f4dc92",
+        "#5d403f": "#8d6938"
+      }
+    },
+    {
+      "id": "hair/short-hair--blue",
+      "slot": "hair",
+      "name": "שיער קצר כחול",
+      "texture": "clothing:hair/short-hair",
+      "path": "assets/items/hair/short-hair.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hair/short-hair",
+      "hue": 0,
+      "palette": {
+        "#7d534c": "#477fd4",
+        "#663931": "#2b4e95",
+        "#8e625b": "#73a2ed",
+        "#5d403f": "#263f74"
+      }
+    },
+    {
+      "id": "hair/short-hair--green",
+      "slot": "hair",
+      "name": "שיער קצר ירוק",
+      "texture": "clothing:hair/short-hair",
+      "path": "assets/items/hair/short-hair.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hair/short-hair",
+      "hue": 0,
+      "palette": {
+        "#7d534c": "#58a38b",
+        "#663931": "#356c60",
+        "#8e625b": "#83c4ab",
+        "#5d403f": "#284e46"
+      }
+    },
+    {
+      "id": "hair/short-hair--pink",
+      "slot": "hair",
+      "name": "שיער קצר ורוד",
+      "texture": "clothing:hair/short-hair",
+      "path": "assets/items/hair/short-hair.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hair/short-hair",
+      "hue": 0,
+      "palette": {
+        "#7d534c": "#df79ad",
+        "#663931": "#9c4b79",
+        "#8e625b": "#f3a4cb",
+        "#5d403f": "#703856"
       }
     },
     {
@@ -421,7 +846,16 @@
       "frameHeight": 78,
       "walkTextures": {},
       "sourceItem": "hat/green-hat1",
-      "hue": 100
+      "hue": 0,
+      "palette": {
+        "#1e7b1f": "#1e3c7b",
+        "#318f32": "#314f8f",
+        "#3a3a3a": "#3a3a3a",
+        "#51d353": "#517ad3",
+        "#595959": "#595959",
+        "#8b8b8b": "#8b8b8b",
+        "#9effa0": "#9ebcff"
+      }
     },
     {
       "id": "hat/green-hat1--burgundy",
@@ -433,7 +867,16 @@
       "frameHeight": 78,
       "walkTextures": {},
       "sourceItem": "hat/green-hat1",
-      "hue": -130,
+      "hue": 0,
+      "palette": {
+        "#1e7b1f": "#7b1e2c",
+        "#318f32": "#8f3140",
+        "#3a3a3a": "#3a3a3a",
+        "#51d353": "#d35165",
+        "#595959": "#595959",
+        "#8b8b8b": "#8b8b8b",
+        "#9effa0": "#ff9eac"
+      },
       "tint": 11579568
     },
     {
@@ -464,7 +907,16 @@
       "frameHeight": 78,
       "walkTextures": {},
       "sourceItem": "hat/green-hat1",
-      "hue": 160
+      "hue": 0,
+      "palette": {
+        "#1e7b1f": "#5d1e7b",
+        "#318f32": "#71318f",
+        "#3a3a3a": "#3a3a3a",
+        "#51d353": "#aa51d3",
+        "#595959": "#595959",
+        "#8b8b8b": "#8b8b8b",
+        "#9effa0": "#e19eff"
+      }
     },
     {
       "id": "hat/green-hat1--white",
@@ -529,6 +981,70 @@
         "#aaaaaa": "#f2c34f",
         "#747474": "#d99a30",
         "#5c5c5c": "#a86c25"
+      }
+    },
+    {
+      "id": "hat/winter-beanie",
+      "slot": "hat",
+      "name": "כובע חורף ירוק",
+      "texture": "clothing:hat/winter-beanie",
+      "path": "assets/items/hat/winter-beanie.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {}
+    },
+    {
+      "id": "hat/winter-beanie--blue",
+      "slot": "hat",
+      "name": "כובע חורף כחול",
+      "texture": "clothing:hat/winter-beanie",
+      "path": "assets/items/hat/winter-beanie.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hat/winter-beanie",
+      "hue": 0,
+      "palette": {
+        "#2cb617": "#486bba",
+        "#0f7700": "#001a54",
+        "#16a800": "#425888",
+        "#149800": "#2f4c8e"
+      }
+    },
+    {
+      "id": "hat/winter-beanie--purple",
+      "slot": "hat",
+      "name": "כובע חורף סגול",
+      "texture": "clothing:hat/winter-beanie",
+      "path": "assets/items/hat/winter-beanie.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hat/winter-beanie",
+      "hue": 0,
+      "palette": {
+        "#2cb617": "#9d61c5",
+        "#0f7700": "#4c216d",
+        "#16a800": "#8d4eaf",
+        "#149800": "#733994"
+      }
+    },
+    {
+      "id": "hat/winter-beanie--red",
+      "slot": "hat",
+      "name": "כובע חורף אדום",
+      "texture": "clothing:hat/winter-beanie",
+      "path": "assets/items/hat/winter-beanie.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hat/winter-beanie",
+      "hue": 0,
+      "palette": {
+        "#2cb617": "#d35151",
+        "#0f7700": "#7b1e1e",
+        "#16a800": "#c34848",
+        "#149800": "#b43e3e"
       }
     },
     {
@@ -615,7 +1131,31 @@
       "frameHeight": 78,
       "walkTextures": {},
       "sourceItem": "pants/blue-jeans",
-      "hue": 120
+      "hue": 0,
+      "palette": {
+        "#001a54": "#54001a",
+        "#1b356e": "#6e1b35",
+        "#425888": "#884258",
+        "#4f669a": "#9a4f66"
+      }
+    },
+    {
+      "id": "pants/blue-jeans--gray",
+      "slot": "pants",
+      "name": "ג׳ינס אפור",
+      "texture": "clothing:pants/blue-jeans",
+      "path": "assets/items/pants/blue-jeans.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "pants/blue-jeans",
+      "hue": 0,
+      "palette": {
+        "#425888": "#8f8f8f",
+        "#001a54": "#3f3f3f",
+        "#4f669a": "#a6a6a6",
+        "#1b356e": "#626262"
+      }
     },
     {
       "id": "pants/blue-jeans--green",
@@ -627,7 +1167,13 @@
       "frameHeight": 78,
       "walkTextures": {},
       "sourceItem": "pants/blue-jeans",
-      "hue": -100
+      "hue": 0,
+      "palette": {
+        "#001a54": "#005402",
+        "#1b356e": "#1b6e1d",
+        "#425888": "#428843",
+        "#4f669a": "#4f9a51"
+      }
     },
     {
       "id": "pants/blue-jeans--purple",
@@ -639,7 +1185,13 @@
       "frameHeight": 78,
       "walkTextures": {},
       "sourceItem": "pants/blue-jeans",
-      "hue": 60
+      "hue": 0,
+      "palette": {
+        "#001a54": "#3a0054",
+        "#1b356e": "#541b6e",
+        "#425888": "#724288",
+        "#4f669a": "#834f9a"
+      }
     },
     {
       "id": "pants/blue-shorts",
@@ -678,7 +1230,30 @@
       "frameHeight": 78,
       "walkTextures": {},
       "sourceItem": "pants/blue-shorts",
-      "hue": 120
+      "hue": 0,
+      "palette": {
+        "#00277d": "#7d0027",
+        "#2f4c8e": "#8e2f4c",
+        "#486bba": "#ba486b",
+        "#ffffff": "#ffffff"
+      }
+    },
+    {
+      "id": "pants/blue-shorts--gray",
+      "slot": "pants",
+      "name": "מכנסיים קצרים אפורים",
+      "texture": "clothing:pants/blue-shorts",
+      "path": "assets/items/pants/blue-shorts.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "pants/blue-shorts",
+      "hue": 0,
+      "palette": {
+        "#486bba": "#a6a6a6",
+        "#00277d": "#3f3f3f",
+        "#2f4c8e": "#626262"
+      }
     },
     {
       "id": "pants/blue-shorts--green",
@@ -690,7 +1265,13 @@
       "frameHeight": 78,
       "walkTextures": {},
       "sourceItem": "pants/blue-shorts",
-      "hue": -100
+      "hue": 0,
+      "palette": {
+        "#00277d": "#007d03",
+        "#2f4c8e": "#2f8e32",
+        "#486bba": "#48ba4b",
+        "#ffffff": "#ffffff"
+      }
     },
     {
       "id": "pants/blue-shorts--purple",
@@ -702,12 +1283,134 @@
       "frameHeight": 78,
       "walkTextures": {},
       "sourceItem": "pants/blue-shorts",
-      "hue": 60
+      "hue": 0,
+      "palette": {
+        "#00277d": "#56007d",
+        "#2f4c8e": "#712f8e",
+        "#486bba": "#9748ba",
+        "#ffffff": "#ffffff"
+      }
+    },
+    {
+      "id": "pants/training-pants",
+      "slot": "pants",
+      "name": "מכנסי טרנינג כחולים",
+      "texture": "clothing:pants/training-pants",
+      "path": "assets/items/pants/training-pants.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {}
+    },
+    {
+      "id": "pants/training-pants--black",
+      "slot": "pants",
+      "name": "מכנסי טרנינג שחורים",
+      "texture": "clothing:pants/training-pants",
+      "path": "assets/items/pants/training-pants.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "pants/training-pants",
+      "hue": 0,
+      "palette": {
+        "#486bba": "#4a5261",
+        "#00277d": "#171c27",
+        "#2f4c8e": "#303541"
+      }
+    },
+    {
+      "id": "pants/training-pants--burgundy",
+      "slot": "pants",
+      "name": "מכנסי טרנינג בורדו",
+      "texture": "clothing:pants/training-pants",
+      "path": "assets/items/pants/training-pants.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "pants/training-pants",
+      "hue": 0,
+      "palette": {
+        "#00277d": "#7d0027",
+        "#2f4c8e": "#8e2f4c",
+        "#486bba": "#ba486b",
+        "#ffffff": "#ffffff"
+      }
+    },
+    {
+      "id": "pants/training-pants--gray",
+      "slot": "pants",
+      "name": "מכנסי טרנינג אפורים",
+      "texture": "clothing:pants/training-pants",
+      "path": "assets/items/pants/training-pants.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "pants/training-pants",
+      "hue": 0,
+      "palette": {
+        "#486bba": "#a6a6a6",
+        "#00277d": "#3f3f3f",
+        "#2f4c8e": "#626262"
+      }
+    },
+    {
+      "id": "pants/training-pants--green",
+      "slot": "pants",
+      "name": "מכנסי טרנינג ירוקים",
+      "texture": "clothing:pants/training-pants",
+      "path": "assets/items/pants/training-pants.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "pants/training-pants",
+      "hue": 0,
+      "palette": {
+        "#00277d": "#007d03",
+        "#2f4c8e": "#2f8e32",
+        "#486bba": "#48ba4b",
+        "#ffffff": "#ffffff"
+      }
+    },
+    {
+      "id": "pants/training-pants--purple",
+      "slot": "pants",
+      "name": "מכנסי טרנינג סגולים",
+      "texture": "clothing:pants/training-pants",
+      "path": "assets/items/pants/training-pants.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "pants/training-pants",
+      "hue": 0,
+      "palette": {
+        "#00277d": "#56007d",
+        "#2f4c8e": "#712f8e",
+        "#486bba": "#9748ba",
+        "#ffffff": "#ffffff"
+      }
+    },
+    {
+      "id": "pants/training-pants--white",
+      "slot": "pants",
+      "name": "מכנסי טרנינג לבנים",
+      "texture": "clothing:pants/training-pants",
+      "path": "assets/items/pants/training-pants.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "pants/training-pants",
+      "hue": 0,
+      "palette": {
+        "#486bba": "#fafcff",
+        "#00277d": "#8197ab",
+        "#2f4c8e": "#bccbd9"
+      }
     },
     {
       "id": "shirt/black-shirt",
       "slot": "shirt",
       "name": "black-shirt",
+      "sortGroup": "shirt/classic-shirt",
       "texture": "clothing:shirt/black-shirt",
       "path": "assets/items/shirt/black-shirt.png",
       "frameWidth": 64,
@@ -718,6 +1421,7 @@
       "id": "shirt/blue-shirt",
       "slot": "shirt",
       "name": "blue-shirt",
+      "sortGroup": "shirt/classic-shirt",
       "texture": "clothing:shirt/blue-shirt",
       "path": "assets/items/shirt/blue-shirt.png",
       "frameWidth": 64,
@@ -728,6 +1432,7 @@
       "id": "shirt/green-shirt",
       "slot": "shirt",
       "name": "green-shirt",
+      "sortGroup": "shirt/classic-shirt",
       "texture": "clothing:shirt/green-shirt",
       "path": "assets/items/shirt/green-shirt.png",
       "frameWidth": 64,
@@ -771,7 +1476,12 @@
       "frameHeight": 78,
       "walkTextures": {},
       "sourceItem": "shirt/red-dress",
-      "hue": -150
+      "hue": 0,
+      "palette": {
+        "#bc2300": "#003bbc",
+        "#ed4949": "#499bed",
+        "#ff5e5e": "#5eafff"
+      }
     },
     {
       "id": "shirt/red-dress--green",
@@ -783,7 +1493,12 @@
       "frameHeight": 78,
       "walkTextures": {},
       "sourceItem": "shirt/red-dress",
-      "hue": 120
+      "hue": 0,
+      "palette": {
+        "#bc2300": "#00bc23",
+        "#ed4949": "#49ed49",
+        "#ff5e5e": "#5eff5e"
+      }
     },
     {
       "id": "shirt/red-dress--purple",
@@ -795,7 +1510,12 @@
       "frameHeight": 78,
       "walkTextures": {},
       "sourceItem": "shirt/red-dress",
-      "hue": -75
+      "hue": 0,
+      "palette": {
+        "#bc2300": "#b000bc",
+        "#ed4949": "#c449ed",
+        "#ff5e5e": "#d75eff"
+      }
     },
     {
       "id": "shirt/red-dress--white",
@@ -818,6 +1538,7 @@
       "id": "shirt/red-shirt",
       "slot": "shirt",
       "name": "red-shirt",
+      "sortGroup": "shirt/classic-shirt",
       "texture": "clothing:shirt/red-shirt",
       "path": "assets/items/shirt/red-shirt.png",
       "frameWidth": 64,
@@ -825,9 +1546,28 @@
       "walkTextures": {}
     },
     {
+      "id": "shirt/red-shirt--gray",
+      "slot": "shirt",
+      "name": "חולצה אפורה",
+      "sortGroup": "shirt/classic-shirt",
+      "texture": "clothing:shirt/red-shirt",
+      "path": "assets/items/shirt/red-shirt.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "shirt/red-shirt",
+      "hue": 0,
+      "palette": {
+        "#d35151": "#8f8f8f",
+        "#b43e3e": "#626262",
+        "#7b1e1e": "#3f3f3f"
+      }
+    },
+    {
       "id": "shirt/red-shirt--pink",
       "slot": "shirt",
       "name": "pink-shirt",
+      "sortGroup": "shirt/classic-shirt",
       "texture": "clothing:shirt/red-shirt",
       "path": "assets/items/shirt/red-shirt.png",
       "frameWidth": 64,
@@ -886,6 +1626,23 @@
       }
     },
     {
+      "id": "shirt/simple-red-shirt--gray",
+      "slot": "shirt",
+      "name": "חולצה פשוטה אפורה",
+      "texture": "clothing:shirt/simple-red-shirt",
+      "path": "assets/items/shirt/simple-red-shirt.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "shirt/simple-red-shirt",
+      "hue": 0,
+      "palette": {
+        "#f56666": "#a6a6a6",
+        "#e04a4a": "#8f8f8f",
+        "#a72c2c": "#626262"
+      }
+    },
+    {
       "id": "shirt/simple-red-shirt--green",
       "slot": "shirt",
       "name": "חולצה פשוטה ירוקה",
@@ -917,6 +1674,104 @@
         "#f56666": "#f587bd",
         "#e04a4a": "#e068a2",
         "#a72c2c": "#a74574"
+      }
+    },
+    {
+      "id": "shirt/winter-sweater",
+      "slot": "shirt",
+      "name": "סוודר חורף סגול כהה",
+      "texture": "clothing:shirt/winter-sweater",
+      "path": "assets/items/shirt/winter-sweater.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {}
+    },
+    {
+      "id": "shirt/winter-sweater--black-white",
+      "slot": "shirt",
+      "name": "סוודר חורף שחור-לבן",
+      "texture": "clothing:shirt/winter-sweater",
+      "path": "assets/items/shirt/winter-sweater.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "shirt/winter-sweater",
+      "hue": 0,
+      "palette": {
+        "#3e398a": "#303541",
+        "#040036": "#10131a",
+        "#a8a2ff": "#fafcff",
+        "#322d78": "#252b36",
+        "#28236d": "#1b202b",
+        "#6159d4": "#bccbd9",
+        "#847ed3": "#e4edf5",
+        "#655ecb": "#9eafbf"
+      }
+    },
+    {
+      "id": "shirt/winter-sweater--blue",
+      "slot": "shirt",
+      "name": "סוודר חורף כחול",
+      "texture": "clothing:shirt/winter-sweater",
+      "path": "assets/items/shirt/winter-sweater.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "shirt/winter-sweater",
+      "hue": 0,
+      "palette": {
+        "#3e398a": "#394f8a",
+        "#040036": "#001036",
+        "#a8a2ff": "#a2bdff",
+        "#322d78": "#2d4278",
+        "#28236d": "#23366d",
+        "#6159d4": "#597ed4",
+        "#847ed3": "#7e97d3",
+        "#655ecb": "#5e7dcb"
+      }
+    },
+    {
+      "id": "shirt/winter-sweater--green",
+      "slot": "shirt",
+      "name": "סוודר חורף ירוק",
+      "texture": "clothing:shirt/winter-sweater",
+      "path": "assets/items/shirt/winter-sweater.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "shirt/winter-sweater",
+      "hue": 0,
+      "palette": {
+        "#3e398a": "#398a3e",
+        "#040036": "#003604",
+        "#a8a2ff": "#a2ffa8",
+        "#322d78": "#2d7832",
+        "#28236d": "#236d28",
+        "#6159d4": "#59d461",
+        "#847ed3": "#7ed384",
+        "#655ecb": "#5ecb65"
+      }
+    },
+    {
+      "id": "shirt/winter-sweater--red",
+      "slot": "shirt",
+      "name": "סוודר חורף אדום",
+      "texture": "clothing:shirt/winter-sweater",
+      "path": "assets/items/shirt/winter-sweater.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "shirt/winter-sweater",
+      "hue": 0,
+      "palette": {
+        "#3e398a": "#8a393e",
+        "#040036": "#360004",
+        "#a8a2ff": "#ffa2a8",
+        "#322d78": "#782d32",
+        "#28236d": "#6d2328",
+        "#6159d4": "#d45961",
+        "#847ed3": "#d37e84",
+        "#655ecb": "#cb5e65"
       }
     },
     {

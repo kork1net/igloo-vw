@@ -15,7 +15,7 @@ try {
     store.persist(user, legacy);
     assert.equal(store.snapshot(user, catalog).superCoins, 0);
     const offers = store.shopCatalog(catalog, 'exclusive');
-    assert.equal(offers.length, 3);
+    assert.equal(offers.length, 9);
     assert.ok(offers.every(offer => offer.price === 10 && offer.currency === 'superCoins'));
     assert.throws(() => store.purchase(user, offers[0].id, catalog, 'exclusive'),
         error => error.code === 'INSUFFICIENT_FUNDS');
