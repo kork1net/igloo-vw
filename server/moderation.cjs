@@ -80,30 +80,25 @@ class Moderation {
         if (active(sanction?.muteUntil, this.now())) throw Error('הצ׳אט שלכם מושתק כרגע.');
         if (typeof message !== 'string' || !message.trim()) throw Error('ההודעה ריקה.');
         const text = message.trim().slice(0, 70);
-        this.checkChatFlood(user.id);
         if (!isAllowedChatText(message)) throw Error(chatTextError);
         if (containsProfanity(text)) throw Error('ההודעה מכילה מילים שאינן מתאימות לצ׳אט. נסו לנסח אותה אחרת.');
-        const activity = this.chatActivity.get(user.id);
-        activity.sent.push({ at: this.now() });
+        this.checkChatRepetition(user.id, text);
         this.messages = [...this.messages.filter(entry => entry.at > this.now() - 300000),
             { userId: user.id, username: user.username, room, text, at: this.now() }].slice(-200);
         this.activityLog?.record('chat', user, room, text);
         return text;
     }
-    checkChatFlood(id) {
+    checkChatRepetition(id, text) {
         const now = this.now();
-        const activity = this.chatActivity.get(id) || { attempts: [], sent: [], blockedUntil: 0 };
+        const activity = this.chatActivity.get(id) || { sent: [] };
         this.chatActivity.set(id, activity);
-        if (activity.blockedUntil > now) {
-            throw Error(`הצ׳אט בהמתנה עקב הצפה. נסו שוב בעוד ${Math.ceil((activity.blockedUntil - now) / 1000)} שניות.`);
+        activity.sent = activity.sent.filter(entry => entry.at > now - 10000).slice(-200);
+        const key = text.normalize('NFKC').toLowerCase().replace(/[\p{M}\p{Cf}]/gu, '')
+            .replace(/[^\p{L}\p{N}]/gu, '') || text.trim();
+        if (activity.sent.filter(entry => entry.key === key).length >= 3) {
+            throw Error('ההודעה הזו נשלחה כמה פעמים ברצף. המתינו מעט לפני שליחתה שוב.');
         }
-        activity.attempts = activity.attempts.filter(at => at > now - 10000);
-        activity.sent = activity.sent.filter(entry => entry.at > now - 20000);
-        activity.attempts.push(now);
-        if (activity.attempts.length >= 8 || activity.sent.filter(entry => entry.at > now - 10000).length >= 5) {
-            activity.blockedUntil = now + 10000;
-            throw Error('זוהתה הצפה. המתינו 10 שניות לפני שליחה נוספת.');
-        }
+        activity.sent.push({ at: now, key });
     }
     report(reporter, target, room, request) {
         if (target?.isAdmin === true) throw Error('לא ניתן לדווח על מנהלים.');
