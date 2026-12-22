@@ -57,8 +57,9 @@ try {
     floodNow += 1000;
     assert.equal(flood.chat(chatter, 'Game', 'HELLO THERE!'), 'HELLO THERE!');
     floodNow += 1000;
+    assert.equal(flood.chat(chatter, 'Cafe', 'h e l l o there'), 'h e l l o there');
     const messagesBeforeFlood = flood.messages.length;
-    assert.throws(() => flood.chat(chatter, 'Cafe', 'h e l l o there'), /הצפה/);
+    assert.throws(() => flood.chat(chatter, 'Game', 'different text'), /הצפה/);
     assert.equal(flood.messages.length, messagesBeforeFlood, 'Blocked messages never enter report context');
     assert.throws(() => flood.chat(chatter, 'Game', 'different text'), /בהמתנה/);
     assert.equal(flood.chat({ id: 'other-chatter' }, 'Game', 'independent'), 'independent');

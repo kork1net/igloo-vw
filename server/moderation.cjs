@@ -80,21 +80,17 @@ class Moderation {
         if (active(sanction?.muteUntil, this.now())) throw Error('הצ׳אט שלכם מושתק כרגע.');
         if (typeof message !== 'string' || !message.trim()) throw Error('ההודעה ריקה.');
         const text = message.trim().slice(0, 70);
-        this.checkChatFlood(user.id, text);
+        this.checkChatFlood(user.id);
         if (!isAllowedChatText(message)) throw Error(chatTextError);
         if (containsProfanity(text)) throw Error('ההודעה מכילה מילים שאינן מתאימות לצ׳אט. נסו לנסח אותה אחרת.');
         const activity = this.chatActivity.get(user.id);
-        activity.sent.push({ at: this.now(), key: this.chatKey(text) });
+        activity.sent.push({ at: this.now() });
         this.messages = [...this.messages.filter(entry => entry.at > this.now() - 300000),
             { userId: user.id, username: user.username, room, text, at: this.now() }].slice(-200);
         this.activityLog?.record('chat', user, room, text);
         return text;
     }
-    chatKey(text) {
-        return text.normalize('NFKC').toLowerCase().replace(/[\p{M}\p{Cf}]/gu, '')
-            .replace(/[^\p{L}\p{N}]/gu, '').replace(/(\p{L})\1+/gu, '$1');
-    }
-    checkChatFlood(id, text) {
+    checkChatFlood(id) {
         const now = this.now();
         const activity = this.chatActivity.get(id) || { attempts: [], sent: [], blockedUntil: 0 };
         this.chatActivity.set(id, activity);
@@ -104,11 +100,9 @@ class Moderation {
         activity.attempts = activity.attempts.filter(at => at > now - 10000);
         activity.sent = activity.sent.filter(entry => entry.at > now - 20000);
         activity.attempts.push(now);
-        const key = this.chatKey(text);
-        if (activity.attempts.length >= 8 || activity.sent.filter(entry => entry.at > now - 10000).length >= 5
-            || activity.sent.filter(entry => entry.key === key).length >= 2) {
+        if (activity.attempts.length >= 8 || activity.sent.filter(entry => entry.at > now - 10000).length >= 5) {
             activity.blockedUntil = now + 10000;
-            throw Error('זוהתה הצפה או חזרה מוגזמת על הודעות. המתינו 10 שניות לפני שליחה נוספת.');
+            throw Error('זוהתה הצפה. המתינו 10 שניות לפני שליחה נוספת.');
         }
     }
     report(reporter, target, room, request) {
