@@ -724,23 +724,44 @@ io.on('connection', (socket) => {
         }
     });
 
+    // A bounded distance budget absorbs packet jitter without allowing an idle
+    // client to bank seconds of movement or gain speed by sending more packets.
+    let movementAt = performance.now();
+    let movementCredit = 24;
     const updatePosition = (position) => {
         const player = players.get(socket.id);
         if (!player) return;
 
         if (!Number.isFinite(position?.x) || !Number.isFinite(position?.y)) return;
 
+        const now = performance.now();
+        const elapsed = Math.max(0, now - movementAt) / 1000;
+        movementAt = now;
+        const speed = player.isRunning || position.isRunning === true ? 380 : 220;
+        movementCredit = Math.min(24 + speed * 0.25, movementCredit + elapsed * speed);
         const margin = room === 'Game' ? 25 : 65;
-        const destination = roomColliders.length ? resolveMovement(player, {
-            x: Math.max(margin, Math.min(1280 - margin, position.x)),
-            y: Math.max(margin, Math.min(720 - margin, position.y))
-        }, roomColliders) : position;
+        const requestedX = Math.max(margin, Math.min(1280 - margin, position.x));
+        const requestedY = Math.max(margin, Math.min(720 - margin, position.y));
+        const dx = requestedX - player.x, dy = requestedY - player.y;
+        const distance = Math.hypot(dx, dy);
+        const ratio = distance > movementCredit ? movementCredit / distance : 1;
+        const limited = { x: player.x + dx * ratio, y: player.y + dy * ratio };
+        const bounded = {
+            x: Math.max(margin, Math.min(1280 - margin, limited.x)),
+            y: Math.max(margin, Math.min(720 - margin, limited.y))
+        };
+        const destination = roomColliders.length ? resolveMovement(player, bounded, roomColliders) : bounded;
+        movementCredit = Math.max(0, movementCredit - Math.hypot(destination.x - player.x, destination.y - player.y));
         player.x = destination.x;
         player.y = destination.y;
         player.direction = Number.isInteger(position.direction) && position.direction >= 0 && position.direction <= 6 ? position.direction : player.direction;
         player.facingLeft = Boolean(position.facingLeft);
         player.isMoving = Boolean(position.isMoving);
         player.isRunning = Boolean(position.isRunning);
+
+        if (Math.hypot(position.x - player.x, position.y - player.y) > 0.01) {
+            socket.emit('playerCorrection', { ...player });
+        }
 
         broadcastPlayer(player, 'playerMoved', socket);
     };
@@ -752,6 +773,8 @@ io.on('connection', (socket) => {
         const now = performance.now();
         const delta = Math.max(0, now - background.updatedAt) / 1000;
         background.updatedAt = now;
+        movementAt = now;
+        movementCredit = 0;
         const target = background.target;
         const previous = { x: player.x, y: player.y };
         if (target) {
@@ -795,6 +818,7 @@ io.on('connection', (socket) => {
     socket.on('playerBackground', (request, acknowledge) => {
         if (!request || typeof request.hidden !== 'boolean') return;
         if (request.hidden) {
+            if (background) { advanceBackground(); return; }
             if (!Number.isFinite(request.state?.x) || !Number.isFinite(request.state?.y)) return;
             updatePosition(request.state);
             const target = request.target;

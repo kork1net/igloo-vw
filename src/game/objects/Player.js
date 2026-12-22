@@ -7,6 +7,10 @@ import { adminStyle, stylePlayerName } from '../ui/AdminStyle';
 import { createMinigameBadge, createTradeBadge } from './MinigameBadge';
 import { resolveMovement } from '../../../shared/collision';
 
+// Keep movement math stable if another script replaces the global function.
+// The server independently enforces travel speed; this is only client stability.
+const movementDistance = Math.hypot.bind(Math);
+
 export class Player {
     constructor(scene, x, y, username = 'Player1') {
         this.username = username;
@@ -214,7 +218,7 @@ export class Player {
             const distanceX = this.moveTarget.x - this.container.x;
             const distanceY = this.moveTarget.y - this.container.y;
 
-            const distance = Math.hypot(distanceX, distanceY);
+            const distance = movementDistance(distanceX, distanceY);
 
             if (distance > 0) {
                 this.updateDirection(distanceX, distanceY);
@@ -256,7 +260,7 @@ export class Player {
         if (this.scene.colliders?.length) {
             const resolved = resolveMovement({ x: previousX, y: previousY }, this.container, this.scene.colliders);
             this.container.setPosition(resolved.x, resolved.y);
-            if (this.moveTarget && Math.hypot(resolved.x - previousX, resolved.y - previousY) < 0.01) {
+            if (this.moveTarget && movementDistance(resolved.x - previousX, resolved.y - previousY) < 0.01) {
                 this.moveTarget = null;
                 this.isRunning = false;
                 this.scene.pendingTransition = null;

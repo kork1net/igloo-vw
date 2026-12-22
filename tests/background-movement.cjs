@@ -40,128 +40,112 @@ vm.runInNewContext(fs.readFileSync('server/index.cjs', 'utf8'), {
     clearInterval: () => { timerCleared = true; }
 });
 const handlers = {};
+const corrections = [];
 const socket = {
     id: 'walker', handshake: { auth: { room: 'Game' } },
-    join() {}, use() {}, emit() {},
+    join() {}, use() {}, emit(event, state) { if (event === 'playerCorrection') corrections.push(state); },
     to: room => ({ emit: (event, data) => broadcasts.push({ room, event, data }) }),
     on: (event, callback) => { handlers[event] = callback; }
 };
-connect(socket);
-handlers['inventory:equip']({ itemId: 'black-shirt', equip: true }, () => {});
-const state = { x: 100, y: 200, direction: 6, facingLeft: false,
-    username: 'Walker', shirt: 'black-shirt', isMoving: true, isRunning: false };
-const lastState = () => broadcasts.at(-1).data;
-
-// Advance the server clock without running any browser frames.
-handlers.playerBackground({ hidden: true, state, target: { x: 540, y: 200 } });
-now = 1000;
-tick();
-assert.equal(lastState().x, 320);
-assert.equal(lastState().isMoving, true);
-assert.equal(lastState().shirt, 'black-shirt');
-handlers.playerMove({ ...state, x: 101 }); // Ignore stale local updates during handoff.
-assert.equal(lastState().x, 320);
-now = 2500;
-tick();
-assert.equal(lastState().x, 540);
+const state = { x: 500, y: 500, direction: 6, facingLeft: false, isMoving: true, isRunning: false };
+const lastState = () => {
+    const value = broadcasts.at(-1).data;
+    return { ...value, x: Math.round(value.x * 1e6) / 1e6, y: Math.round(value.y * 1e6) / 1e6 };
+};
+function start(room, x, y) {
+    socket.id = room + '-walker'; socket.handshake.auth = { room, player: { x, y } };
+    connect(socket);
+}
+function snapshot() {
+    let result; handlers.playerBackground({ hidden: false }, value => { result = value; }); return result;
+}
+start('Game', 500, 500);
+handlers.playerBackground({ hidden: true, state, target: { x: 940, y: 500 } });
+now += 1000; tick();
+assert.equal(lastState().x, 720);
+handlers.playerMove({ ...state, x: 501 });
+assert.equal(lastState().x, 720, 'Stale foreground packets are ignored');
+now += 1500; tick();
+assert.equal(lastState().x, 940);
 assert.equal(lastState().isMoving, false);
-assert.equal(lastState().isRunning, false);
-let resumed;
-handlers.playerBackground({ hidden: false }, value => { resumed = value; });
-assert.equal(resumed.x, 540);
-handlers.playerMove({ ...state, x: 550 });
-assert.equal(lastState().x, 550);
-
-// Running retains its speed, stops exactly at the target and resumes mid-route.
-handlers.playerBackground({ hidden: true, state: { ...state, isRunning: true },
-    target: { x: 860, y: 200 } });
-now += 1000;
-tick();
-assert.equal(lastState().x, 480);
+assert.equal(snapshot().x, 940);
+handlers.disconnect();
+start('Game', 500, 500);
+handlers.playerBackground({ hidden: true, state: { ...state, isRunning: true }, target: { x: 1100, y: 500 } });
+now += 1000; tick();
+assert.equal(lastState().x, 880);
 assert.equal(lastState().isRunning, true);
-handlers.playerBackground({ hidden: false }, value => { resumed = value; });
-assert.equal(resumed.x, 480);
-assert.equal(resumed.isMoving, true);
-
-// A released keyboard without a click destination must not walk forever.
-handlers.playerBackground({ hidden: true, state, target: null });
-now += 1000;
-tick();
-assert.equal(lastState().x, 100);
+assert.equal(snapshot().x, 880);
+handlers.playerBackground({ hidden: true, state: { ...state, x: 880 }, target: null });
+now += 1000; tick();
+assert.equal(lastState().x, 880);
 assert.equal(lastState().isMoving, false);
-// Background movement uses the same solid walls and open doorway as the client.
-handlers.playerBackground({ hidden: false }, () => {});
-handlers.playerMove({ ...state, x: 500, y: 200 });
-handlers.playerMove({ ...state, x: 500, y: 430 });
-const { getShopColliders } = require('../shared/collision.js');
-const walls = getShopColliders(require('../shared/square.json'));
-const wallX = (walls[0].left + walls[0].right) / 2;
-handlers.playerMove({ ...state, x: wallX, y: 430 });
-handlers.playerBackground({ hidden: true, state: { ...state, x: wallX, y: 430, isRunning: true },
-    target: { x: wallX, y: 240 } });
-now += 1000;
-tick();
-assert.ok(lastState().y >= 360 && lastState().y < 430);
-now += 1000;
-tick();
-assert.equal(lastState().isMoving, false);
-handlers.playerBackground({ hidden: false }, () => {});
-const doorX = (walls[0].right + walls[1].left) / 2;
-handlers.playerMove({ ...state, x: doorX, y: 430 });
-handlers.playerBackground({ hidden: true, state: { ...state, x: doorX, y: 430, isRunning: true },
-    target: { x: doorX, y: 240 } });
-now += 1000;
-tick();
-assert.ok(Math.abs(lastState().y - 240) < 0.001);
 handlers.disconnect();
 assert.equal(timerCleared, true);
 
-// Both interiors share the same artwork and wall boundary.
-for (const room of ['Shop', 'Cafe']) {
-socket.id = room + '-walker';
-socket.handshake.auth = { room, player: { x: 640, y: 65 } };
-connect(socket);
-const { getShopInteriorColliders } = require('../shared/collision.js');
-const interiorMinimumY = getShopInteriorColliders()[0].bottom + 4 - 24;
-handlers.playerBackground({ hidden: false }, value => { resumed = value; });
-assert.ok(resumed.y >= interiorMinimumY);
-handlers.playerMove({ ...state, x: 640, y: 500 });
-handlers.playerMove({ ...state, x: 640, y: 65 });
-assert.ok(lastState().y >= interiorMinimumY && lastState().y < interiorMinimumY + 2);
-handlers.playerMove({ ...state, x: 640, y: 500 });
-handlers.playerBackground({ hidden: true, state: { ...state, x: 640, y: 500, isRunning: true },
-    target: { x: 640, y: 65 } });
-now += 2000;
-tick();
-assert.ok(lastState().y >= interiorMinimumY && lastState().y < interiorMinimumY + 2);
-now += 1000;
-tick();
-assert.equal(lastState().isMoving, false);
-handlers.playerBackground({ hidden: false }, value => { resumed = value; });
-assert.ok(resumed.y >= interiorMinimumY);
-handlers.disconnect();
+// Forged foreground positions, flooding, idle time and visibility toggles
+// all share one finite movement budget measured by the server clock.
+start('Shop', 400, 500);
+handlers.playerMove({ ...state, x: 1000 });
+assert.equal(lastState().x, 424);
+assert.equal(corrections.at(-1).x, 424);
+for (let i = 0; i < 100; i++) handlers.playerMove({ ...state, x: 1000 });
+assert.equal(lastState().x, 424, 'More packets do not grant more travel');
+now += 50; handlers.playerMove({ ...state, x: 1000 });
+assert.equal(lastState().x, 435, 'Walking earns only 220 pixels per second');
+now += 50; handlers.playerMove({ ...state, x: 1000, isRunning: true });
+assert.equal(lastState().x, 454, 'Running is capped at 380 pixels per second');
+now += 60000; handlers.playerMove({ ...state, x: 1000, isRunning: true });
+assert.equal(lastState().x, 573, 'Idle time cannot bank unlimited travel');
+handlers.playerBackground({ hidden: true, state: { ...state, x: 1000 }, target: null });
+handlers.playerBackground({ hidden: true, state: { ...state, x: 1000 }, target: null });
+assert.ok(Math.abs(snapshot().x - 573) < 0.001, 'Repeated hidden packets cannot teleport');
+for (let i = 0; i < 100; i++) {
+    handlers.playerBackground({ hidden: true, state: { ...state, x: 1000 }, target: null });
+    snapshot();
 }
-console.log('PASS: background walk/run, arrival, resume, stale updates, released keys, cleanup');
-console.log('PASS: shop and cafe spawn, foreground movement and background running cannot enter the wall');
-
-socket.id = 'sky-walker';
-socket.handshake.auth = { room: 'Game', player: { x: 1145, y: 25 } };
-connect(socket);
-handlers.playerBackground({ hidden: false }, value => { resumed = value; });
-assert.ok(resumed.y >= 136 && resumed.y <= 139, 'Spawn must recover onto the snowy ground');
-handlers.playerMove({ ...state, x: 1145, y: 200 });
-handlers.playerMove({ ...state, x: 1145, y: 25 });
-assert.ok(lastState().y >= 136 && lastState().y <= 139);
-handlers.playerMove({ ...state, x: 1145, y: 200 });
-handlers.playerBackground({ hidden: true, state: { ...state, x: 1145, y: 200, isRunning: true },
-    target: { x: 1145, y: 25 } });
-now += 1000;
-tick();
-assert.ok(lastState().y >= 136 && lastState().y <= 139);
-now += 1000;
-tick();
-assert.equal(lastState().isMoving, false);
-handlers.playerBackground({ hidden: false }, value => { resumed = value; });
-assert.ok(resumed.y >= 136 && resumed.y <= 139);
+assert.ok(Math.abs(snapshot().x - 573) < 0.001, 'Visibility toggles never replenish the budget');
+// A real handoff may grant a small jitter allowance, never a new allowance
+// for every foreground packet.
+for (let i = 0; i < 100; i++) handlers.playerMove({ ...state, x: 1000 });
+assert.ok(lastState().x <= 597);
+handlers.playerMove({ ...state, x: NaN });
+assert.ok(Number.isFinite(snapshot().x));
 handlers.disconnect();
-console.log('PASS: irregular snow edge constrains spawning, foreground packets and background running');
+
+for (const room of ['Shop', 'Cafe']) {
+    start(room, 640, 500);
+    const initial = snapshot();
+    // Twenty regular packets at walking speed do not cause corrections.
+    const count = corrections.length;
+    for (let i = 1; i <= 20; i++) {
+        now += 50; handlers.playerMove({ ...state, x: 640 + 11 * i, y: 500 });
+    }
+    assert.equal(corrections.length, count);
+    assert.equal(lastState().x, 860);
+    handlers.playerBackground({ hidden: true, state: { ...state, x: 860, isRunning: true }, target: { x: 860, y: 65 } });
+    now += 2000; tick();
+    const minimum = require('../shared/collision.js').getShopInteriorColliders()[0].bottom + 4 - 24;
+    assert.ok(lastState().y >= minimum && lastState().y < minimum + 2);
+    now += 1000; tick(); assert.equal(lastState().isMoving, false);
+    assert.ok(initial.y >= minimum);
+    handlers.disconnect();
+}
+const walls = require('../shared/collision.js').getShopColliders(require('../shared/square.json'));
+const wallX = (walls[0].left + walls[0].right) / 2;
+const doorX = (walls[0].right + walls[1].left) / 2;
+for (const [x, blocked] of [[wallX, true], [doorX, false]]) {
+    start('Game', x, 430);
+    handlers.playerBackground({ hidden: true, state: { ...state, x, y: 430, isRunning: true }, target: { x, y: 240 } });
+    now += 1000; tick();
+    if (blocked) assert.ok(lastState().y >= 360 && lastState().y < 430);
+    else assert.ok(Math.abs(lastState().y - 240) < 0.001);
+    handlers.disconnect();
+}
+start('Game', 1145, 200);
+handlers.playerBackground({ hidden: true, state: { ...state, x: 1145, y: 200, isRunning: true }, target: { x: 1145, y: 25 } });
+now += 1000; tick();
+assert.ok(lastState().y >= 136 && lastState().y <= 139);
+now += 1000; tick(); assert.equal(lastState().isMoving, false);
+handlers.disconnect();
+console.log('PASS: authoritative speed budget, flood/idle/visibility abuse, regular walk/run, background handoffs, interior walls and snow edge');

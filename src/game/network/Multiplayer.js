@@ -307,6 +307,11 @@ export default class Multiplayer {
         });
 
         this.socket.on('backgroundState', state => this.applyBackgroundState(state));
+        this.socket.on('playerCorrection', state => {
+            if (this.backgroundControlled) return;
+            this.applyBackgroundState(state);
+            this.lastSentState = null;
+        });
 
         this.socket.on('currentPlayers', (players) => {
             this.scene.setVanishState(players[this.socket.id]?.vanished === true);
