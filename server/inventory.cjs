@@ -52,6 +52,7 @@ class Inventories {
         const profile = this.newProfile(user, (previous.revision || 0) + 1);
         // Keep receipts without pending notices so retrying an old gift cannot restore wiped balances.
         profile.adminGrants = (previous.adminGrants || []).map(gift => ({ ...gift, acknowledged: true }));
+        profile.couponReceipts = previous.couponReceipts || {};
         profile.adminResetHistory = [...history, { id: request.id, adminId: admin.id, at: Date.now() }];
         this.persist(user, profile);
         return { reset: true, inventory: this.snapshot(user, catalog) };
@@ -479,6 +480,24 @@ class Inventories {
             onGranted?.(recipient, gift);
         }
         return batch.recipients.length;
+    }
+
+    rewardCoupon(user, code, catalog) {
+        const profile = this.load(user);
+        if (profile.couponReceipts?.[code.id]) return profile.couponReceipts[code.id];
+        const earned = { code: code.code, coins: code.rewards.currency, rankingPoints: code.rewards.rankingPoints,
+            superCoins: code.rewards.superCoins, itemId: code.rewards.itemId };
+        let next = { ...profile };
+        if (earned.itemId) {
+            if (!catalog.items.some(item => item.id === earned.itemId)) throw new InventoryError('הפריט שבקוד אינו זמין כרגע.');
+            if (!user.isAdmin) next = { ...next, ...this.addItem(profile, earned.itemId) };
+        }
+        for (const [key, amount] of [['currency', earned.coins], ['rankingPoints', earned.rankingPoints], ['superCoins', earned.superCoins]]) {
+            next[key] = (profile[key] || 0) + amount;
+            if (!Number.isSafeInteger(next[key])) throw new InventoryError('היתרה חורגת מהמותר.');
+        }
+        this.persist(user, { ...next, couponReceipts: { ...profile.couponReceipts, [code.id]: earned }, revision: (profile.revision || 0) + 1 });
+        return earned;
     }
 
     acknowledgeGift(user, id, senderId) {

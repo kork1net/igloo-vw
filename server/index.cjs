@@ -36,6 +36,8 @@ const { Rarities } = require('./rarities.cjs');
 const rarities = new Rarities(hosting.raritiesFile);
 const { Inventories, InventoryError } = require('./inventory.cjs');
 const inventories = new Inventories(hosting.playersDirectory);
+const { Coupons } = require('./coupons.cjs');
+const coupons = new Coupons(accounts.filename + '.coupons.json', inventories);
 
 let clothingCatalog = buildCatalog();
 let catalogUpdatedAt = Date.now();
@@ -47,6 +49,10 @@ function getCatalog() {
         catalogUpdatedAt = Date.now();
     }
     return clothingCatalog;
+}
+
+if (process.env.NODE_ENV !== 'test') {
+    coupons.syncDefinitions(hosting.couponDefinitionsFile, getCatalog(), !hosting.production);
 }
 
 const io = createGameServer(Server, hosting);
@@ -219,6 +225,9 @@ io.on('connection', (socket) => {
         moderators: actor.isAdmin ? [...accounts.users.values()].map(user => accounts.findUser(user.username))
             .filter(user => user.isModerator).map(user => user.username) : [] })));
     socket.on('staff:chatlog', staffRequest((actor, request) => staffLog.list(actor, request?.before)));
+    socket.on('admin:couponList', staffRequest(actor => ({ codes: coupons.list(actor) })));
+    socket.on('admin:couponCreate', staffRequest((actor, request) => ({ codes: coupons.create(actor, request, getCatalog()) })));
+    socket.on('admin:couponDisable', staffRequest((actor, request) => ({ codes: coupons.disable(actor, request?.id) })));
     socket.on('staff:recentRegistrations', staffRequest(actor => {
         if (!staff(actor)) throw Error('הפעולה זמינה לצוות בלבד.');
         return { usernames: accounts.recentRegistrations() };
@@ -569,6 +578,12 @@ io.on('connection', (socket) => {
                 ? error.message : 'לא ניתן לשמור את השינוי. נסו שוב.' });
         }
     };
+    socket.on('coupon:redeem', (request, reply) => {
+        if (typeof reply !== 'function') return;
+        let redemption;
+        inventoryAction(() => { redemption = coupons.redeem(user, request?.code, getCatalog()); },
+            result => reply({ ...result, ...(result.ok ? { redemption } : {}) }));
+    });
     socket.on('cafe:secretCup', (request, reply) => {
         if (typeof reply !== 'function') return;
         let secretReward;

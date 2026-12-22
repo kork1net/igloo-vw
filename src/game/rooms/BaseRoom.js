@@ -11,6 +11,7 @@ import { createAdminBadge } from '../objects/AdminBadge';
 import { createModeratorBadge } from '../objects/ModeratorBadge';
 import { openReport, openSanctions, openStaffInbox } from '../ui/Moderation';
 import { compareItems } from '../../../shared/item-order';
+import { openCoupon } from '../ui/Coupons';
 import { mountWorldSiteNavigation } from '../ui/WorldSiteNavigation';
 import Multiplayer from '../network/Multiplayer';
 import { showLoadingScreen } from '../ui/LoadingScreen';
@@ -320,6 +321,7 @@ export class BaseRoom extends Scene {
         this.load.image('quest-button', 'assets/ui/quest-button.png');
         this.load.image('trade-symbol', 'assets/ui/trade-symbol.png');
         this.load.image('report-button', 'assets/ui/report-button.png');
+        this.load.image('coupon-button', 'assets/ui/coupon-button.png');
         this.load.image('exclusive-scroll', 'assets/ui/scroll.png');
         this.load.image('super-coin-symbol', 'assets/ui/super-coin-symbol.png');
         this.load.image('catching-snow-background', 'assets/ui/catching-snow-background.png');
@@ -405,7 +407,7 @@ export class BaseRoom extends Scene {
         const chatLeft = Math.floor((sendX - buttonWidth / 2 - 16) / 4) * 4;
         const chatRight = Math.ceil((inputX + inputWidth / 2 + 16) / 4) * 4;
         addBarPanel((chatLeft + chatRight) / 2, chatRight - chatLeft);
-        const controlsWidth = 216;
+        const controlsWidth = 264;
         const controlsX = chatRight + 12 + controlsWidth / 2;
         addBarPanel(controlsX, controlsWidth);
 
@@ -432,7 +434,7 @@ export class BaseRoom extends Scene {
         // Inventory button
 
         const inventoryButton = this.add.image(
-            controlsX - 72,
+            controlsX - 96,
             panelY,
             'inv-button'
         )
@@ -448,7 +450,7 @@ export class BaseRoom extends Scene {
 
         this.addButtonHover(sendButton);
         this.addButtonHover(inventoryButton);
-        const questButton = this.add.image(controlsX + 24, panelY, 'quest-button')
+        const questButton = this.add.image(controlsX, panelY, 'quest-button')
             .setScale(buttonHeight / this.textures.get('quest-button').getSourceImage().height)
             .setInteractive({ useHandCursor: true }).setDepth(101).setScrollFactor(0);
         this.addButtonHover(questButton);
@@ -484,7 +486,15 @@ export class BaseRoom extends Scene {
             this.sound.play('wood-tap-ui');
             openActiveQuests(this);
         });
-        const settingsButton = this.add.image(controlsX + 72, panelY, 'settings-button')
+        const couponButton = this.add.image(controlsX + 48, panelY, 'coupon-button')
+            .setDisplaySize(buttonWidth, buttonHeight).setInteractive({ useHandCursor: true })
+            .setDepth(101).setScrollFactor(0);
+        this.addButtonHover(couponButton);
+        couponButton.on('pointerdown', (pointer, localX, localY, event) => {
+            event.stopPropagation(); this.emojiMenu?.setVisible(false);
+            this.sound.play('wood-tap-ui'); openCoupon(this);
+        });
+        const settingsButton = this.add.image(controlsX + 96, panelY, 'settings-button')
             .setDisplaySize(buttonWidth, buttonHeight).setInteractive({ useHandCursor: true })
             .setDepth(101).setScrollFactor(0);
         this.addButtonHover(settingsButton);
@@ -494,11 +504,11 @@ export class BaseRoom extends Scene {
             this.sound.play('wood-tap-ui');
             openSettings(this);
         });
-        this.emojiButton = this.add.image(controlsX - 24, panelY, 'emoji-button')
+        this.emojiButton = this.add.image(controlsX - 48, panelY, 'emoji-button')
             .setDisplaySize(buttonWidth, buttonHeight).setInteractive({ useHandCursor: true })
             .setDepth(101).setScrollFactor(0);
         this.addButtonHover(this.emojiButton);
-        this.emojiMenu = createEmojiMenu(this, this.emojiButton, controlsX - 48, panelY - 124);
+        this.emojiMenu = createEmojiMenu(this, this.emojiButton, controlsX - 72, panelY - 124);
 
         const sendMessage = async () => {
             const message = input.value.trim();

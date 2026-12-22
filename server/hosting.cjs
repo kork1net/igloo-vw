@@ -28,6 +28,7 @@ function configureHosting(env = process.env) {
         }
     }
     return { production, port, origins, staticDirectory, dataDirectory, questsDirectory,
+        couponDefinitionsFile: path.join(__dirname, 'coupon-definitions.json'),
         accountsFile: env.VW_ACCOUNTS_FILE || (dataDirectory ? path.join(dataDirectory, 'accounts.json') : undefined),
         playersDirectory: env.VW_PLAYERS_DIR || (dataDirectory ? path.join(dataDirectory, 'players')
             : env.VW_ACCOUNTS_FILE ? env.VW_ACCOUNTS_FILE + '.players' : undefined),
@@ -71,7 +72,7 @@ function staticHandler(directory) {
             const stat = fs.statSync(filename);
             if (!stat.isFile()) throw new Error('Not a file');
             response.writeHead(200, { 'Content-Type': mime[path.extname(filename).toLowerCase()] || 'application/octet-stream',
-                'Content-Length': stat.size, 'Cache-Control': 'no-cache' });
+                'Content-Length': stat.size, 'Cache-Control': pathname === '/version.json' ? 'no-store' : 'no-cache' });
             if (request.method === 'HEAD') { response.end(); return; }
             const stream = fs.createReadStream(filename);
             stream.on('error', () => response.destroy());

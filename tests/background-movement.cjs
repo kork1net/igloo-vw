@@ -17,7 +17,7 @@ vm.runInNewContext(fs.readFileSync('server/index.cjs', 'utf8'), {
     require: name => name === 'socket.io' ? { Server }
         : name === './hosting.cjs' ? require('./helpers/hosting-memory.cjs')
         : name === './moderation.cjs' ? require('./helpers/moderation-memory.cjs')
-        : ['./beta-whitelist.cjs', './staff-log.cjs'].includes(name) ? require('./helpers/server-services-memory.cjs')
+        : ['./beta-whitelist.cjs', './staff-log.cjs', './coupons.cjs'].includes(name) ? require('./helpers/server-services-memory.cjs')
         : name === './client-ip.cjs' ? require('../server/client-ip.cjs')
         : name === '../shared/collision.js' ? require('../shared/collision.js')
         : name === '../shared/square.json' ? require('../shared/square.json')

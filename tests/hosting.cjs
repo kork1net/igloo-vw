@@ -21,6 +21,7 @@ const once = (socket, event) => new Promise((resolve, reject) => {
     fs.mkdirSync(site);
     fs.writeFileSync(path.join(site, 'index.html'), '<h1>Igloo</h1>');
     fs.writeFileSync(path.join(site, 'app.js'), 'console.log("ok");');
+    fs.writeFileSync(path.join(site, 'version.json'), JSON.stringify({ version: 'test-build-version' }));
     fs.writeFileSync(path.join(site, '.env'), 'PRIVATE');
     assert.throws(() => configureHosting({ NODE_ENV: 'production' }), /VW_DATA_DIR/);
     assert.throws(() => configureHosting({ NODE_ENV: 'production', VW_DATA_DIR: data }), /VW_PUBLIC_URL/);
@@ -36,6 +37,9 @@ const once = (socket, event) => new Promise((resolve, reject) => {
     assert.equal((await fetch(origin + '/app.js', { method: 'HEAD' })).status, 200);
     assert.equal((await fetch(origin, { method: 'POST' })).status, 405);
     assert.equal((await fetch(origin + '/healthz')).status, 200);
+    const versionResponse = await fetch(origin + '/version.json');
+    assert.equal(versionResponse.headers.get('cache-control'), 'no-store');
+    assert.equal((await versionResponse.json()).version, 'test-build-version');
     for (const url of ['/server/data/accounts.json', '/.env', '/%2e%2e/server/accounts.cjs', '/%5c..%5caccounts.json', '/missing.png']) {
         assert.equal((await fetch(origin + url)).status, 404, url);
     }

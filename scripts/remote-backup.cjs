@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const dailyName = /^igloo-daily-\d{4}-\d{2}-\d{2}\.json\.gz$/;
-const allowed = filename => filename === 'accounts.json' || filename === 'accounts.json.whitelist.json' || filename === 'item-rarities.json' || filename === 'moderation.json'
+const allowed = filename => filename === 'accounts.json' || filename === 'accounts.json.whitelist.json' || filename === 'accounts.json.coupons.json' || filename === 'item-rarities.json' || filename === 'moderation.json'
     || filename.startsWith('players/') || /^quests\/(leo-quests|resident-quests)\.json$/.test(filename);
 
 function collect(root) {
@@ -21,7 +21,7 @@ function collect(root) {
             files[filename] = { text, sha256: hash(text) };
         }
     };
-    for (const name of ['accounts.json', 'accounts.json.whitelist.json', 'players', 'item-rarities.json', 'moderation.json', 'quests']) {
+    for (const name of ['accounts.json', 'accounts.json.whitelist.json', 'accounts.json.coupons.json', 'players', 'item-rarities.json', 'moderation.json', 'quests']) {
         if (fs.existsSync(path.join(root, name))) read(name);
     }
     if (!files['accounts.json']) throw new Error('Accounts file missing');

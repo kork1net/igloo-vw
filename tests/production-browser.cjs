@@ -37,7 +37,7 @@ const peers = [];
             return round;
         };
     }
-    if (process.argv.includes('--admin-activation') || process.argv.includes('--moderation') || process.argv.includes('--beta-whitelist')) Object.assign(process.env, {
+    if (process.argv.includes('--admin-activation') || process.argv.includes('--moderation') || process.argv.includes('--beta-whitelist') || process.argv.includes('--coupons')) Object.assign(process.env, {
         VW_BOOTSTRAP_ADMIN_USERNAME: 'ReleaseTest', VW_BOOTSTRAP_ADMIN_SECRET: activationSecret
     });
     ({ io } = require('../server/index.cjs'));
@@ -347,6 +347,58 @@ const peers = [];
         form.requestSubmit();
     `);
     await until('!!document.querySelector(".game-chat-input")');
+    if (process.argv.includes('--coupons')) {
+        await sleep(600);
+        await evaluate(`(async () => {const s=document.querySelector('.game-chat-input').phaser.scene;
+            const result=await s.multiplayer.requestInventory('admin:activate',{secret:${JSON.stringify(activationSecret)}});
+            s.registry.set('auth',{...s.registry.get('auth'),user:result.user});s.registry.set('rankUpQueue',[]);s.scene.restart();})()`);
+        await until(`!!document.querySelector('.game-chat-input')?.phaser.scene.staffButton`);
+        await sleep(600);
+        await evaluate(`document.querySelector('.game-chat-input').phaser.scene.staffButton.emit('pointerdown',{},0,0,{stopPropagation(){}})`);
+        await until(`!![...document.querySelectorAll('.moderation-button')].find(b=>b.textContent==='ניהול קודים')`);
+        await evaluate(`[...document.querySelectorAll('.moderation-button')].find(b=>b.textContent==='ניהול קודים').click()`);
+        await until(`!!document.querySelector('.coupon-admin-form') && !document.querySelector('.coupon-admin-form button').disabled`);
+        await evaluate(`(() => {const f=document.querySelector('.coupon-admin-form');f.elements.code.value='BROWSER-CODE';
+            f.elements.currency.value='40';f.elements.rankingPoints.value='5';f.elements.superCoins.value='2';
+            f.elements.itemId.value='shirt/black-shirt';f.elements.maxRedemptions.value='2';f.requestSubmit();})()`);
+        await until(`document.querySelector('.coupon-list').textContent.includes('BROWSER-CODE')`);
+        await evaluate(`document.querySelector('.coupon-screen .resident-close').click()`);
+        await until(`!document.querySelector('.coupon-screen')`);
+        await evaluate(`document.querySelector('.staff-center-dialogue .resident-close').click()`);
+        await until(`!document.querySelector('.moderation-screen')`);
+        const openCoupon = async () => {
+            const p=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                const b=s.children.list.find(o=>o.texture?.key==='coupon-button');const r=s.game.canvas.getBoundingClientRect();
+                return {x:r.left+b.x*r.width/1280,y:r.top+b.y*r.height/720};})()`);
+            await send('Input.dispatchMouseEvent',{type:'mousePressed',...p,button:'left',clickCount:1});
+            await send('Input.dispatchMouseEvent',{type:'mouseReleased',...p,button:'left',clickCount:1});
+            await until(`!!document.querySelector('.coupon-redeem-form')`);
+        };
+        await openCoupon();
+        await evaluate(`(() => {const f=document.querySelector('.coupon-redeem-form');f.elements.code.value='browser-code';f.requestSubmit();})()`);
+        await until(`!!document.querySelector('[data-quest-action=coupon-done]')`);
+        assert.equal(await evaluate(`!!document.querySelector('.coupon-item-reward canvas')`),true);
+        assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').currency`),140);
+        await evaluate(`document.querySelector('[data-quest-action=coupon-done]').click()`);
+        await until(`!document.querySelector('.coupon-screen')`);
+        await openCoupon();
+        await evaluate(`(() => {const f=document.querySelector('.coupon-redeem-form');f.elements.code.value='BROWSER-CODE';f.requestSubmit();})()`);
+        await until(`document.querySelector('.coupon-status').textContent.includes('כבר מימשתם')`);
+        assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').currency`),140);
+        await evaluate(`document.querySelector('.coupon-screen .resident-close').click()`);
+        await until(`!document.querySelector('.coupon-screen')`);
+        assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.input.enabled`),true);
+        assert.deepEqual(await evaluate('releaseErrors'),[]);
+        await evaluate(`document.querySelector('.game-chat-input').phaser.scene.staffButton.emit('pointerdown',{},0,0,{stopPropagation(){}})`);
+        await until(`!![...document.querySelectorAll('.moderation-button')].find(b=>b.textContent==='ניהול קודים')`);
+        await evaluate(`[...document.querySelectorAll('.moderation-button')].find(b=>b.textContent==='ניהול קודים').click()`);
+        await until(`!!document.querySelector('.coupon-entry button:not(:disabled)')`);
+        assert.equal(await evaluate(`document.querySelector('.coupon-entry').textContent.includes('מימושים: 1 / 2')`),true);
+        await evaluate(`document.querySelector('.coupon-entry button').click()`);
+        await until(`document.querySelector('.coupon-entry').textContent.includes('מבוטל')`);
+        console.log('PASS: staff coupon creation/cancellation/counts, native button redemption, combined rewards, item preview, duplicate feedback and restored input');
+        await send('Browser.close').catch(()=>{});return;
+    }
     if (process.argv.includes('--clothing-pixels')) {
         const items = require('../scripts/item-catalog.cjs').buildCatalog().items
             .filter(item => item.palette && item.id !== 'hat/hanukia-bow--colorful');
@@ -601,7 +653,7 @@ const peers = [];
         await sleep(1600);
         const position = await evaluate(`(() => {
             const r = document.querySelector('#game-container > canvas').getBoundingClientRect();
-            return { x: r.left + 920 * r.width / 1280, y: r.top + 673 * r.height / 720 };
+            return { x: r.left + 976 * r.width / 1280, y: r.top + 676 * r.height / 720 };
         })()`);
         const clickSettings = async () => {
             await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...position, button: 'left', clickCount: 1 });

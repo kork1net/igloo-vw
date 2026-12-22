@@ -1,5 +1,6 @@
 import { mountModal } from './AdminGrants';
 import config from '../../../shared/moderation.json';
+import { openCouponAdmin } from './Coupons';
 
 function panel(scene, title, owner) {
     const overlay = document.createElement('div');
@@ -131,6 +132,8 @@ export function openStaffInbox(scene) {
         announcementSection.append(announcement);
         if (scene.registry.get('auth')?.user?.isAdmin) {
             const beta = section('ניהול הבטא');
+            const couponSection = section('קודים ופרסים');
+            couponSection.append(button('ניהול קודים', () => openCouponAdmin(scene)));
             beta.append(text('p', 'בקשות הצטרפות ורשימת החשבונות המאושרים.'), button('ניהול רשימת הבטא', () => openBetaWhitelist(scene)));
             const permissions = section('הרשאות צוות');
             const roles = document.createElement('form'); roles.className = 'moderation-form';

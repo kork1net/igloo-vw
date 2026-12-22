@@ -4,5 +4,6 @@ module.exports = {
         constructor() { this.data = { enabled: false, users: [] }; }
         access() { return { allowed: true, enabled: false, message: '' }; }
     },
-    StaffLog: class { record() {} close() {} }
+    StaffLog: class { record() {} close() {} },
+    Coupons: class { syncDefinitions() {} }
 };

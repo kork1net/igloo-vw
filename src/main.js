@@ -1,8 +1,10 @@
 import StartGame from './game/main';
+import { installAutoUpdate } from './game/network/AutoUpdate';
 
 document.addEventListener('contextmenu', event => event.preventDefault(), { capture: true });
 
 document.addEventListener('DOMContentLoaded', async () => {
+    if (import.meta.env.PROD) installAutoUpdate(__IGLOO_BUILD_VERSION__);
 
     // Canvas text must be created after both regular and bold font faces are ready.
     try {
