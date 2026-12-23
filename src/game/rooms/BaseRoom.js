@@ -26,7 +26,7 @@ import { addGameFrame } from '../ui/GameFrame';
 import { addItemRarityEffect } from '../ui/ItemRarityEffect';
 import { addRankingEffect, addLevelBadgePulse } from '../ui/RankingEffect';
 import { openAdminGrants } from '../ui/AdminGrants';
-import { openAdminReset } from '../ui/AdminReset';
+import { openAdminInventory } from '../ui/AdminInventory';
 import { createEmojiMenu } from '../ui/EmojiMenu';
 import { openPurchaseConfirmation } from '../ui/PurchaseConfirmation';
 import { createQuestGround } from '../objects/QuestGround';
@@ -651,6 +651,15 @@ export class BaseRoom extends Scene {
             openReport(this, remotePlayer.username);
         });
         const viewer = this.registry.get('auth')?.user;
+        if (viewer?.isAdmin) {
+            const edit = add(this.add.text(centerX, centerY + 195, 'עריכת תיק חפצים', {
+                fontFamily: 'Rubik, Arial, sans-serif', resolution: 2, fontSize: '14px', color: '#176b75'
+            }).setOrigin(0.5).setInteractive({ useHandCursor: true }));
+            edit.on('pointerdown', (pointer, localX, localY, event) => {
+                event.stopPropagation(); this.closePlayerCard(false); openAdminInventory(this, remotePlayer.username);
+            });
+            this.addButtonHover(edit);
+        }
         if ((viewer?.isAdmin && !remotePlayer.isAdmin) || (viewer?.isModerator && !remotePlayer.isAdmin && !remotePlayer.isModerator)) {
             const manage = add(this.add.text(centerX, centerY + 222, 'ניהול שחקן', {
                 fontFamily: 'Rubik, Arial, sans-serif', resolution: 2, fontSize: '14px', color: '#176b75'
@@ -758,15 +767,7 @@ export class BaseRoom extends Scene {
         add(this.add.rectangle(centerX, panelY, 860, panelHeight, 0x000000, 0)
             .setInteractive()).on('pointerdown', stopClick);
         if (this.registry.get('auth')?.user?.isAdmin && !(this.catalogOpen && this.activeCatalogId === 'exclusive')) {
-            const reset = text(centerX - 260, centerY - (this.catalogOpen ? 215 : 266), 'איפוס שחקן', 17)
-                .setInteractive({ useHandCursor: true });
-            this.addButtonHover(reset);
-            reset.on('pointerdown', (pointer, localX, localY, event) => {
-                event.stopPropagation();
-                this.sound.play('wood-tap-ui');
-                openAdminReset(this);
-            });
-            const grants = text(centerX, centerY - (this.catalogOpen ? 215 : 266), 'מתנות לשחקנים', 17)
+            const grants = text(centerX - 150, centerY - (this.catalogOpen ? 215 : 266), 'מתנות לשחקנים', 17)
                 .setInteractive({ useHandCursor: true });
             this.addButtonHover(grants);
             grants.on('pointerdown', (pointer, localX, localY, event) => {
@@ -774,7 +775,7 @@ export class BaseRoom extends Scene {
                 this.sound.play('wood-tap-ui');
                 openAdminGrants(this);
             });
-            const manage = text(centerX + 260, centerY - (this.catalogOpen ? 215 : 266), 'ניהול נדירות', 17)
+            const manage = text(centerX + 150, centerY - (this.catalogOpen ? 215 : 266), 'ניהול נדירות', 17)
                 .setInteractive({ useHandCursor: true });
             this.addButtonHover(manage);
             manage.on('pointerdown', (pointer, localX, localY, event) => {

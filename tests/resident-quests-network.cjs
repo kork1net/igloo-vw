@@ -45,9 +45,9 @@ async function room(token, room) {
 }
 (async () => {
     const account = client({ account: true }); await event(account, 'connect');
-    const registered = await request(account, 'auth:register', { username: 'QuestNetwork', password: 'test-password-123' });
+    const registered = await request(account, 'auth:register', { birthDate: '2000-01-01', username: 'QuestNetwork', password: 'test-password-123' });
     assert.equal(registered.inventory.quests['leo-welcome'].unread, true);
-    const admin = await request(account, 'auth:register', { username: 'Koko', password: 'test-password-123' });
+    const admin = await request(account, 'auth:register', { birthDate: '2000-01-01', username: 'Koko', password: 'test-password-123' });
     let manager = await room(admin.token, 'Game');
     let square = await room(registered.token, 'Game');
     const read = await request(square, 'quest:read', { chainId: 'leo-welcome' });

@@ -80,6 +80,15 @@ html, body {
 .account-snow {
     position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none;
 }
+.account-footer { display: flex; justify-content: center; margin: 14px 0 0; }
+.account-footer .account-legal { margin-top: 0; align-self: center; }
+.site-social-links { position: absolute; left: 16px; top: 16px; z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+.site-social-links a { display: block; width: 32px; height: 32px; line-height: 0; filter: brightness(1); transition: transform 180ms ease, filter 180ms ease; }
+.site-social-links img { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.site-social-links a:hover { transform: translateY(-2px) scale(1.06); filter: brightness(1.08); }
+.site-social-links a:active { transform: scale(0.97); }
+.site-social-links a:focus-visible { outline: 2px solid #3779a8; outline-offset: 4px; }
+@media (prefers-reduced-motion: reduce) { .site-social-links a { transition: none; } }
 .account-snow span {
     position: absolute; top: -6px; border-radius: 50%; background: #86c9eb;
     pointer-events: none; animation: account-snow-fall linear infinite;
@@ -224,7 +233,7 @@ html, body {
     .account-tabs::before, .account-tabs button { transition: none; }
 }
 .account-panel label { display: block; font-size: 15px; font-weight: bold; margin-bottom: 14px; }
-.account-panel [hidden] { display: none; }
+.account-panel [hidden] { display: none !important; }
 .account-beta-notice { margin: 0 0 12px; color: #315d80; font-size: 12px; line-height: 1.5; text-align: center; }
 .account-beta-owner { padding: 8px; margin: 8px 0; background: #d8ecf9; }
 .account-beta-owner label { font-size: 12px; }
@@ -318,8 +327,9 @@ body:has(#game-container:fullscreen) > .world-site-navigation { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .site-navigation button { transition: none; } }
 .account-legal { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 20px; margin-top: 10px; }
-.account-panel .account-legal button { padding: 5px 2px; border: 0; background: transparent; color: #416582; font: 500 12px Rubik, Arial, sans-serif; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-.account-panel .account-legal button:hover { color: #173f68; }
+.account-panel .account-legal button, .account-panel .account-forgot { padding: 5px 2px; border: 0; background: transparent; box-shadow: none; color: #416582; font: 500 12px Rubik, Arial, sans-serif; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; transition: color 160ms ease, scale 160ms ease; }
+.account-panel .account-legal button:hover:not(:disabled), .account-panel .account-forgot:hover:not(:disabled),
+.account-panel .account-legal button:focus-visible, .account-panel .account-forgot:focus-visible { color: #173f68; }
 .legal-document { box-sizing: border-box; width: min(760px, calc(100% - 36px)); max-height: min(85dvh, 800px); padding: 24px; color: #17324d; font: 16px/1.8 Rubik, Arial, sans-serif; }
 .legal-document[open] { display: flex; flex-direction: column; }
 .legal-document::backdrop { background: #12304c88; }
@@ -364,6 +374,58 @@ body:has(#game-container:fullscreen) > .world-site-navigation { display: none; }
 }
 .account-panel input:not([type="radio"]):not([type="checkbox"]):focus { outline: none; }
 .account-panel input:not([type="radio"]):not([type="checkbox"]):focus-visible { filter: brightness(0.96); }
+.registration-progress { display: flex; justify-content: center; gap: 8px; list-style: none; padding: 0; margin: 0 0 18px; counter-reset: signup; }
+.registration-progress li { flex: 1; max-width: 180px; padding: 8px 10px; color: #607b90; background: #d6eaf6; border-bottom: 3px solid #98bfd5; font-size: 13px; text-align: center; }
+.registration-progress li::before { counter-increment: signup; content: counter(signup) '. '; font-weight: 700; }
+.registration-progress li[aria-current="step"] { color: #173f68; background: #b9e0f6; border-color: #3779a8; font-weight: 700; }
+.registration-progress li.is-complete { color: #376482; background: #d5eced; }
+.registration-intro h2, .registration-email h2 { margin: 0 0 14px; font-size: 22px; color: #245c85; }
+.registration-intro p { font-size: 16px; line-height: 1.8; margin: 0 0 16px; }
+.account-panel .registration-next { display: block; min-width: 150px; margin: 14px auto 8px; padding: 10px 24px; font-size: 18px; }
+.account-panel .registration-back, .recovery-restart {
+    display: block; margin: 8px auto; padding: 5px; border: 0; background: transparent;
+    color: #416582; text-decoration: underline; text-underline-offset: 3px;
+    font: 500 12px Rubik, Arial, sans-serif; cursor: pointer;
+}
+.account-panel .account-forgot { display: block; margin: -2px 0 10px; }
+.profile-completion-dialog .recovery-description { font-size: 15px; }
+.resident-dialogue.admin-inventory-dialogue { width: 780px; max-width: 100%; max-height: min(760px, 100%); overflow: visible; }
+.admin-inventory-dialogue .window-content { min-width: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 4px 8px 8px; }
+.admin-inventory-dialogue h2 { color: #214c69; }
+.admin-inventory-dialogue .admin-inventory-lookup { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px; margin-bottom: 20px; }
+.admin-inventory-workspace { display: grid; grid-template-columns: 170px minmax(0, 1fr); align-items: start; gap: 20px; }
+.admin-inventory-identity { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px 10px; background: #dceef9; border: 4px solid transparent; border-image: url('assets/ui/quest-entry-frame.svg') 4 / 4px / 0 stretch; }
+.admin-inventory-identity h3 { margin: 0; overflow-wrap: anywhere; }
+.admin-inventory-balances { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center; gap: 10px 8px; width: 100%; margin: 8px 0 0; }
+.admin-inventory-balances dt { display: flex; justify-content: center; }
+.admin-inventory-balances dd { margin: 0; font-size: 16px; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.admin-inventory-balances [data-balance="superCoins"] { color: #a63840; }
+.admin-inventory-search-results:empty { display: none; }
+.admin-inventory-search-results .admin-inventory-item[aria-pressed="true"] { background: #a9d7f4; }
+.admin-inventory-identity canvas { width: 96px; height: 117px; image-rendering: pixelated; }
+.admin-inventory-dialogue .admin-inventory-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.admin-inventory-editor h3 { margin: 0; text-align: right; }
+.admin-inventory-dialogue :is(.admin-inventory-content, .admin-inventory-workspace, .admin-inventory-editor, .admin-inventory-lookup, label, input, select) { min-width: 0; max-width: 100%; }
+.admin-inventory-dialogue :is(input, select) { text-overflow: ellipsis; }
+.admin-inventory-quantity { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr); align-items: end; gap: 14px; }
+.admin-inventory-owned-count { color: #52718b; padding-bottom: 10px; }
+.admin-inventory-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.admin-inventory-dialogue .moderation-button { padding: 10px 12px; border: 4px solid transparent; border-image: url('assets/ui/quest-entry-frame.svg') 4 / 4px / 0 stretch; border-radius: 0; background: #c8e5f8; color: #214c69; font: 600 14px Rubik, sans-serif; white-space: normal; }
+.admin-inventory-dialogue .admin-inventory-remove { background: #f1dde2; color: #8f3444; }
+.admin-inventory-owned { margin-top: 22px; text-align: right; }
+.admin-inventory-owned h3 { color: #315d80; margin: 0 0 8px; }
+.admin-inventory-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 100px), 1fr)); gap: 12px; padding: 6px; }
+.admin-inventory-item { display: flex; align-items: center; flex-direction: column; padding: 8px; background: #d8ecf8; color: #214c69; border: 4px solid transparent; border-image: url('assets/ui/quest-entry-frame.svg') 4 / 4px / 0 stretch; font: 12px Rubik, sans-serif; cursor: pointer; overflow-wrap: anywhere; }
+.admin-inventory-item canvas { width: 64px; height: 64px; image-rendering: pixelated; }
+.admin-inventory-dialogue .moderation-button:hover, .admin-inventory-dialogue .admin-inventory-item:hover { scale: 1; filter: brightness(1.06); }
+@media (max-width: 600px) {
+    .admin-inventory-workspace { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .admin-inventory-identity { flex-direction: row; flex-wrap: wrap; padding: 8px; }
+    .admin-inventory-identity canvas { width: 64px; height: 78px; }
+    .admin-inventory-dialogue .admin-inventory-lookup { grid-template-columns: minmax(0, 1fr); }
+}
+.account-panel .registration-back { margin-top: 12px; }
+.account-panel input[type="date"] { min-width: 0; direction: ltr; }
 .account-hint { margin: 4px 0; min-height: 32px; font-size: 12px; line-height: 1.5; color: #607b90; }
 .account-status { margin: 8px 0; min-height: 32px; font-size: 14px; line-height: 1.4; color: #b33143; }
 .account-submit {
@@ -1004,6 +1066,106 @@ body:has(#game-container:fullscreen) > .world-site-navigation { display: none; }
     .loading-fill { transition: none; }
 }
 
+.account-recovery-dialog { position: fixed; width: min(540px, calc(100vw - 40px)); max-height: calc(100dvh - 48px); box-sizing: border-box; overflow-y: auto; overflow-x: hidden; padding: 36px; color: #17324d; font-family: Rubik, Arial, sans-serif; }
+.account-recovery-dialog::backdrop { background: #17324d88; }
+.account-recovery-dialog h2 { margin: 0 0 16px; text-align: center; font-size: 25px; }
+.account-recovery-dialog fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
+.account-recovery-dialog [hidden] { display: none !important; }
+.account-recovery-dialog label { display: block; margin: 12px 0; font-size: 15px; font-weight: 500; }
+.account-recovery-dialog input { display: block; width: 100%; box-sizing: border-box; padding: 12px; margin-top: 8px; background: #f0f8ff; color: #17324d; font: 16px Rubik, Arial, sans-serif; border: 4px solid transparent; border-image: url('assets/ui/quest-entry-frame.svg') 4 / 4px / 0 stretch; border-radius: 0; }
+.account-recovery-dialog input:focus { outline: none; background: #dceefb; }
+.account-recovery-dialog .recovery-close { position: absolute; top: 6px; left: 6px; width: 48px; padding: 0; background: transparent; border: 0; cursor: pointer; outline: none; }
+.account-recovery-dialog .recovery-close img { display: block; width: 100%; height: auto; image-rendering: pixelated; transition: scale 160ms ease; }
+.account-recovery-dialog .recovery-close:hover img { scale: 1.08; }
+.recovery-description { font-size: 14px; line-height: 1.7; margin-bottom: 16px; }
+.recovery-status { color: #b33143; font-size: 14px; line-height: 1.5; }
+.recovery-submit { display: block; margin: 16px auto 4px; }
+/* Entry windows use the same ice palette and pixel frames as the game. */
+.account-panel[data-mode="login"] { width: 460px; }
+.account-panel[data-mode="register"] { width: 740px; }
+.account-panel[data-mode="register"] .account-layout { grid-template-columns: minmax(0, 1fr) 220px; gap: 24px; }
+.account-panel[data-registration-step="1"] .account-layout { max-width: 580px; width: 100%; margin-inline: auto; gap: 12px; }
+.account-panel:is([data-mode="login"], [data-mode="register"]) { padding: 24px 32px; }
+.account-panel:is([data-mode="login"], [data-mode="register"]) label { font-size: 17px; }
+.account-panel:is([data-mode="login"], [data-mode="register"]) input { padding: 12px 14px; font-size: 18px; }
+.account-panel[data-mode="login"] .account-logo { width: 300px; max-height: 120px; }
+.account-panel[data-mode="register"] .account-logo { width: 220px; max-height: 88px; }
+.account-panel[data-mode="register"] .registration-avatar canvas { width: 160px; height: 195px; }
+.registration-appearance { text-align: center; }
+.registration-appearance > p { margin: 12px 0 10px; color: #315d80; font-size: 17px; font-weight: 500; }
+.registration-intro h2 { text-align: center; }
+.account-panel:is([data-mode="login"], [data-mode="register"]) .account-submit img { width: 245px; max-height: 80px; }
+.account-panel:is([data-mode="login"], [data-mode="register"]) .account-tabs { width: 320px; }
+.account-panel .account-hint:empty { display: none; }
+.registration-progress { gap: 12px; margin-bottom: 22px; }
+.registration-progress li {
+    position: relative; border: 4px solid transparent;
+    border-image: url('assets/ui/quest-entry-frame.svg') 4 / 4px / 0 stretch;
+    background: linear-gradient(#e8f7ff, #c5e2f4); padding: 10px 8px; font-size: 14px;
+    box-shadow: 0 3px 0 #244d7020;
+}
+.registration-progress li[aria-current="step"] { border-color: transparent; background: linear-gradient(#c8edff, #92c5e6); color: #173f68; }
+.registration-progress li.is-complete { background: #d4eaf4; }
+.account-panel .registration-next, .account-panel .registration-back,
+.account-recovery-dialog .recovery-submit, .account-recovery-dialog .recovery-restart {
+    border: 4px solid transparent; border-radius: 0;
+    border-image: url('assets/ui/quest-entry-frame.svg') 4 / 4px / 0 stretch;
+    background: linear-gradient(#d5efff, #9ecbe8); color: #214f74;
+    font: 700 18px Rubik, Arial, sans-serif; text-decoration: none;
+    padding: 10px 18px; box-shadow: 0 4px 0 #244d7033; cursor: pointer;
+    transition: scale 160ms ease, filter 160ms ease;
+}
+.account-panel .registration-next { min-width: 130px; animation: registration-next-float 1.9s ease-in-out infinite; }
+.account-panel form button, .account-recovery-dialog button { box-shadow: none; }
+.account-panel .registration-next, .account-panel .registration-back,
+.account-recovery-dialog .recovery-submit, .account-recovery-dialog .recovery-restart { box-shadow: none; }
+.account-panel form .account-submit { filter: none; }
+.account-panel .account-submit:not(:disabled):hover, .account-panel .account-submit:focus-visible { filter: brightness(1.06); }
+@keyframes registration-next-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+.account-panel[data-mode="register"] .registration-gender { justify-content: center; }
+.account-panel[data-mode="register"] .registration-gender label { flex: 0 0 96px; width: 96px; box-sizing: border-box; }
+.account-panel .registration-back, .account-recovery-dialog .recovery-restart { font-size: 14px; padding: 7px 12px; background: linear-gradient(#eef9ff, #d3e9f7); }
+.account-recovery-dialog { width: min(460px, calc(100vw - 40px)); padding: 30px; }
+.registration-name-status { display: block; min-height: 20px; margin-top: 5px; font: 400 13px Rubik, Arial, sans-serif; color: #547b94; }
+.registration-name-status[data-state="error"] { color: #b33143; }
+.registration-name-status[data-state="available"] { color: #287153; }
+/* Pair the password fields so step two fits at a larger scale. */
+.account-panel[data-registration-step="2"] { width: 760px; padding: 18px 24px; }
+.account-panel[data-registration-step="2"] .account-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.account-panel[data-registration-step="2"] .account-credentials { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
+.account-panel[data-registration-step="2"] .account-username,
+.account-panel[data-registration-step="2"] .account-birth-date { grid-column: 1 / -1; }
+.account-panel[data-registration-step="2"] .account-logo { width: 180px; max-height: 64px; }
+.account-panel[data-registration-step="2"] .account-tabs { margin-bottom: 12px; }
+.account-panel[data-registration-step="2"] .registration-progress { margin-bottom: 12px; }
+.account-panel[data-registration-step="2"] .registration-preview { padding: 12px 8px; }
+.account-panel[data-registration-step="2"] .registration-avatar canvas { width: 128px; height: 156px; }
+.account-recovery-dialog button:not(:disabled):hover { filter: brightness(1.06); }
+.account-recovery-dialog .recovery-submit:not(:disabled):hover,
+.account-recovery-dialog .recovery-restart:not(:disabled):hover { scale: 1.035; }
+.account-recovery-dialog button:disabled { opacity: 0.65; cursor: wait; }
+.account-recovery-dialog .recovery-close { border: 0; background: none; box-shadow: none; }
+.account-recovery-dialog h2 { color: #214f74; font-size: 28px; }
+.account-recovery-dialog .recovery-description { font-size: 16px; }
+.account-recovery-dialog input { font-size: 18px; border-image: url('assets/ui/quest-entry-frame.svg') 4 fill / 4px / 0 stretch; background: none; }
+.account-recovery-dialog .password-field { position: relative; display: block; margin-top: 8px; }
+.account-recovery-dialog .password-field input { margin-top: 0; padding-left: 48px; }
+.account-recovery-dialog .password-visibility-toggle { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 32px; height: 32px; padding: 4px; border: 0; background: transparent; color: #315d80; box-shadow: none; cursor: pointer; }
+.account-recovery-dialog .password-visibility-toggle:focus-visible { outline: 2px solid #6a9bb9; outline-offset: 0; }
+@media (max-width: 640px) {
+    .account-panel[data-mode="register"] .account-layout { grid-template-columns: 1fr; gap: 18px; }
+    .account-panel[data-registration-step="2"] .account-layout { grid-template-columns: 1fr; gap: 12px; }
+    .account-panel[data-registration-step="2"] .registration-preview-title { display: none; }
+    .account-panel[data-registration-step="2"] .registration-avatar { flex-direction: row; justify-content: center; gap: 12px; margin: 0; }
+    .account-panel[data-registration-step="2"] .registration-avatar canvas { width: 64px; height: 78px; }
+    .registration-progress { gap: 6px; }
+    .registration-progress li { font-size: 12px; padding: 8px 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .account-panel .registration-next { animation: none; }
+    .account-panel .registration-next, .account-panel .registration-back,
+    .account-recovery-dialog .recovery-submit, .account-recovery-dialog .recovery-restart { transition: none; }
+}
 .purchase-confirm-screen { z-index: 40; }
 .purchase-confirm-dialogue { width: 420px; }
 .purchase-confirm-question { margin: 0 0 14px; font-size: 18px; line-height: 1.6; }

@@ -169,7 +169,7 @@ const request = (socket, name, data) => new Promise((resolve, reject) =>
     assert.equal(new Inventories(store.directory).snapshot(user, catalog).rankingPoints, reward.rankingPoints);
     assert.throws(() => store.rewardCoffee(user, new CoffeeRound('owner')));
     const account = client({ account: true }); await event(account, 'connect');
-    const registered = await request(account, 'auth:register', { username: 'CoffeeTest', password: 'test-password-123' });
+    const registered = await request(account, 'auth:register', { birthDate: '2000-01-01', username: 'CoffeeTest', password: 'test-password-123' });
     const wrongRoom = client({ token: registered.token, room: 'Game' }); await event(wrongRoom, 'currentPlayers');
     assert.equal((await request(wrongRoom, 'coffee:start', {})).ok, false);
     assert.equal((await request(wrongRoom, 'cafe:secretCup', {})).ok, false);

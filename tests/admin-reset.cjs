@@ -68,7 +68,7 @@ async function player(auth, room = 'Game') {
         assert.equal(restarted.resetPlayer(user, admin, reset, catalog).reset, false);
         assert.equal(restarted.snapshot(user, catalog).currency, baseline.currency + 12);
 
-        const credentials = { password: 'reset-test-password-123' };
+        const credentials = { password: 'reset-test-password-123', birthDate: '2000-01-01' };
         const adminAuth = await account('register', { ...credentials, username: 'Koko' });
         const auth = await account('register', { ...credentials, username: 'ResetPlayer', gender: 'female', starterColor: 'body-color/blue' });
         const manager = await player(adminAuth);

@@ -1,6 +1,8 @@
 import { mountModal } from './AdminGrants';
 import config from '../../../shared/moderation.json';
 import { openCouponAdmin } from './Coupons';
+import { openAdminInventory } from './AdminInventory';
+import { openAdminReset } from './AdminReset';
 
 function panel(scene, title, owner) {
     const overlay = document.createElement('div');
@@ -131,6 +133,8 @@ export function openStaffInbox(scene) {
         });
         announcementSection.append(announcement);
         if (scene.registry.get('auth')?.user?.isAdmin) {
+            const inventories = section('חשבונות ותיקי שחקנים');
+            inventories.append(button('פתיחת כרטיס ועריכת תיק', () => openAdminInventory(scene)), button('איפוס או מחיקת שחקן', () => openAdminReset(scene)));
             const beta = section('ניהול הבטא');
             const couponSection = section('קודים ופרסים');
             couponSection.append(button('ניהול קודים', () => openCouponAdmin(scene)));

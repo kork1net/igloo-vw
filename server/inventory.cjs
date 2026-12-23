@@ -58,6 +58,21 @@ class Inventories {
         return { reset: true, inventory: this.snapshot(user, catalog) };
     }
 
+    editPlayerItem(user, admin, request, catalog) {
+        if (!admin?.isAdmin) throw new InventoryError('הפעולה זמינה למנהלים בלבד.');
+        if (user.isAdmin) throw new InventoryError('למנהלים יש תמיד את כל הפריטים בכמות אינסופית.');
+        if (!catalog.items.some(item => item.id === request?.itemId) || !Number.isSafeInteger(request.quantity)
+            || request.quantity < 0 || request.quantity > maxItemQuantity) throw new InventoryError('בחרו פריט וכמות בין 0 ל-20.');
+        const profile = this.load(user);
+        if (request.revision !== (profile.revision || 0)) throw new InventoryError('התיק השתנה מאז שנפתח. רעננו לפני שינוי נוסף.');
+        const quantities = this.quantities(profile);
+        if (request.quantity) quantities[request.itemId] = request.quantity; else delete quantities[request.itemId];
+        const equipped = { ...profile.equipped };
+        for (const [slot, id] of Object.entries(equipped)) if (id === request.itemId && !request.quantity) equipped[slot] = null;
+        this.persist(user, { ...profile, items: Object.keys(quantities), quantities, equipped, revision: (profile.revision || 0) + 1 });
+        return this.snapshot(user, catalog);
+    }
+
     load(user) {
         if (this.tradeRecoveryNeeded) this.recoverTrades();
         if (this.profiles.has(user.id)) return this.profiles.get(user.id);

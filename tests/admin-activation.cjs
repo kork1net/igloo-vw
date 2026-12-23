@@ -11,8 +11,8 @@ Object.assign(process.env, { NODE_ENV: 'production', VW_ADMIN_IDS: '',
     VW_BOOTSTRAP_ADMIN_USERNAME: 'Koko', VW_BOOTSTRAP_ADMIN_SECRET: secret });
 (async () => {
     const accounts = new Accounts(filename);
-    const owner = await accounts.register({ username: 'Koko', password: 'activation-test-password' });
-    const peer = await accounts.register({ username: 'Other', password: 'activation-test-password' });
+    const owner = await accounts.register({ birthDate: '2000-01-01', username: 'Koko', password: 'activation-test-password' });
+    const peer = await accounts.register({ birthDate: '2000-01-01', username: 'Other', password: 'activation-test-password' });
     assert.equal(owner.user.isAdmin, false);
     assert.equal(owner.user.canActivateAdmin, true);
     assert.equal(peer.user.canActivateAdmin, false);
@@ -38,7 +38,7 @@ Object.assign(process.env, { NODE_ENV: 'production', VW_ADMIN_IDS: '',
     assert.equal(accounts.authenticate(owner.token).isAdmin, false, 'Rotating the key revokes activated roles');
     process.env.VW_BOOTSTRAP_ADMIN_SECRET = secret;
     const afterWipe = new Accounts(path.join(directory, 'fresh-accounts.json'));
-    const recreated = await afterWipe.register({ username: 'Koko', password: 'another-test-password' });
+    const recreated = await afterWipe.register({ birthDate: '2000-01-01', username: 'Koko', password: 'another-test-password' });
     assert.notEqual(recreated.user.id, owner.user.id);
     assert.equal(afterWipe.activateAdmin(recreated.token, secret).isAdmin, true);
     console.log('PASS: activation requires target account and secret, survives restart, repeats safely, recovers after wipe, rotates and rolls back atomically');

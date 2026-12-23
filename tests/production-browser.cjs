@@ -1,4 +1,4 @@
-﻿// Existing feature fixtures run with open entry; beta access has its own tests.
+// Existing feature fixtures run with open entry; beta access has its own tests.
 process.env.VW_WHITELIST_DEFAULT_ENABLED = process.argv.includes('--beta-whitelist') || process.argv.includes('--entry-stability') ? 'true' : 'false';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -20,6 +20,24 @@ const peers = [];
     Object.assign(process.env, { NODE_ENV: 'production', VW_DATA_DIR: path.join(directory, 'data'),
         VW_PORT: String(port), VW_PUBLIC_URL: origin, VW_ADMIN_IDS: '' });
     const activationSecret = randomBytes(24).toString('hex');
+    const recoveryEmails = [];
+    if (process.argv.includes('--account-management')) {
+        const { Accounts } = require('../server/accounts.cjs');
+        const seed = new Accounts(path.join(directory, 'data', 'accounts.json'));
+        const auth = await seed.register({ username: 'ReleaseTest', password: 'release-test-password', birthDate: '2000-01-01' });
+        const legacy = { ...seed.users.get('releasetest') }; delete legacy.profileDetailsVersion; delete legacy.birthDate;
+        seed.persistUser(legacy);
+        const managed = await seed.register({ username: 'ManagedTest', password: 'managed-test-password', birthDate: '2000-01-01' });
+        const { Inventories } = require('../server/inventory.cjs');
+        const profiles = new Inventories(path.join(directory, 'data', 'players'));
+        profiles.persist(managed.user, { ...profiles.load(managed.user), currency: 456, rankingPoints: 123, superCoins: 7 });
+        process.env.VW_ADMIN_IDS = auth.user.id;
+    }
+    if (process.argv.includes('--registration-recovery')) {
+        require('../server/recovery-email.cjs').createRecoveryMailer = () => ({
+            enabled: true, send: async message => recoveryEmails.push(message)
+        });
+    }
     let snowElapsed = 0;
     if (process.argv.includes('--snow-rank-up')) {
         const { Inventories } = require('../server/inventory.cjs');
@@ -87,8 +105,175 @@ const peers = [];
     };
     await send('Page.navigate', { url: origin });
     await until('!!document.querySelector(".account-panel")');
+    if (process.argv.includes('--account-management')) {
+        await evaluate(`(() => {const f=document.querySelector('.account-panel form'); f.elements.username.value='ReleaseTest'; f.elements.password.value='release-test-password'; f.requestSubmit();})()`);
+        await until('!!document.querySelector(".profile-completion-dialog")');
+        assert.equal(await evaluate('!!document.querySelector(".game-chat-input")'), false);
+        assert.equal(await evaluate(`(() => {const d=document.querySelector('.profile-completion-dialog'); const e=new Event('cancel',{cancelable:true}); d.dispatchEvent(e); return e.defaultPrevented;})()`), true);
+        await evaluate(`(() => {const f=document.querySelector('.profile-completion-dialog form'); f.elements.birthDate.value='2026-01-01'; f.requestSubmit();})()`);
+        await until('document.querySelector(".profile-completion-dialog .recovery-status").textContent.includes("מגיל 5")');
+        await evaluate(`(() => {const f=document.querySelector('.profile-completion-dialog form'); f.elements.birthDate.value='2000-01-01'; f.elements.email.value=''; f.requestSubmit();})()`);
+        await until('!!document.querySelector(".game-chat-input")?.phaser.scene.staffButton'); await sleep(550);
+        const localPlayerBefore = await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+            return JSON.stringify({inventory:s.registry.get('inventory'),user:s.registry.get('auth').user,username:s.player.username});})()`);
+        assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene; s.toggleInventory();
+            const found=s.inventoryWindow.list.some(child=>/איפוס|מחיקת שחקן/.test(child.text||'')); s.toggleInventory(); return found;})()`), false);
+        await sleep(400);
+        await evaluate(`document.querySelector('.game-chat-input').phaser.scene.staffButton.emit('pointerdown',{},0,0,{stopPropagation(){}})`);
+        await until(`!![...document.querySelectorAll('.moderation-button')].find(b=>b.textContent==='פתיחת כרטיס ועריכת תיק')`);
+        await evaluate(`[...document.querySelectorAll('.moderation-button')].find(b=>b.textContent==='פתיחת כרטיס ועריכת תיק').click()`);
+        await evaluate(`(() => {const f=document.querySelector('.admin-inventory-lookup'); f.elements.username.value='ReleaseTest'; f.requestSubmit();})()`);
+        await until('document.querySelectorAll(".admin-inventory-item").length > 20');
+        for (const [width, height] of [[1100,620],[420,740],[1280,900]]) {
+            await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false}); await sleep(450);
+            const layout = await evaluate(`(() => {const d=document.querySelector('.admin-inventory-dialogue'), s=d.querySelector('.window-content');
+                s.scrollTop=s.scrollHeight; s.scrollLeft=-100; const left=s.scrollLeft; s.scrollLeft=100;
+                return {width:s.clientWidth,scrollWidth:s.scrollWidth,left,right:s.scrollLeft,vertical:s.scrollHeight>s.clientHeight};})()`);
+            assert.ok(layout.scrollWidth <= layout.width+1, 'Admin inventory must never overflow horizontally');
+            assert.equal(layout.left,0); assert.equal(layout.right,0); assert.equal(layout.vertical,true);
+        }
+        await evaluate(`document.querySelector('.admin-inventory-dialogue .window-content').scrollTop=0`);
+        await evaluate(`(() => {const f=document.querySelector('.admin-inventory-lookup'); f.elements.username.value='ManagedTest'; f.requestSubmit();})()`);
+        await until('!!document.querySelector(".admin-inventory-editor")');
+        assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+            return JSON.stringify({inventory:s.registry.get('inventory'),user:s.registry.get('auth').user,username:s.player.username});})()`), localPlayerBefore, 'Inspecting another player must not replace the admin inventory or appearance');
+        assert.equal(await evaluate('document.querySelector("[data-balance=currency]").textContent'), '456');
+        assert.equal(await evaluate('document.querySelector("[data-balance=rankingPoints]").textContent'), '123');
+        assert.equal(await evaluate('document.querySelector("[data-balance=superCoins]").textContent'), '7');
+        await evaluate(`(() => {const f=document.querySelector('.admin-inventory-editor'); f.elements.search.value='black-shirt'; f.elements.search.dispatchEvent(new Event('input'));})()`);
+        await until('!!document.querySelector("[data-suggested-item=\\"shirt/black-shirt\\"]")');
+        await evaluate(`document.querySelector('[data-suggested-item="shirt/black-shirt"]').click();
+            document.querySelector('.admin-inventory-editor').elements.quantity.value='3'; document.querySelector('.admin-inventory-editor').requestSubmit();`);
+        await until('!!document.querySelector("[data-item-id=\\"shirt/black-shirt\\"]")');
+        assert.equal(await evaluate('document.querySelector("[data-item-id=\\"shirt/black-shirt\\"]").textContent.includes("3")'), true);
+        await evaluate('document.querySelector("[data-item-id=\\"shirt/black-shirt\\"]").click(); document.querySelector(".admin-inventory-remove").click()');
+        await until('!document.querySelector("[data-item-id=\\"shirt/black-shirt\\"]")');
+        assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+            return JSON.stringify({inventory:s.registry.get('inventory'),user:s.registry.get('auth').user,username:s.player.username});})()`), localPlayerBefore, 'Editing another player must not change the administrator');
+        await evaluate('document.querySelector(".admin-inventory-dialogue .resident-close").click()'); await sleep(450);
+        await evaluate(`[...document.querySelectorAll('.moderation-button')].find(b=>b.textContent==='איפוס או מחיקת שחקן').click()`);
+        await evaluate(`(() => {const f=document.querySelector('.admin-reset-form'); f.elements.operation.value='delete'; f.elements.username.value='ManagedTest'; f.requestSubmit();})()`);
+        await until('!document.querySelector(".admin-reset-confirm").hidden');
+        await evaluate(`(() => {const f=document.querySelector('.admin-reset-form'); f.elements.confirmation.value='ManagedTest'; f.requestSubmit();})()`);
+        await until('document.querySelector(".admin-reset-form").parentElement.textContent.includes("נמחק")');
+        const users = JSON.parse(fs.readFileSync(path.join(directory,'data','accounts.json'),'utf8')).users;
+        assert.equal(users.some(user=>user.username==='ManagedTest'),false);
+        assert.equal(users.find(user=>user.username==='ReleaseTest').profileDetailsVersion,1);
+        assert.deepEqual(await evaluate('window.releaseErrors'),[]);
+        console.log('PASS: legacy profile modal blocks play/Escape, optional email, admin inventory preview/add/remove and confirmed full deletion UI');
+        await send('Browser.close').catch(()=>{}); return;
+    }
+    if (process.argv.includes('--registration-recovery')) {
+        const namePeer = require('socket.io-client').io(origin, { auth: { account: true }, reconnection: false });
+        peers.push(namePeer);
+        await new Promise((resolve, reject) => { namePeer.once('connect', resolve); namePeer.once('connect_error', reject); });
+        const taken = await new Promise((resolve, reject) => namePeer.timeout(5000).emit('auth:register', { username: 'TakenName', password: 'taken-test-password', birthDate: '2000-01-01' }, (error, value) => error ? reject(error) : resolve(value)));
+        assert.equal(taken.ok, true); namePeer.disconnect();
+        assert.equal(await evaluate('getComputedStyle(document.querySelector(".registration-next")).display'), 'none');
+        assert.equal(await evaluate('!!document.querySelector(".account-beta-notice")'), false);
+        assert.notEqual(await evaluate('getComputedStyle(document.querySelector(".account-forgot")).display'), 'none');
+        await evaluate('document.querySelector("[data-mode=register]").click()'); await sleep(650);
+        assert.equal(await evaluate('document.querySelector(".account-panel").dataset.registrationStep'), '1');
+        assert.equal(await evaluate('getComputedStyle(document.querySelector(".account-forgot")).display'), 'none');
+        assert.equal(await evaluate('getComputedStyle(document.querySelector(".registration-preview-name")).display'), 'none');
+        assert.equal(await evaluate('document.querySelector(".account-hint").textContent'), '');
+        assert.notEqual(await evaluate('getComputedStyle(document.querySelector(".registration-next")).display'), 'none');
+        assert.equal(await evaluate('getComputedStyle(document.querySelector(".registration-next")).boxShadow'), 'none');
+        await evaluate(`document.querySelector('[data-starter-color="body-color/pink"]').click();
+            document.querySelector('input[name=gender][value=female]').click();
+            document.querySelector('.registration-next').click();`);
+        assert.equal(await evaluate('document.querySelector(".account-panel").dataset.registrationStep'), '2');
+        assert.equal(await evaluate('document.querySelector(".account-layout").getAnimations().some(animation => animation.id === "registration-step-transition")'), true);
+        await evaluate(`(() => {const f=document.querySelector('.account-panel form');
+            f.elements.username.value='TakenName'; f.elements.username.dispatchEvent(new Event('input'));
+            f.elements.password.value=f.elements.confirm.value='first-test-password'; f.elements.birthDate.value='2000-01-01';})()`);
+        await until('document.querySelector(".registration-name-status").textContent.includes("כבר קיים")');
+        await evaluate('document.querySelector(".registration-next").click()'); await sleep(100);
+        assert.equal(await evaluate('document.querySelector(".account-panel").dataset.registrationStep'), '2');
+        await evaluate(`(() => {const f=document.querySelector('.account-panel form'); f.elements.username.value='Fuuuck123'; f.elements.username.dispatchEvent(new Event('input'));})()`);
+        assert.equal(await evaluate('document.querySelector(".registration-name-status").textContent.includes("אינן מתאימות")'), true);
+        assert.equal(await evaluate(`(() => {const f=document.querySelector('.account-panel form');
+            return Math.abs(f.elements.password.getBoundingClientRect().top-f.elements.confirm.getBoundingClientRect().top)<2;})()`), true);
+        for (const [width, height] of [[1100, 620], [420, 740], [1280, 900]]) {
+            await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+            await sleep(450);
+            const layout = await evaluate(`(() => {const p=document.querySelector('.account-panel'), r=p.getBoundingClientRect(), c=document.querySelector('.site-page-content').getBoundingClientRect();
+                return { zoom: p.style.zoom, width:r.width, fits:r.bottom<=c.bottom+1 && r.top>=c.top-1 };})()`);
+            console.log('Signup step two:', JSON.stringify({ width, height, ...layout }));
+            assert.equal(layout.fits, true);
+        }
+        assert.equal(await evaluate('getComputedStyle(document.querySelector(".registration-preview")).display'), 'none');
+        await evaluate(`(() => { const f=document.querySelector('.account-panel form');
+            f.elements.username.value='RecoveryTest'; f.elements.username.dispatchEvent(new Event('input')); f.elements.password.value=f.elements.confirm.value='first-test-password';
+            f.elements.birthDate.value='2000-01-01'; f.requestSubmit(); })()`);
+        await until('document.querySelector(".account-panel").dataset.registrationStep === "3"');
+        assert.notEqual(await evaluate('getComputedStyle(document.querySelector(".registration-preview-name")).display'), 'none');
+        assert.notEqual(await evaluate('getComputedStyle(document.querySelector(".registration-preview")).display'), 'none');
+        assert.equal(await evaluate('document.querySelector(".registration-preview-name").textContent'), 'RecoveryTest');
+        assert.equal(await evaluate('getComputedStyle(document.querySelector(".registration-next")).display'), 'none');
+        await evaluate('document.querySelector(".registration-back").click()');
+        assert.equal(await evaluate('document.querySelector(".account-panel form").elements.username.value'), 'RecoveryTest');
+        await evaluate('document.querySelector(".registration-next").click()');
+        for (const [width, height] of [[1100,620], [420,740], [1280,900]]) {
+            await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+            await sleep(450);
+            assert.equal(await evaluate(`(() => { const p=document.querySelector('.account-panel').getBoundingClientRect();
+                const c=document.querySelector('.site-page-content').getBoundingClientRect(); return p.bottom<=c.bottom+1 && p.top>=c.top-1; })()`), true);
+        }
+        await evaluate(`(() => {const f=document.querySelector('.account-panel form');
+            f.elements.email.value='browser@example.com'; f.requestSubmit();})()`);
+        await until('!!document.querySelector(".game-chat-input")');
+        // Clear only this isolated browser's saved login, then return to the menu.
+        await evaluate(`sessionStorage.removeItem('vw.session'); location.reload()`);
+        await until('!!document.querySelector(".account-forgot")');
+        assert.equal(await evaluate(`(() => {document.querySelector('.account-forgot').click();
+            return document.querySelector('.account-recovery-dialog').getAnimations().some(a => a.id==='recovery-slide-up');})()`), true);
+        await sleep(550);
+        const closePosition = await evaluate(`(() => {const r=document.querySelector('.recovery-close').getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
+        await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...closePosition }); await sleep(200);
+        assert.equal(await evaluate(`(() => {const d=document.querySelector('.account-recovery-dialog');
+            return d.scrollWidth<=d.clientWidth && d.scrollHeight<=d.clientHeight;})()`), true, 'Hovering the X must not create scrollbars');
+        assert.equal(await evaluate('getComputedStyle(document.querySelector(".recovery-submit")).boxShadow'), 'none');
+        assert.equal(await evaluate('getComputedStyle(document.querySelector(".account-recovery-dialog .recovery-restart")).display'), 'none');
+        await evaluate(`(() => {const f=document.querySelector('.account-recovery-dialog form');
+            f.elements.username.value='RecoveryTest'; f.elements.email.value='browser@example.com'; f.requestSubmit();})()`);
+        await until('document.querySelector(".account-recovery-dialog")?.dataset.step === "1"');
+        for (let i=0;i<50 && !recoveryEmails.length;i++) await sleep(50);
+        assert.equal(recoveryEmails.length,1);
+        const wrong = recoveryEmails[0].code === '000000' ? '111111' : '000000';
+        await evaluate(`(() => {const f=document.querySelector('.account-recovery-dialog form'); f.elements.code.value=${JSON.stringify(wrong)}; f.requestSubmit();})()`);
+        await until('!!document.querySelector(".recovery-status").textContent');
+        assert.equal(await evaluate('document.querySelector(".account-recovery-dialog").dataset.step'), '1');
+        assert.notEqual(await evaluate('getComputedStyle(document.querySelector(".account-recovery-dialog .recovery-restart")).display'), 'none');
+        assert.equal(await evaluate('document.querySelector(".account-recovery-dialog .recovery-restart").disabled'), true);
+        assert.equal(await evaluate('document.querySelector(".account-recovery-dialog .recovery-restart").textContent.startsWith("שליחת קוד מחדש (")'), true);
+        assert.equal(await evaluate('document.querySelector(".account-recovery-dialog").dataset.step'), '1');
+        await evaluate(`(() => {const f=document.querySelector('.account-recovery-dialog form'); f.elements.code.value=${JSON.stringify(recoveryEmails.at(-1).code)}; f.requestSubmit();})()`);
+        await until('document.querySelector(".account-recovery-dialog")?.dataset.step === "2"');
+        assert.equal(await evaluate('getComputedStyle(document.querySelector(".account-recovery-dialog .recovery-restart")).display'), 'none');
+        await evaluate(`document.querySelector('.account-recovery-dialog [data-password-field="password"]').click()`);
+        assert.equal(await evaluate('document.querySelector(".account-recovery-dialog form").elements.password.type'), 'text');
+        assert.equal(await evaluate('document.querySelector(".account-recovery-dialog form").elements.confirm.type'), 'password');
+        await evaluate(`document.querySelector('.account-recovery-dialog [data-password-field="password"]').click()`);
+        assert.equal(await evaluate('document.querySelector(".account-recovery-dialog form").elements.password.type'), 'password');
+        await evaluate(`document.querySelector('.account-recovery-dialog [data-password-field="confirm"]').click()`);
+        assert.equal(await evaluate('document.querySelector(".account-recovery-dialog form").elements.confirm.type'), 'text');
+        await evaluate(`(() => {const f=document.querySelector('.account-recovery-dialog form');
+            f.elements.password.value=f.elements.confirm.value='new-test-password'; f.requestSubmit();})()`);
+        await until('document.querySelector(".account-recovery-dialog")?.dataset.step === "3"');
+        await evaluate('document.querySelector(".recovery-submit").click()');
+        await evaluate(`(() => {const f=document.querySelector('.account-panel form');
+            f.elements.username.value='RecoveryTest'; f.elements.password.value='new-test-password'; f.requestSubmit();})()`);
+        await until('!!document.querySelector(".game-chat-input")');
+        const user = JSON.parse(fs.readFileSync(path.join(directory,'data','accounts.json'),'utf8')).users.find(user => user.username === 'RecoveryTest');
+        assert.equal(user.starterColor,'body-color/pink'); assert.equal(user.gender,'female');
+        assert.equal(user.birthDate,'2000-01-01'); assert.equal(user.email,'browser@example.com');
+        assert.deepEqual(await evaluate('window.releaseErrors'),[]);
+        console.log('PASS: three signup steps, saved appearance, back navigation, viewport fit, private email, wrong/right OTP, new password and real login');
+        await send('Browser.close').catch(() => {}); return;
+    }
     if (process.argv.includes('--entry-stability')) {
-        await until('document.querySelector(".account-beta-notice").hidden === false');
+        assert.equal(await evaluate('!!document.querySelector(".account-beta-notice")'), false);
         for (const [width, height] of [[1100, 620], [900, 560], [420, 740], [1280, 900]]) {
             await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
             for (const mode of ['login', 'register']) {
@@ -135,17 +320,21 @@ const peers = [];
             await until('document.querySelector(".account-panel").getAttribute("aria-busy") === "false"');
             await evaluate('document.querySelector("[data-mode=register]").click()');
             await sleep(600);
+            await evaluate('document.querySelector(".registration-next").click()');
             await evaluate(`(() => {
                 const form = document.querySelector('.account-layout form');
                 form.elements.username.value = ${JSON.stringify(username)};
                 form.elements.password.value = 'release-test-password'; form.elements.confirm.value = 'release-test-password';
+                form.elements.birthDate.value = '2000-01-01';
                 form.requestSubmit();
             })()`);
+            await until('document.querySelector(".account-panel").dataset.registrationStep === "3"');
+            await evaluate('document.querySelector(".account-panel form").requestSubmit()');
             await until('document.querySelector(".account-status").textContent.includes("אישור הצוות")');
         };
         await register('BetaBrowserPending');
         assert.equal(await evaluate('document.querySelector(".account-panel").dataset.mode'), 'login');
-        assert.equal(await evaluate('document.querySelector(".account-beta-notice").hidden'), false);
+        assert.equal(await evaluate('!!document.querySelector(".account-beta-notice")'), false);
         assert.equal(await evaluate('document.querySelector(".account-beta-owner").hidden'), true);
         assert.equal(await evaluate('!!document.querySelector(".game-chat-input")'), false);
         await evaluate('document.querySelector(".beta-request-send").click()');
@@ -336,6 +525,7 @@ const peers = [];
     })`), true, 'Logo must animate between different widths');
     await sleep(650);
     assert.ok(await evaluate('document.querySelector(".account-logo").getBoundingClientRect().width') < loginLogoWidth);
+    await evaluate('document.querySelector(".registration-next").click()');
     assert.equal(await evaluate(`(() => { const input = document.querySelector('.account-panel input[name=username]');
         input.value = 'Игрок'; return input.checkValidity(); })()`), false);
     assert.equal(await evaluate(`(() => { const input = document.querySelector('.account-panel input[name=username]');
@@ -344,8 +534,11 @@ const peers = [];
         const form = document.querySelector('.account-panel form');
         form.elements.username.value = 'ReleaseTest';
         form.elements.password.value = form.elements.confirm.value = 'release-test-password';
+        form.elements.birthDate.value = '2000-01-01';
         form.requestSubmit();
     `);
+    await until('document.querySelector(".account-panel").dataset.registrationStep === "3"');
+    await evaluate('document.querySelector(".account-panel form").requestSubmit()');
     await until('!!document.querySelector(".game-chat-input")');
     if (process.argv.includes('--coupons')) {
         await sleep(600);
@@ -529,7 +722,7 @@ const peers = [];
         const request = (peer, name, data) => new Promise((resolve, reject) =>
             peer.timeout(4000).emit(name, data, (error, value) => error ? reject(error) : resolve(value)));
         const accountPeer = await connectPeer({ account: true });
-        const auth = await request(accountPeer, 'auth:register', { username: 'TradePeer', password: 'browser-peer-password' });
+        const auth = await request(accountPeer, 'auth:register', { birthDate: '2000-01-01', username: 'TradePeer', password: 'browser-peer-password' });
         const peer = await connectPeer({ token: auth.token, room: 'Game' });
         const targetId = await evaluate('document.querySelector(".game-chat-input").phaser.scene.multiplayer.socket.id');
         assert.equal((await request(peer, 'trade:request', { targetId })).ok, true);
@@ -692,7 +885,7 @@ const peers = [];
         const request = (peer, name, data) => new Promise((resolve, reject) =>
             peer.timeout(4000).emit(name, data, (error, value) => error ? reject(error) : resolve(value)));
         const accountPeer = (await connectPeer({ account: true })).peer;
-        const auth = await request(accountPeer, 'auth:register', { username: 'BrowserPeer', password: 'browser-peer-password' });
+        const auth = await request(accountPeer, 'auth:register', { birthDate: '2000-01-01', username: 'BrowserPeer', password: 'browser-peer-password' });
         const { peer, initial } = await connectPeer({ token: auth.token, room: 'Game', player: { x: 742, y: 500 } });
         const clickWorld = async (x, y) => {
             const position = await evaluate(`(() => { const r = document.querySelector('#game-container > canvas').getBoundingClientRect();

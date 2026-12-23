@@ -18,9 +18,9 @@ async function client(auth) {
 (async () => {
     try {
         const account = await client({ account: true });
-        const result = await new Promise(resolve => account.emit('auth:register', { username: 'EmojiTester', password: 'emoji-test-123' }, resolve));
+        const result = await new Promise(resolve => account.emit('auth:register', { birthDate: '2000-01-01', username: 'EmojiTester', password: 'emoji-test-123' }, resolve));
         assert.equal(result.ok, true);
-        const register = username => new Promise(resolve => account.emit('auth:register', { username, password: 'emoji-test-123' }, resolve));
+        const register = username => new Promise(resolve => account.emit('auth:register', { birthDate: '2000-01-01', username, password: 'emoji-test-123' }, resolve));
         const nearbyAccount = await register('EmojiNeighbor'), elsewhereAccount = await register('EmojiElsewhere');
         assert.equal(nearbyAccount.ok, true); assert.equal(elsewhereAccount.ok, true); account.disconnect();
         const sender = await client({ token: result.token }), neighbor = await client({ token: nearbyAccount.token }), otherRoom = await client({ token: elsewhereAccount.token, room: 'Shop' });

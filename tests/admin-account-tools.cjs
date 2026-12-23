@@ -1,0 +1,54 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const { Accounts } = require('../server/accounts.cjs');
+const { Inventories } = require('../server/inventory.cjs');
+const { buildCatalog } = require('../scripts/item-catalog.cjs');
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'igloo-account-tools-'));
+(async () => {
+    const accounts = new Accounts(path.join(directory, 'accounts.json'));
+    const profiles = new Inventories(path.join(directory, 'players'));
+    const admin = (await accounts.register({ username: 'Koko', password: 'admin-tools-password', birthDate: '2000-01-01' })).user;
+    const auth = await accounts.register({ username: 'TargetPlayer', password: 'admin-tools-password', birthDate: '2000-01-01' });
+    const catalog = buildCatalog(), itemId = 'shirt/black-shirt';
+    let inventory = profiles.snapshot(auth.user, catalog);
+    assert.throws(() => profiles.editPlayerItem(auth.user, auth.user, { itemId, quantity: 1, revision: inventory.revision }, catalog));
+    inventory = profiles.editPlayerItem(auth.user, admin, { itemId, quantity: 3, revision: inventory.revision }, catalog);
+    assert.equal(inventory.quantities[itemId], 3);
+    assert.throws(() => profiles.editPlayerItem(auth.user, admin, { itemId, quantity: 5, revision: -1 }, catalog), /התיק השתנה/);
+    assert.throws(() => profiles.editPlayerItem(auth.user, admin, { itemId, quantity: 21, revision: inventory.revision }, catalog));
+    profiles.equip(auth.user, itemId, true, catalog);
+    inventory = profiles.snapshot(auth.user, catalog);
+    inventory = profiles.editPlayerItem(auth.user, admin, { itemId, quantity: 0, revision: inventory.revision }, catalog);
+    assert.equal(inventory.equipped.shirt, null); assert.ok(!inventory.items.includes(itemId));
+    assert.throws(() => accounts.deleteUser(auth.user, auth.user, {}, profiles));
+    assert.throws(() => accounts.deleteUser(admin, admin, { userId: admin.id, confirmUsername: admin.username }, profiles));
+    assert.throws(() => accounts.deleteUser(admin, auth.user, { userId: auth.user.id, confirmUsername: 'WrongName' }, profiles));
+    const filename = profiles.filename(auth.user);
+    const rename = fs.renameSync;
+    fs.renameSync = (from, to) => { if (from === accounts.filename + '.tmp') throw new Error('Simulated write failure'); return rename(from, to); };
+    try { assert.throws(() => accounts.deleteUser(admin, auth.user, { userId: auth.user.id, confirmUsername: auth.user.username }, profiles)); }
+    finally { fs.renameSync = rename; }
+    assert.ok(fs.existsSync(filename)); assert.ok(accounts.authenticate(auth.token));
+    accounts.deleteUser(admin, auth.user, { userId: auth.user.id, confirmUsername: auth.user.username }, profiles);
+    assert.equal(accounts.findUser(auth.user.username), null); assert.equal(accounts.authenticate(auth.token), null);
+    assert.equal(fs.existsSync(filename), false); assert.equal(profiles.profiles.has(auth.user.id), false);
+    assert.equal(new Accounts(accounts.filename).findUser(auth.user.username), null);
+    const recreated = await accounts.register({ username: auth.user.username, password: 'admin-tools-password', birthDate: '2000-01-01' });
+    assert.notEqual(recreated.user.id, auth.user.id);
+    assert.throws(() => accounts.deleteUser(admin, recreated.user, { userId: auth.user.id, confirmUsername: auth.user.username }, profiles));
+    const currentFile = profiles.filename(recreated.user);
+    profiles.snapshot(recreated.user, catalog);
+    fs.writeFileSync(accounts.filename + '.deletion.json', JSON.stringify({ id: recreated.user.id }));
+    fs.renameSync(currentFile, currentFile + '.deleting');
+    accounts.recoverDeletion(profiles);
+    assert.ok(fs.existsSync(currentFile), 'An interrupted pre-commit deletion restores the profile');
+    fs.writeFileSync(accounts.filename + '.deletion.json', JSON.stringify({ id: recreated.user.id }));
+    fs.renameSync(currentFile, currentFile + '.deleting');
+    fs.writeFileSync(accounts.filename, JSON.stringify({ users: [...accounts.users.values()].filter(user => user.id !== recreated.user.id) }));
+    new Accounts(accounts.filename).recoverDeletion(profiles);
+    assert.equal(fs.existsSync(currentFile + '.deleting'), false, 'A committed interrupted deletion finishes cleanup');
+    console.log('PASS: admin-only item editing, quantities/revisions/unequip, destructive confirmations, self/admin protection, rollback, full account/profile deletion and stale-target protection');
+})().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => {
+    if (path.dirname(directory) !== os.tmpdir()) throw new Error('Unexpected temporary directory');
+    fs.rmSync(directory, { recursive: true, force: true });
+});

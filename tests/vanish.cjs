@@ -30,7 +30,7 @@ function request(socket, name, data) {
 }
 (async () => {
     const account = client({ account: true }); await event(account, 'connect');
-    const register = username => request(account, 'auth:register', { username, password: 'test-password-123' });
+    const register = username => request(account, 'auth:register', { birthDate: '2000-01-01', username, password: 'test-password-123' });
     const admin = await register('Koko'), ordinary = await register('Observer');
     assert.equal(admin.user.isAdmin, true);
     const observer = client({ token: ordinary.token, room: 'Game' }); await event(observer, 'currentPlayers');

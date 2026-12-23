@@ -52,7 +52,7 @@ const once = (socket, event) => new Promise((resolve, reject) => {
     clients.push(denied);
     await once(denied, 'connect_error');
     const auth = client({ account: true }); await once(auth, 'connect');
-    const registered = await request(auth, 'auth:register', { username: 'Koko', password: 'hosting-test-password' });
+    const registered = await request(auth, 'auth:register', { birthDate: '2000-01-01', username: 'Koko', password: 'hosting-test-password' });
     assert.equal(registered.ok, true);
     assert.equal(registered.user.isAdmin, false, 'The public server never grants admin by name');
     process.env.VW_ADMIN_IDS = registered.user.id;

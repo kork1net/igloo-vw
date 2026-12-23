@@ -238,7 +238,9 @@ export default class Multiplayer {
                     failure.code = result?.code;
                     reject(failure); return;
                 }
-                this.applyInventory(result.inventory);
+                // Admin inspection/editing concerns the selected player, never
+                // the local player, including responses from an older server.
+                if (event !== 'admin:playerInventory' && event !== 'admin:editPlayerItem') this.applyInventory(result.inventory);
                 resolve(result);
             });
         });

@@ -1,6 +1,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { registrationNameError } = require('../shared/registration-name.js');
+const { birthDateError, emailError } = require('../shared/registration-profile.js');
+const { AccountRecovery, RecoveryError } = require('./account-recovery.cjs');
 const { randomBytes, randomUUID, scrypt, timingSafeEqual, createHash } = require('node:crypto');
 const { promisify } = require('node:util');
 const deriveKey = promisify(scrypt);
@@ -18,6 +20,7 @@ function publicUser(user) {
         : adminNames.has(user.username.normalize('NFKC').toLowerCase());
     const isModerator = !isAdmin && user.moderator === true;
     return { id: user.id, username: user.username, gender: user.gender === 'female' ? 'female' : 'male', starterColor: user.starterColor || starterColors[0],
+        needsProfile: user.profileDetailsVersion !== 1,
         isAdmin, isModerator, role: isAdmin ? 'admin' : isModerator ? 'moderator' : 'player',
         canActivateAdmin: process.env.NODE_ENV === 'production' && eligible && !isAdmin };
 }
@@ -25,11 +28,13 @@ function publicUser(user) {
 class AccountError extends Error {}
 
 class Accounts {
-    constructor(filename = path.join(__dirname, 'data/accounts.json')) {
+    constructor(filename = path.join(__dirname, 'data/accounts.json'), recoveryOptions) {
         this.filename = filename;
         this.users = new Map();
         this.sessions = new Map();
         this.attempts = new Map();
+        this.passwordChanges = new Set();
+        this.recovery = new AccountRecovery(this, recoveryOptions);
         if (fs.existsSync(filename)) {
             const data = JSON.parse(fs.readFileSync(filename, 'utf8'));
             for (const user of data.users) this.users.set(user.key, user);
@@ -50,20 +55,38 @@ class Accounts {
         return { username, key: username.toLowerCase(), password: data.password };
     }
 
-    limit(address) {
+    limit(address, maximum = 20) {
         const now = Date.now();
         for (const [key, attempt] of this.attempts) {
             if (attempt.until <= now) this.attempts.delete(key);
         }
         const attempt = this.attempts.get(address) || { count: 0, until: now + 60000 };
-        if (++attempt.count > 20) throw new AccountError('יותר מדי ניסיונות. נסו שוב בעוד דקה.');
+        if (++attempt.count > maximum) throw new AccountError('יותר מדי ניסיונות. נסו שוב בעוד דקה.');
         this.attempts.set(address, attempt);
+    }
+
+    checkName(data) {
+        const error = registrationNameError(data?.username);
+        if (error) throw new AccountError(error);
+        return { available: !this.users.has(data.username.trim().toLowerCase()) };
+    }
+
+    checkEmailCapacity(email, excludeId) {
+        if (!email) return;
+        const count = [...this.users.values()].filter(user => user.id !== excludeId && typeof user.email === 'string' && user.email.trim().toLowerCase() === email).length;
+        if (count >= 3) throw new AccountError('אפשר לרשום עד 3 חשבונות עם אותו אימייל. השתמשו באימייל אחר או השאירו את השדה ריק.');
     }
 
     async register(data) {
         const nameError = registrationNameError(data?.username);
         if (nameError) throw new AccountError(nameError);
         const { username, key, password } = this.credentials(data, 4);
+        const dateError = birthDateError(data.birthDate);
+        if (dateError) throw new AccountError(dateError);
+        const email = data.email === undefined ? '' : data.email;
+        if (emailError(email)) throw new AccountError(emailError(email));
+        const normalizedEmail = email.trim().toLowerCase();
+        this.checkEmailCapacity(normalizedEmail);
         const starterColor = data.starterColor ?? starterColors[0];
         const gender = data.gender ?? 'male';
         if (!['male', 'female'].includes(gender)) throw new AccountError('יש לבחור זכר או נקבה.');
@@ -73,7 +96,10 @@ class Accounts {
         const hash = (await deriveKey(password, salt, 64, hashOptions)).toString('hex');
         // Recheck after hashing so simultaneous registrations cannot share a name.
         if (this.users.has(key)) throw new AccountError('שם המשתמש כבר קיים. בחרו שם אחר.');
-        const user = { id: randomUUID(), username, key, salt, hash, starterColor, gender };
+        const user = { id: randomUUID(), username, key, salt, hash, starterColor, gender,
+            birthDate: data.birthDate, profileDetailsVersion: 1, ...(normalizedEmail ? { email: normalizedEmail } : {}) };
+        // Hashing yields to other registrations; enforce the cap again before saving.
+        this.checkEmailCapacity(normalizedEmail);
         this.users.set(key, user);
         try {
             fs.mkdirSync(path.dirname(this.filename), { recursive: true });
@@ -87,7 +113,7 @@ class Accounts {
         const { key, password } = this.credentials(data);
         const user = this.users.get(key);
         const hash = await deriveKey(password, user?.salt || '0'.repeat(32), 64, hashOptions);
-        if (!user || !timingSafeEqual(hash, Buffer.from(user.hash, 'hex'))) {
+        if (!user || this.users.get(key)?.hash !== user.hash || !timingSafeEqual(hash, Buffer.from(user.hash, 'hex'))) {
             throw new AccountError('שם המשתמש או הסיסמה שגויים.');
         }
         return this.session(user);
@@ -114,6 +140,85 @@ class Accounts {
     }
 
     logout(token) { this.sessions.delete(token); }
+
+    profileDetails(token) {
+        const user = this.authenticate(token);
+        if (!user) throw new AccountError('יש להתחבר שוב.');
+        const saved = this.users.get(user.username.toLowerCase());
+        return { birthDate: saved.birthDate || '', email: saved.email || '' };
+    }
+
+    completeProfile(token, data) {
+        const user = this.authenticate(token);
+        if (!user) throw new AccountError('יש להתחבר שוב.');
+        const saved = this.users.get(user.username.toLowerCase());
+        if (!user.needsProfile) return publicUser(saved);
+        const error = birthDateError(data?.birthDate) || emailError(data?.email ?? '');
+        if (error) throw new AccountError(error);
+        const email = (data.email || '').trim().toLowerCase();
+        this.checkEmailCapacity(email, user.id);
+        const next = { ...saved, birthDate: data.birthDate, profileDetailsVersion: 1 };
+        if (email) next.email = email; else delete next.email;
+        this.persistUser(next);
+        return publicUser(next);
+    }
+
+    recoverDeletion(inventories) {
+        const journal = this.filename + '.deletion.json';
+        if (!fs.existsSync(journal)) return;
+        const { id } = JSON.parse(fs.readFileSync(journal, 'utf8'));
+        const filename = inventories.filename({ id }), staged = filename + '.deleting';
+        if (fs.existsSync(staged)) {
+            if ([...this.users.values()].some(user => user.id === id)) fs.renameSync(staged, filename);
+            else fs.unlinkSync(staged);
+        }
+        inventories.profiles.delete(id);
+        fs.unlinkSync(journal);
+    }
+
+    deleteUser(actor, target, request, inventories) {
+        if (!actor?.isAdmin || !target || target.isAdmin || actor.id === target.id) throw new AccountError('ניתן למחוק שחקן רגיל או מפקח בלבד, באמצעות מנהל.');
+        if (request?.userId !== target.id || typeof request.confirmUsername !== 'string'
+            || request.confirmUsername.trim().toLowerCase() !== target.username.toLowerCase()) throw new AccountError('יש לאשר את שם השחקן המדויק.');
+        this.recoverDeletion(inventories);
+        const original = fs.readFileSync(this.filename);
+        const filename = inventories.filename(target), staged = filename + '.deleting';
+        const journal = this.filename + '.deletion.json';
+        fs.writeFileSync(journal, JSON.stringify({ id: target.id }));
+        let committed = false;
+        try {
+            if (fs.existsSync(filename)) fs.renameSync(filename, staged);
+            fs.writeFileSync(this.filename + '.tmp', JSON.stringify({ users: [...this.users.values()].filter(user => user.id !== target.id) }, null, 2));
+            fs.renameSync(this.filename + '.tmp', this.filename);
+            committed = true;
+            fs.rmSync(filename + '.tmp', { force: true });
+            if (fs.existsSync(staged)) fs.unlinkSync(staged);
+        } catch (error) {
+            if (committed) { fs.writeFileSync(this.filename + '.tmp', original); fs.renameSync(this.filename + '.tmp', this.filename); }
+            if (fs.existsSync(staged)) fs.renameSync(staged, filename);
+            fs.unlinkSync(journal);
+            throw error;
+        }
+        this.users.delete(target.username.toLowerCase());
+        inventories.profiles.delete(target.id);
+        this.revokeUserSessions(target.id);
+        for (const map of [this.recovery.challenges, this.recovery.grants]) for (const [id, entry] of map) if (entry.userId === target.id) map.delete(id);
+        fs.unlinkSync(journal);
+    }
+
+    async replacePassword(userId, expectedHash, password) {
+        if (this.passwordChanges.has(userId)) throw new AccountError('מתבצע כבר עדכון סיסמה. נסו שוב.');
+        this.passwordChanges.add(userId);
+        try {
+            const salt = randomBytes(16).toString('hex');
+            const hash = (await deriveKey(password, salt, 64, hashOptions)).toString('hex');
+            const user = [...this.users.values()].find(user => user.id === userId);
+            if (!user || user.hash !== expectedHash) throw new AccountError('בקשת השחזור אינה תקפה. בקשו קוד חדש.');
+            this.persistUser({ ...user, salt, hash });
+            this.revokeUserSessions(userId);
+            this.onPasswordReset?.(userId);
+        } finally { this.passwordChanges.delete(userId); }
+    }
 
     persistUser(next) {
         fs.mkdirSync(path.dirname(this.filename), { recursive: true });
@@ -171,6 +276,38 @@ class Accounts {
 }
 
 function handleAccountSocket(socket, accounts, inventoryForUser = () => undefined, accessForUser = () => undefined) {
+    for (const action of ['profileDetails', 'completeProfile']) {
+        socket.on(`auth:${action}`, (data, reply) => {
+            if (typeof reply !== 'function') return;
+            try {
+                accounts.limit(`profile:${socket.data?.clientIp || socket.handshake.address}`);
+                if (action === 'profileDetails') { reply({ ok: true, ...accounts.profileDetails(data?.token) }); return; }
+                const user = accounts.completeProfile(data?.token, data);
+                reply({ ok: true, token: data.token, user, inventory: inventoryForUser(user), access: accessForUser(user) });
+            } catch (error) { reply({ ok: false, error: error instanceof AccountError ? error.message : 'לא ניתן לשמור את הפרטים. נסו שוב.' }); }
+        });
+    }
+    socket.on('auth:checkName', (data, reply) => {
+        if (typeof reply !== 'function') return;
+        try {
+            accounts.limit(`name:${socket.data?.clientIp || socket.handshake.address}`, 60);
+            reply({ ok: true, ...accounts.checkName(data) });
+        } catch (error) {
+            reply({ ok: false, error: error instanceof AccountError ? error.message : 'לא ניתן לבדוק את השם כרגע.' });
+        }
+    });
+    for (const [action, method] of [['recoveryRequest', 'request'], ['recoveryVerify', 'verify'], ['recoveryComplete', 'complete']]) {
+        socket.on(`auth:${action}`, async (data, reply) => {
+            if (typeof reply !== 'function') return;
+            try {
+                const result = await accounts.recovery[method](data, socket.data?.clientIp || socket.handshake.address);
+                reply({ ok: true, ...result });
+            } catch (error) {
+                reply({ ok: false, error: error instanceof RecoveryError || error instanceof AccountError
+                    ? error.message : 'לא ניתן להשלים את שחזור הסיסמה כרגע. נסו שוב.' });
+            }
+        });
+    }
     for (const action of ['register', 'login']) {
         socket.on(`auth:${action}`, async (data, reply) => {
             if (typeof reply !== 'function') return;

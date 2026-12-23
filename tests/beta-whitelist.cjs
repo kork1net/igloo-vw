@@ -55,7 +55,7 @@ const event = (socket, name) => new Promise((resolve, reject) => {
     const { socket: account } = await client({ account: true });
     assert.deepEqual(await request(account, 'beta:status', {}), { ok: true, enabled: true });
     const register = async username => {
-        const result = await request(account, 'auth:register', { username, password: 'isolated-beta-password' });
+        const result = await request(account, 'auth:register', { birthDate: '2000-01-01', username, password: 'isolated-beta-password' });
         assert.equal(result.ok, true); assert.equal(result.access.allowed, false); return result;
     };
     const owner = await register('Koko'); process.env.VW_ADMIN_IDS = owner.user.id;

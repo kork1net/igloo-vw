@@ -11,7 +11,7 @@ const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'vw-automatic-backup-'))
 (async () => {
     const data = path.join(directory, 'data'), backups = path.join(directory, 'archives');
     const accounts = new Accounts(path.join(data, 'accounts.json'));
-    const auth = await accounts.register({ username: 'BackupTest', password: 'backup-test-password' });
+    const auth = await accounts.register({ birthDate: '2000-01-01', username: 'BackupTest', password: 'backup-test-password' });
     const store = new Inventories(path.join(data, 'players')), catalog = buildCatalog();
     store.snapshot(auth.user, catalog);
     store.persist(auth.user, { ...store.load(auth.user), currency: 456, superCoins: 17, lastRoom: 'Cafe' });

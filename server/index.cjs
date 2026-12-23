@@ -36,6 +36,7 @@ const { Rarities } = require('./rarities.cjs');
 const rarities = new Rarities(hosting.raritiesFile);
 const { Inventories, InventoryError } = require('./inventory.cjs');
 const inventories = new Inventories(hosting.playersDirectory);
+accounts.recoverDeletion?.(inventories);
 const { Coupons } = require('./coupons.cjs');
 const coupons = new Coupons(accounts.filename + '.coupons.json', inventories);
 
@@ -59,6 +60,20 @@ const io = createGameServer(Server, hosting);
 io.httpServer?.once('close', () => staffLog.close());
 
 const players = new Map();
+const fullMessage = 'המשחק מלא כרגע (20 שחקנים מחוברים). נסו שוב בעוד מעט.';
+const isFullFor = user => ![...players.values()].some(player => player.userId === user.id)
+    && new Set([...players.values()].map(player => player.userId)).size >= 20;
+const entryAccess = user => {
+    const access = whitelist.access(user);
+    return access.allowed && isFullFor(user) ? { ...access, allowed: false, full: true, message: fullMessage } : access;
+};
+accounts.onPasswordReset = userId => {
+    for (const player of [...players.values()]) if (player.userId === userId) {
+        const socket = io.sockets.sockets.get(player.id);
+        socket?.emit('authRequired');
+        socket?.disconnect(true);
+    }
+};
 const vanishedAdmins = new Set();
 const initializedVanishSessions = new Set();
 function broadcastPlayer(player, event = 'playerMoved', sender = null) {
@@ -123,7 +138,7 @@ io.on('connection', (socket) => {
             } catch { reply({ ok: false, error: 'הפעלת הרשאת המנהל נכשלה. בדקו את הקוד ונסו שוב.' }); }
         });
         socket.use((packet, next) => {
-            if (['auth:register', 'auth:login', 'auth:resume'].includes(packet[0])) {
+            if (['auth:register', 'auth:login', 'auth:resume', 'auth:checkName'].includes(packet[0])) {
                 const denied = moderation.networkBanMessage(address);
                 if (denied) {
                     const reply = packet.at(-1);
@@ -150,7 +165,7 @@ io.on('connection', (socket) => {
             if (banned) throw new AccountError(banned);
             moderation.rememberNetwork(user.id, address);
             return inventories.snapshot(user, getCatalog());
-        }, user => whitelist.access(user));
+        }, entryAccess);
         return;
     }
     const token = socket.handshake.auth?.token;
@@ -159,6 +174,13 @@ io.on('connection', (socket) => {
         socket.emit('authRequired');
         socket.disconnect(true);
         return;
+    }
+    if (user.needsProfile) {
+        socket.emit('accessDenied', { message: 'יש להשלים תאריך לידה ופרטי חשבון במסך ההתחברות.' });
+        socket.disconnect(true); return;
+    }
+    if (isFullFor(user)) {
+        socket.emit('accessDenied', { message: fullMessage }); socket.disconnect(true); return;
     }
     const denied = moderation.networkBanMessage(address) || moderation.banMessage(user.id)
         || (!whitelist.access(user).allowed && whitelist.access(user).message);
@@ -530,6 +552,7 @@ io.on('connection', (socket) => {
         try {
             const recipient = accounts.findUser(request?.username);
             if (!recipient) throw new InventoryError('לא נמצא שחקן בשם הזה.');
+            if (request.userId && request.userId !== recipient.id) throw new InventoryError('השחקן השתנה. פתחו את חלון האיפוס מחדש.');
             const result = inventories.resetPlayer(recipient, manager, request, getCatalog());
             if (result.reset) {
                 trades.cancelForUser(recipient.id);
@@ -545,10 +568,56 @@ io.on('connection', (socket) => {
         }
     });
 
+    socket.on('admin:playerInventory', (request, reply) => {
+        if (typeof reply !== 'function') return;
+        try {
+            if (!accounts.authenticate(token)?.isAdmin) throw new AccountError('הפעולה זמינה למנהלים בלבד.');
+            const target = accounts.findUser(request?.username);
+            if (!target) throw new AccountError('השחקן לא נמצא.');
+            const inventory = inventories.snapshot(target, getCatalog());
+            reply({ ok: true, user: target, targetInventory: { items: inventory.items, quantities: inventory.quantities, equipped: inventory.equipped,
+                currency: inventory.currency, rankingPoints: inventory.rankingPoints, superCoins: inventory.superCoins,
+                unlimitedItems: inventory.unlimitedItems, revision: inventory.revision }, catalog: getCatalog().items.map(({ id, name, slot }) => ({ id, name, slot })) });
+        } catch (error) { reply({ ok: false, error: error instanceof AccountError ? error.message : 'לא ניתן לפתוח את תיק השחקן.' }); }
+    });
+    socket.on('admin:editPlayerItem', (request, reply) => {
+        if (typeof reply !== 'function') return;
+        try {
+            const actor = accounts.authenticate(token);
+            if (!actor?.isAdmin) throw new AccountError('הפעולה זמינה למנהלים בלבד.');
+            const target = accounts.findUser(request?.username);
+            if (!target || target.id !== request.userId) throw new AccountError('השחקן השתנה. פתחו את הכרטיס מחדש.');
+            trades.cancelForUser(target.id);
+            inventories.editPlayerItem(target, actor, request, getCatalog());
+            const inventory = pushInventory(target);
+            reply({ ok: true, targetInventory: { items: inventory.items, quantities: inventory.quantities, equipped: inventory.equipped,
+                currency: inventory.currency, rankingPoints: inventory.rankingPoints, superCoins: inventory.superCoins,
+                unlimitedItems: inventory.unlimitedItems, revision: inventory.revision } });
+        } catch (error) { reply({ ok: false, error: error instanceof AccountError || error instanceof InventoryError ? error.message : 'לא ניתן לשמור את השינוי.' }); }
+    });
+    socket.on('admin:deletePlayer', (request, reply) => {
+        if (typeof reply !== 'function') return;
+        try {
+            const actor = accounts.authenticate(token), target = accounts.findUser(request?.username);
+            if (!actor?.isAdmin) throw new AccountError('הפעולה זמינה למנהלים בלבד.');
+            if (!target) throw new AccountError('השחקן לא נמצא.');
+            accounts.deleteUser(actor, target, request, inventories);
+            trades.cancelForUser(target.id);
+            snowGames.rounds.delete(target.id); coffeeGames.rounds.delete(target.id);
+            io.to(`user:${target.id}`).emit('accountReset');
+            io.in(`user:${target.id}`).disconnectSockets(true);
+            if (whitelist.data.users.some(entry => entry.id === target.id) || whitelist.data.requests.some(entry => entry.id === target.id)) {
+                whitelist.save({ ...whitelist.data, users: whitelist.data.users.filter(entry => entry.id !== target.id), requests: whitelist.data.requests.filter(entry => entry.id !== target.id) });
+            }
+            reply({ ok: true, username: target.username });
+        } catch (error) { reply({ ok: false, error: error instanceof AccountError ? error.message : 'לא ניתן למחוק את השחקן כרגע.' }); }
+    });
+
     socket.on('admin:grant', (request, reply) => {
         if (typeof reply !== 'function') return;
         if (!accounts.authenticate(token)?.isAdmin) { reply({ ok: false, error: 'הפעולה זמינה למנהלים בלבד.' }); return; }
         try {
+            if (request?.kind === 'item') throw new InventoryError('הוספת פריטים מתבצעת דרך עריכת תיק השחקן.');
             if (request?.scope === 'room') {
                 const recipients = [...players.values()].filter(player => player.room === room)
                     .map(player => accounts.findUser(player.username)).filter(Boolean);

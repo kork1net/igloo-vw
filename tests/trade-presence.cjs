@@ -19,7 +19,7 @@ const request = (socket, name, data) => new Promise((resolve, reject) => socket.
     };
     const { socket: account } = await client({ account: true });
     const register = async username => {
-        const result = await request(account, 'auth:register', { username, password: 'trade-presence-password' });
+        const result = await request(account, 'auth:register', { birthDate: '2000-01-01', username, password: 'trade-presence-password' });
         assert.equal(result.ok, true); return result.token;
     };
     const aToken = await register('TradeAlpha'), bToken = await register('TradeBravo'), cToken = await register('TradeWatcher');

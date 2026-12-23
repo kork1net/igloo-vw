@@ -1,5 +1,5 @@
 import { Scene } from 'phaser';
-import { requestAccount, requestBetaStatus, savedToken, saveToken } from '../network/Auth';
+import { requestAccount, savedToken, saveToken } from '../network/Auth';
 import registration from '../../../shared/registration.json';
 import { registrationNameError } from '../../../shared/registration-name';
 import rooms from '../../../shared/rooms.json';
@@ -9,6 +9,10 @@ import { openLegalDocument } from '../ui/LegalDocuments';
 import { createMainMenuShop } from '../ui/MainMenuShop';
 import { createSiteBlog } from '../ui/SiteBlog';
 import { createSiteNavigation } from '../ui/SiteNavigation';
+import { createRegistrationWizard } from '../ui/RegistrationWizard';
+import { openAccountRecovery } from '../ui/AccountRecovery';
+import { openProfileCompletion } from '../ui/ProfileCompletion';
+import { createSocialLinks } from '../ui/SocialLinks';
 
 export class MainMenu extends Scene {
     constructor() { super('MainMenu'); }
@@ -23,18 +27,30 @@ export class MainMenu extends Scene {
         root.dir = 'rtl';
         root.innerHTML = `
             <header><img class="account-logo" src="assets/logo.png" alt="IGLOO" /></header>
-            <p class="account-beta-notice" hidden>איגלו בבטא סגורה - אפשר להירשם ולשלוח בקשת כניסה. הכניסה לעולם מתאפשרת לאחר אישור הצוות.</p>
             <div class="account-tabs" role="tablist" aria-label="כניסה למשחק">
                 <button type="button" role="tab" data-mode="login">התחברות</button>
                 <button type="button" role="tab" data-mode="register">הרשמה</button>
             </div>
+            <ol class="registration-progress" hidden aria-label="שלבי הרשמה">
+                <li>הדמות שלכם</li><li>פרטי החשבון</li><li>אימייל לשחזור</li>
+            </ol>
             <div class="account-layout"><form>
-                <label>שם משתמש<input name="username" autocomplete="username" required
-                    minlength="3" maxlength="20" placeholder="איך קוראים לכם באיגלו?" /></label>
+                <div class="registration-intro" hidden><h2>מתחילים עם הדמות שלכם</h2></div>
+                <div class="account-credentials">
+                <label class="account-username">שם משתמש<input name="username" autocomplete="username" required
+                    minlength="3" maxlength="20" placeholder="איך קוראים לכם באיגלו?" />
+                    <span class="registration-name-status" role="status" aria-live="polite" hidden></span></label>
                 <label>סיסמה<input name="password" type="password" required
                     minlength="8" maxlength="128" /></label>
                 <label class="account-confirm" hidden>אימות סיסמה<input name="confirm" type="password"
                     autocomplete="new-password" minlength="8" maxlength="128" /></label>
+                <label class="account-birth-date" hidden>תאריך לידה<input name="birthDate" type="date" min="1900-01-01" autocomplete="bday" /></label>
+                </div>
+                <div class="registration-email" hidden>
+                    <h2>כמעט סיימנו!</h2>
+                    <label>אימייל לשחזור (לא חובה)<input name="email" type="email" autocomplete="email" maxlength="254" dir="ltr" placeholder="name@example.com" /></label>
+                </div>
+                <button type="button" class="account-forgot">שכחתי סיסמה</button>
                 <p class="account-hint"></p>
                 <p class="account-status" role="status" aria-live="polite"></p>
                 <div class="account-beta-request" hidden>
@@ -45,6 +61,8 @@ export class MainMenu extends Scene {
                     <button class="moderation-button" type="button">הפעלת מנהל</button>
                 </div>
                 <button class="account-submit" type="submit"><img alt="" draggable="false" /></button>
+                <button class="moderation-button registration-next" type="submit" hidden>המשך</button>
+                <button class="registration-back" type="button" hidden>חזרה לשלב הקודם</button>
             </form>
             <aside class="registration-preview" hidden aria-label="תצוגה מקדימה של השחקן">
                 <span class="registration-preview-title">השחקן שלכם</span>
@@ -52,18 +70,24 @@ export class MainMenu extends Scene {
                     <canvas width="160" height="195" aria-label="הדמות בצבע שנבחר"></canvas>
                     <span class="registration-preview-name"></span>
                 </div>
-                <p>בחרו צבע</p>
+                <div class="registration-appearance"><p>בחרו צבע</p>
                 <div class="starter-colors" role="group" aria-label="צבעי פתיחה"></div>
                 <fieldset class="registration-gender">
                     <legend>בחרו מגדר</legend>
                     <label><input type="radio" name="gender" value="male" checked /> זכר</label>
                     <label><input type="radio" name="gender" value="female" /> נקבה</label>
                 </fieldset>
+                </div>
             </aside></div>
             <nav class="account-legal" aria-label="מידע על המשחק">
                 <button type="button" data-document="rules">כללי המשחק</button>
                 <button type="button" data-document="privacy">מדיניות פרטיות</button>
             </nav>`;
+        root.querySelector('.registration-intro').append(root.querySelector('.registration-appearance'));
+        const footer = document.createElement('footer'); footer.className = 'account-footer';
+        const legalLinks = root.querySelector('.account-legal');
+        legalLinks.before(footer); footer.append(legalLinks);
+        root.append(createSocialLinks(this));
         // Keep form text at browser resolution, independent of the pixel-art zoom.
         const overlay = document.createElement('div');
         overlay.className = 'account-screen';
@@ -88,13 +112,16 @@ export class MainMenu extends Scene {
         const status = root.querySelector('.account-status');
         const submit = root.querySelector('.account-submit');
         const tabs = [...root.querySelectorAll('[data-mode]')];
+        const wizard = createRegistrationWizard(root, { onStepChange: () => fitEntryPanel() });
+        root.querySelector('.account-forgot').addEventListener('click', event => {
+            openAccountRecovery(this, event.currentTarget, username.value, () => {
+                setMode('login'); status.textContent = 'הסיסמה עודכנה. התחברו עם הסיסמה החדשה.';
+            });
+        });
         root.querySelectorAll('[data-document]').forEach(button => {
             button.addEventListener('click', () => openLegalDocument(this, button.dataset.document, button));
         });
         const controller = new AbortController();
-        requestBetaStatus(controller.signal).then(result => {
-            if (!controller.signal.aborted) root.querySelector('.account-beta-notice').hidden = !result.enabled;
-        }).catch(() => {});
         let active = true;
         let busy = false;
         let mode = 'login';
@@ -217,6 +244,7 @@ export class MainMenu extends Scene {
             if (buttonImage.getAttribute('src') !== source) buttonImage.src = source;
             buttonImage.width = mode === 'login' ? 270 : 238;
             buttonImage.height = 86;
+            wizard.configure(mode, value);
         };
         const setMode = value => {
             if (busy || root.dataset.mode === value) return;
@@ -265,7 +293,7 @@ export class MainMenu extends Scene {
             status.textContent = '';
             root.querySelector('.account-hint').textContent = register
                 ? 'שם: 4-20 אותיות בעברית ובאנגלית או ספרות, ללא מקפים או סימנים. סיסמה: לפחות 8 תווים.'
-                : 'כבר נרשמתם? התחברו עם שם המשתמש והסיסמה שלכם.';
+                : '';
             setBusy(false);
             fitEntryPanel();
             if (!wasVisible || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -310,7 +338,18 @@ export class MainMenu extends Scene {
         };
         const enterGame = result => {
             saveToken(result.token);
-            root.querySelector('.account-beta-notice').hidden = !result.access?.enabled;
+            if (result.user.needsProfile) {
+                setBusy(false);
+                openProfileCompletion(this, result, enterGame, () => { saveToken(null); password.value = ''; setBusy(false); });
+                return;
+            }
+            if (result.access?.full) {
+                setBusy(false); setMode('login');
+                username.value = result.user.username; status.textContent = result.access.message;
+                root.querySelector('.account-beta-request').hidden = true;
+                root.querySelector('.account-beta-owner').hidden = true;
+                return;
+            }
             if (result.access?.allowed === false) {
                 setBusy(false); setMode('login');
                 pendingBetaAccount = result;
@@ -364,6 +403,8 @@ export class MainMenu extends Scene {
         form.addEventListener('submit', async event => {
             event.preventDefault();
             if (busy || !['login', 'register'].includes(mode)) return;
+            if (mode === 'register' && await wizard.handleStepSubmit()) return;
+            if (mode === 'register' && !wizard.validate()) return;
             if (mode === 'register' && password.value !== confirm.value) {
                 status.textContent = 'הסיסמאות אינן תואמות.';
                 return;
@@ -372,7 +413,7 @@ export class MainMenu extends Scene {
             status.textContent = '';
             try {
                 const result = await requestAccount(mode, { username: username.value, password: password.value,
-                    ...(mode === 'register' ? { starterColor, gender: selectedGender() } : {}) }, controller.signal);
+                    ...(mode === 'register' ? { starterColor, gender: selectedGender(), ...wizard.details() } : {}) }, controller.signal);
                 if (active) enterGame(result);
             } catch (error) {
                 if (active) { status.textContent = error.message; setBusy(false); }
@@ -386,6 +427,7 @@ export class MainMenu extends Scene {
             cancelAnimationFrame(fitFrame);
             modeAnimations.forEach(animation => animation.cancel());
             controller.abort();
+            wizard.destroy();
             image.onload = null;
             eyelashesImage.onload = null;
             password.value = confirm.value = '';

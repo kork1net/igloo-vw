@@ -24,8 +24,8 @@ const request = (socket, name, data) => new Promise((resolve, reject) =>
     socket.timeout(4000).emit(name, data, (error, result) => error ? reject(error) : resolve(result)));
 (async () => {
     const account = client({ account: true }); await event(account, 'connect');
-    const first = await request(account, 'auth:register', { username: 'DemoBuyer', password: 'test-password-123' });
-    const second = await request(account, 'auth:register', { username: 'DemoOther', password: 'test-password-123' });
+    const first = await request(account, 'auth:register', { birthDate: '2000-01-01', username: 'DemoBuyer', password: 'test-password-123' });
+    const second = await request(account, 'auth:register', { birthDate: '2000-01-01', username: 'DemoOther', password: 'test-password-123' });
     const buyer = client({ token: first.token, room: 'Game' }); await event(buyer, 'currentPlayers');
     const other = client({ token: second.token, room: 'Cafe' }); await event(other, 'currentPlayers');
     const listed = await request(buyer, 'payments:catalog', {});

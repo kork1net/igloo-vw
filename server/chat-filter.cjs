@@ -1,9 +1,4 @@
-const terms = [
-    'זונה', 'זונות', 'בןזונה', 'בתזונה', 'מניאק', 'מניאקים', 'מניאקית',
-    'שרמוטה', 'שרמוטות', 'כוסאמק', 'כוסעמק', 'כוסאמאשלך', 'כוסאימאשלך',
-    'חרא', 'זין', 'תזדיין', 'תזדייני', 'תזדיינו', 'פאקינג',
-    'fuck', 'fucking', 'fuckyou', 'shit', 'bitch', 'asshole', 'motherfucker'
-];
+const { profanityTerms: terms } = require('../shared/profanity-terms.js');
 const compact = text => text.replace(/(\p{L})\1+/gu, '$1');
 const blocked = new Set(terms.map(compact));
 const maxLength = Math.max(...[...blocked].map(word => word.length)) + 1;

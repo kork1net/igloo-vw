@@ -25,7 +25,7 @@ const request = (socket, name, data) => new Promise((resolve, reject) => socket.
     const password = 'access-network-password';
     const create = async (ip, username) => {
         const account = client(ip, { account: true }); await event(account, 'connect');
-        const auth = await request(account, 'auth:register', { username, password });
+        const auth = await request(account, 'auth:register', { birthDate: '2000-01-01', username, password });
         assert.equal(auth.ok, true); return { account, auth };
     };
     const admin = await create('203.0.113.1', 'Koko');
@@ -65,12 +65,12 @@ const request = (socket, name, data) => new Promise((resolve, reject) => socket.
     assert.equal((await request(adminWorld, 'staff:sanction', action)).ok, true);
     await Promise.all([targetClosed, sharedClosed]);
     for (const [name, data] of [
-        ['auth:register', { username: 'EvadeAccount', password }],
+        ['auth:register', { birthDate: '2000-01-01', username: 'EvadeAccount', password }],
         ['auth:login', { username: 'SameNetwork', password }],
         ['auth:resume', shared.auth.token]
     ]) assert.equal((await request(shared.account, name, data)).ok, false, 'Already open auth sockets cannot bypass IP bans');
     const blockedAccount = client('203.0.113.3', { account: true }); await event(blockedAccount, 'connect');
-    assert.equal((await request(blockedAccount, 'auth:register', { username: 'AnotherEvader', password })).ok, false);
+    assert.equal((await request(blockedAccount, 'auth:register', { birthDate: '2000-01-01', username: 'AnotherEvader', password })).ok, false);
     const blockedWorld = client('203.0.113.3', { token: admin.auth.token, room: 'Game' });
     assert.match((await event(blockedWorld, 'accessDenied')).message, /רשת/);
     const { Moderation } = require('../server/moderation.cjs');
@@ -83,7 +83,7 @@ const request = (socket, name, data) => new Promise((resolve, reject) => socket.
     assert.ok(!fs.readFileSync(path.join(directory, 'moderation.json'), 'utf8').includes('203.0.113.3'));
     assert.equal((await request(modWorld, 'staff:sanction', { ...action, action: 'ipunban' })).ok, false, 'Moderators cannot remove IP bans');
     assert.equal((await request(adminWorld, 'staff:sanction', { ...action, action: 'ipunban' })).ok, true);
-    assert.equal((await request(blockedAccount, 'auth:register', { username: 'AllowedAgain', password })).ok, true);
+    assert.equal((await request(blockedAccount, 'auth:register', { birthDate: '2000-01-01', username: 'AllowedAgain', password })).ok, true);
     assert.equal((await request(blockedAccount, 'auth:login', { username: 'BannedPlayer', password })).ok, false, 'Account remains banned after removing only the IP ban');
     const staffNeighbor = await create('203.0.113.2', 'StaffNeighbor');
     assert.equal((await request(adminWorld, 'staff:sanction', { ...action, username: staffNeighbor.auth.user.username })).ok, false, 'Shared staff network is protected');

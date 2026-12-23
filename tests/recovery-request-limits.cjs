@@ -1,0 +1,25 @@
+const assert = require('node:assert/strict');
+const { AccountRecovery } = require('../server/account-recovery.cjs');
+let now = 1000;
+const service = new AccountRecovery({ users: new Map() }, { mailer: { enabled: true }, clock: () => now });
+const pair = { username: 'TestPlayer', email: 'test@example.com' };
+const first = service.request(pair, 'test-ip');
+assert.equal(first.retryAfterSeconds, 90);
+assert.throws(() => service.request(pair, 'test-ip'), /90 שניות/);
+for (let i = 0; i < 20; i++) assert.throws(() => service.request(pair, 'other-ip'), /90 שניות/);
+assert.equal(service.limits.get('ip:request:test-ip').count, 1, 'Rejected retries never consume the IP budget');
+now += 30000;
+assert.throws(() => service.request(pair, 'test-ip'), /60 שניות/);
+now += 59999;
+assert.throws(() => service.request(pair, 'test-ip'), /1 שניות/);
+now++;
+const second = service.request(pair, 'test-ip');
+assert.notEqual(second.challengeId, first.challengeId);
+assert.equal(service.challenges.has(first.challengeId), false, 'Resends invalidate the old challenge');
+for (let i = 0; i < 28; i++) { now += 90000; service.request(pair, 'test-ip'); }
+now += 90000;
+assert.throws(() => service.request(pair, 'test-ip'), /יותר מדי/);
+now += 60000;
+assert.throws(() => service.request(pair, 'test-ip'), /יותר מדי/);
+assert.equal(service.request({ ...pair, username: 'OtherPlayer' }, 'test-ip').retryAfterSeconds, 90);
+console.log('PASS: enforced 90-second resend delay, exact boundary/countdown, no penalty for rejected retries, hourly cap and old-code invalidation');

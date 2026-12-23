@@ -15,7 +15,7 @@ const request = (socket, name, data) => new Promise((resolve, reject) => socket.
     (error, result) => error ? reject(error) : resolve(result)));
 (async () => {
     const account = await client({ account: true });
-    const register = username => request(account, 'auth:register', { username, password: 'coupon-test-password' });
+    const register = username => request(account, 'auth:register', { birthDate: '2000-01-01', username, password: 'coupon-test-password' });
     const owner = await register('Koko'), first = await register('CouponUser'), second = await register('CouponTwo'), moderator = await register('Moderator');
     const admin = await client({ token: owner.token, room: 'Game' });
     const a = await client({ token: first.token, room: 'Shop' }), b = await client({ token: second.token, room: 'Cafe' });

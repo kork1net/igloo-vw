@@ -22,7 +22,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     const account = client({ account: true }); await event(account, 'connect');
     const players = [];
     for (const [username, room] of [['Koko', 'Game'], ['Dummy', 'Game'], ['SquarePlayer', 'Game'], ['ShopPlayer', 'Shop'], ['CafePlayer', 'Cafe']]) {
-        const auth = await request(account, 'auth:register', { username, password: 'announcement-test-password' });
+        const auth = await request(account, 'auth:register', { birthDate: '2000-01-01', username, password: 'announcement-test-password' });
         assert.equal(auth.ok, true);
         const socket = client({ token: auth.token, room }); await event(socket, 'currentPlayers');
         const received = []; socket.on('staff:announcement', message => received.push(message));
