@@ -37,6 +37,10 @@ export function openProfileCompletion(scene, auth, onComplete, onLogout) {
     });
     dialog.showModal(); form.elements.birthDate.focus();
     requestAccount('profileDetails', { token: auth.token }, controller.signal).then(result => {
-        if (active) { form.elements.birthDate.value ||= result.birthDate; form.elements.email.value ||= result.email; }
+        if (active) {
+            form.elements.birthDate.value ||= result.birthDate;
+            if (result.email) form.elements.email.value = result.email;
+            form.elements.email.readOnly = Boolean(result.email);
+        }
     }).catch(error => { if (active) status.textContent = error.message; });
 }

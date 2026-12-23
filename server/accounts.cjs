@@ -148,6 +148,29 @@ class Accounts {
         return { birthDate: saved.birthDate || '', email: saved.email || '' };
     }
 
+    recoveryEmail(token) {
+        const user = this.authenticate(token);
+        if (!user) throw new AccountError('יש להתחבר שוב.');
+        const saved = this.users.get(user.username.toLowerCase());
+        return { email: saved.email || '', locked: Boolean(saved.email) };
+    }
+
+    setRecoveryEmail(token, data) {
+        const user = this.authenticate(token);
+        if (!user) throw new AccountError('יש להתחבר שוב.');
+        const saved = this.users.get(user.username.toLowerCase());
+        const error = emailError(data?.email);
+        if (error || !data.email.trim()) throw new AccountError(error || 'יש להזין כתובת אימייל.');
+        const email = data.email.trim().toLowerCase();
+        if (saved.email) {
+            if (saved.email !== email) throw new AccountError('לא ניתן להחליף אימייל לאחר השמירה. להחלפה יש לפנות להנהלת איגלו.');
+            return this.recoveryEmail(token);
+        }
+        this.checkEmailCapacity(email, user.id);
+        this.persistUser({ ...saved, email });
+        return { email, locked: true };
+    }
+
     completeProfile(token, data) {
         const user = this.authenticate(token);
         if (!user) throw new AccountError('יש להתחבר שוב.');
@@ -156,6 +179,7 @@ class Accounts {
         const error = birthDateError(data?.birthDate) || emailError(data?.email ?? '');
         if (error) throw new AccountError(error);
         const email = (data.email || '').trim().toLowerCase();
+        if (saved.email && saved.email !== email) throw new AccountError('לא ניתן להחליף אימייל לאחר השמירה. להחלפה יש לפנות להנהלת איגלו.');
         this.checkEmailCapacity(email, user.id);
         const next = { ...saved, birthDate: data.birthDate, profileDetailsVersion: 1 };
         if (email) next.email = email; else delete next.email;

@@ -138,6 +138,8 @@ export class Player {
             x: PhaserMath.Clamp(x, this.movementMargin, this.scene.scale.width - this.movementMargin),
             y: PhaserMath.Clamp(y, this.movementMargin, this.scene.scale.height - this.movementMargin)
         };
+        const skyline = (this.scene.colliders || []).filter(wall => wall.type === 'skyline');
+        if (skyline.length) this.moveTarget = resolveMovement(this.moveTarget, this.moveTarget, skyline);
     }
 
     updateDirection(dx, dy) {
@@ -268,7 +270,7 @@ export class Player {
         }
         updateChatMessage(this);
         // Publish actual movement, including the final step and room boundaries.
-        this.isMoving = this.container.x !== previousX || this.container.y !== previousY;
+        this.isMoving = movementDistance(this.container.x - previousX, this.container.y - previousY) > 0.01;
         this.updateAnimation(delta, this.isMoving);
 
     }

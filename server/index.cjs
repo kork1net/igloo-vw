@@ -210,6 +210,15 @@ io.on('connection', (socket) => {
         next();
     });
     console.log('Player connected:', socket.id);
+    for (const [event, method] of [['account:recoveryEmail', 'recoveryEmail'], ['account:setRecoveryEmail', 'setRecoveryEmail']]) {
+        socket.on(event, (request, reply) => {
+            if (typeof reply !== 'function') return;
+            try {
+                accounts.limit(`email-settings:${user.id}`);
+                reply({ ok: true, ...accounts[method](token, request) });
+            } catch (error) { reply({ ok: false, error: error instanceof AccountError ? error.message : 'לא ניתן לשמור את האימייל כרגע. נסו שוב.' }); }
+        });
+    }
     socket.on('admin:activate', (request, reply) => {
         if (typeof reply !== 'function') return;
         try {
@@ -898,6 +907,10 @@ io.on('connection', (socket) => {
                     ? { x: Math.max(movementMargin, Math.min(1280 - movementMargin, target.x)),
                         y: Math.max(movementMargin, Math.min(720 - movementMargin, target.y)) } : null
             };
+            if (background.target) {
+                const skyline = roomColliders.filter(wall => wall.type === 'skyline');
+                if (skyline.length) background.target = resolveMovement(background.target, background.target, skyline);
+            }
             advanceBackground();
         } else {
             advanceBackground();

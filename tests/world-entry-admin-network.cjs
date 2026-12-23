@@ -43,6 +43,11 @@ const request = (socket, event, data) => new Promise((resolve, reject) => socket
     let admin = client({ token: adminAuth.token, room: 'Game' }); await once(admin, 'currentPlayers');
     const target = client({ token: targetAuth.token, room: 'Shop' }); await once(target, 'currentPlayers');
     const mod = client({ token: modAuth.token, room: 'Cafe' }); await once(mod, 'currentPlayers');
+    assert.deepEqual(await request(target, 'account:recoveryEmail', {}), { ok: true, email: '', locked: false });
+    const linked = await request(target, 'account:setRecoveryEmail', { email: 'target@example.com', username: 'Koko' });
+    assert.equal(linked.locked, true);
+    assert.equal((await request(admin, 'account:recoveryEmail', {})).email, '', 'A supplied username cannot redirect email changes');
+    assert.equal((await request(target, 'account:setRecoveryEmail', { email: 'replacement@example.com' })).ok, false);
     assert.equal((await request(mod, 'admin:playerInventory', { username: 'TargetPlayer' })).ok, false);
     const view = await request(admin, 'admin:playerInventory', { username: 'TargetPlayer' });
     assert.equal(view.ok, true); assert.ok(!('email' in view.user));

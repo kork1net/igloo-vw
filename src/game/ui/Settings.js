@@ -1,5 +1,6 @@
 import { mountModal } from './AdminGrants';
 import { audioSettings } from './AudioSettings';
+import { emailError } from '../../../shared/registration-profile';
 
 export function restoreVolume(sound) {
     audioSettings(sound);
@@ -35,6 +36,33 @@ export function openSettings(scene) {
     }
     let close;
     let activating = false;
+    let savingEmail = false;
+    const emailForm = document.createElement('form'); emailForm.className = 'settings-recovery-email';
+    emailForm.innerHTML = `<h3>אימייל לשחזור החשבון</h3>
+        <label>כתובת אימייל<input type="email" name="email" maxlength="254" required autocomplete="email" dir="ltr" disabled /></label>
+        <p class="settings-email-note">לאחר שמירת האימייל לא ניתן להחליף אותו דרך המשחק. להחלפה יהיה צורך לפנות להנהלת איגלו.</p>
+        <button type="submit" disabled>שמירת אימייל</button><p role="status" aria-live="polite">טוען את פרטי החשבון...</p>`;
+    const emailInput = emailForm.elements.email, emailSubmit = emailForm.querySelector('button');
+    const emailStatus = emailForm.querySelector('[role=status]');
+    const showEmail = result => {
+        emailInput.value = result.email; emailInput.disabled = false; emailInput.readOnly = result.locked;
+        emailSubmit.hidden = result.locked; emailSubmit.disabled = result.locked;
+        emailForm.dataset.locked = String(result.locked);
+        emailStatus.textContent = result.locked ? 'האימייל שמור בחשבון ומשמש לשחזור סיסמה.' : '';
+    };
+    emailForm.addEventListener('submit', async event => {
+        event.preventDefault(); if (savingEmail || emailInput.readOnly) return;
+        const error = emailError(emailInput.value);
+        if (error) { emailStatus.textContent = error; return; }
+        savingEmail = true; emailInput.disabled = true; emailSubmit.disabled = true; emailStatus.textContent = 'שומר אימייל...';
+        try {
+            const result = await scene.multiplayer.requestInventory('account:setRecoveryEmail', { email: emailInput.value });
+            if (overlay.isConnected) { showEmail(result); scene.sound.play('wood-tap-ui'); }
+        } catch (error) {
+            if (overlay.isConnected) { emailStatus.textContent = error.message; emailInput.disabled = false; emailSubmit.disabled = false; scene.sound.play('hurt-sfx'); }
+        } finally { savingEmail = false; }
+    });
+    overlay.querySelector('section').append(emailForm);
     if (scene.registry.get('auth')?.user?.canActivateAdmin) {
         const form = document.createElement('form');
         form.className = 'settings-admin-activation';
@@ -65,11 +93,14 @@ export function openSettings(scene) {
         scene.events.once('shutdown', () => { secret.value = ''; });
     }
     const dismiss = () => {
-        if (activating) return;
+        if (activating || savingEmail) return;
         scene.sound.play('ui-close');
         close();
     };
     close = mountModal(scene, overlay, dismiss, 'settingsModal');
+    scene.multiplayer.requestInventory('account:recoveryEmail', {}).then(result => {
+        if (overlay.isConnected) showEmail(result);
+    }).catch(error => { if (overlay.isConnected) emailStatus.textContent = error.message; });
     overlay.addEventListener('click', event => { if (event.target === overlay) dismiss(); });
     return overlay;
 }

@@ -11,6 +11,16 @@ to both categories muted. Preferences persist across rooms and logins
 on that browser. Settings uses the shared modal input lock and closes with X,
 Escape or a click on the backdrop.
 
+The dialog also shows the signed-in account's recovery email. An account without
+an email may save one once. The server validates the address and the shared
+three-account-per-email cap, persists it privately, and refuses replacement or
+removal after it is set. Existing addresses are read-only; changing one requires
+contacting the Igloo administration. Email addresses are never added to public
+player snapshots. Endpoints `account:recoveryEmail` and
+`account:setRecoveryEmail` always derive the account from the socket token.
+The profile-completion endpoint also preserves an already saved email.
+Tests: `node tests/settings-email.cjs`.
+
 `AudioSettings.js` installs once per sound manager and applies category mute before
 playback, preserving each sound's configured volume. Keys containing `music` belong
 to background music; other keys belong to effects. Tests: `node tests/audio-settings.cjs`.

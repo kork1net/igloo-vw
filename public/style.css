@@ -1197,6 +1197,15 @@ body:has(#game-container:fullscreen) > .world-site-navigation { display: none; }
 .settings-audio-state { color: #28658f; font-size: 13px; }
 .settings-audio-toggle[aria-pressed="false"] .settings-audio-state { color: #687c8d; }
 .settings-dialogue .settings-audio-toggle:hover { scale: 1.02; background: #d9eaf5; }
+.settings-recovery-email { margin: 18px 8px 0; padding-top: 14px; border-top: 2px solid #b6d0e2; text-align: right; }
+.settings-recovery-email h3 { margin: 0 0 12px; font-size: 17px; color: #315d80; }
+.settings-recovery-email label { display: block; font-size: 14px; }
+.settings-recovery-email input { display: block; box-sizing: border-box; width: 100%; min-width: 0; padding: 10px; margin-top: 7px; font: 15px Rubik, sans-serif; color: #204a70; background: #f0f8ff; border: 4px solid transparent; border-image: url('assets/ui/quest-entry-frame.svg') 4 / 4px / 0 stretch; border-radius: 0; }
+.settings-recovery-email input[readonly] { background: #daeaf5; }
+.settings-recovery-email .settings-email-note { margin: 10px 0; color: #59758c; font-size: 12px; line-height: 1.6; }
+.settings-recovery-email button { display: block; margin: 10px auto 0; padding: 9px 16px; font: 600 14px Rubik, sans-serif; color: #204a70; border: 4px solid transparent; border-image: url('assets/ui/quest-entry-frame.svg') 4 / 4px / 0 stretch; background: #c8e5f8; box-shadow: none; }
+.settings-recovery-email [hidden] { display: none !important; }
+.settings-recovery-email [role="status"] { font-size: 13px; line-height: 1.5; color: #315d80; overflow-wrap: anywhere; }
 .settings-admin-activation { margin: 20px 8px 4px; font-size: 14px; }
 .settings-admin-activation label { display: block; }
 .settings-admin-activation input { display: block; box-sizing: border-box; width: 100%; margin: 8px 0 12px; padding: 10px; border: 2px solid #8aafc7; border-radius: 4px; direction: ltr; font: inherit; }

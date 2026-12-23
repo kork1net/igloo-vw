@@ -1,0 +1,31 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const { Accounts } = require('../server/accounts.cjs');
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'igloo-settings-email-'));
+(async () => {
+    const accounts = new Accounts(path.join(directory, 'accounts.json'));
+    const register = username => accounts.register({ username, password: 'settings-test-password', birthDate: '2000-01-01' });
+    const first = await register('EmailOwner');
+    assert.deepEqual(accounts.recoveryEmail(first.token), { email: '', locked: false });
+    assert.throws(() => accounts.setRecoveryEmail('invalid', { email: 'owner@example.com' }));
+    assert.throws(() => accounts.setRecoveryEmail(first.token, { email: 'invalid' }));
+    assert.deepEqual(accounts.setRecoveryEmail(first.token, { email: ' OWNER@example.com ' }), { email: 'owner@example.com', locked: true });
+    assert.throws(() => accounts.setRecoveryEmail(first.token, { email: 'changed@example.com' }), /לא ניתן להחליף/);
+    assert.throws(() => accounts.setRecoveryEmail(first.token, { email: '' }));
+    assert.equal(accounts.setRecoveryEmail(first.token, { email: 'owner@example.com' }).locked, true, 'Retries are idempotent');
+    const second = await register('EmailSecond'), third = await register('EmailThird'), fourth = await register('EmailFourth');
+    accounts.setRecoveryEmail(second.token, { email: 'owner@example.com' });
+    accounts.setRecoveryEmail(third.token, { email: 'owner@example.com' });
+    assert.throws(() => accounts.setRecoveryEmail(fourth.token, { email: 'owner@example.com' }), /3 חשבונות/);
+    const saved = accounts.users.get('emailowner');
+    accounts.persistUser({ ...saved, profileDetailsVersion: 0 });
+    assert.throws(() => accounts.completeProfile(first.token, { birthDate: '2000-01-01', email: 'bypass@example.com' }), /לא ניתן להחליף/);
+    const restored = new Accounts(accounts.filename);
+    const login = await restored.login({ username: 'EmailOwner', password: 'settings-test-password' });
+    assert.deepEqual(restored.recoveryEmail(login.token), { email: 'owner@example.com', locked: true });
+    assert.ok(!('email' in login.user));
+    console.log('PASS: authenticated one-time email setting, normalization, immutable stored email, profile-gate bypass rejection, capacity, restart persistence and privacy');
+})().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => {
+    if (path.dirname(directory) !== os.tmpdir()) throw new Error('Unexpected temporary directory');
+    fs.rmSync(directory, { recursive: true, force: true });
+});
