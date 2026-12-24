@@ -1,7 +1,42 @@
+import { fitMobileWindow } from './MobileDisplay';
+
 const reducedMotion = () => typeof window !== 'undefined'
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const isolatedWindows = new WeakSet();
+
+function enableTouchButtons(overlay) {
+    let press;
+    const activated = new WeakMap();
+    overlay.addEventListener('pointerdown', event => {
+        if (event.pointerType !== 'touch') return;
+        const button = event.target.closest('button');
+        press = button && !button.disabled ? { button, id: event.pointerId, x: event.clientX, y: event.clientY } : null;
+    });
+    overlay.addEventListener('pointermove', event => {
+        if (press && (Math.abs(event.clientX - press.x) > 10 || Math.abs(event.clientY - press.y) > 10)) press = null;
+    });
+    overlay.addEventListener('pointercancel', () => { press = null; });
+    overlay.addEventListener('pointerup', event => {
+        const tap = press; press = null;
+        if (!tap || event.pointerId !== tap.id || event.target.closest('button') !== tap.button
+            || Math.abs(event.clientX - tap.x) > 10 || Math.abs(event.clientY - tap.y) > 10
+            || !tap.button.isConnected || tap.button.disabled || tap.button.closest('[inert]')) return;
+        // Activate in the touch gesture itself. Do not depend on a compatibility
+        // mouse click, which mobile browsers may suppress after canvas dragging.
+        event.preventDefault();
+        activated.set(tap.button, performance.now());
+        tap.button.click();
+    });
+    overlay.addEventListener('click', event => {
+        const button = event.target.closest('button');
+        const at = button && activated.get(button);
+        if (event.isTrusted && (event.detail > 0 || event.pointerType === 'touch')
+            && at !== undefined && performance.now() - at < 700) {
+            event.preventDefault(); event.stopImmediatePropagation();
+        }
+    }, true);
+}
 
 function isolateWindowEvents(overlay) {
     if (isolatedWindows.has(overlay)) return;
@@ -19,6 +54,7 @@ function isolateWindowEvents(overlay) {
 
 export function openWindow(scene, panel, overlay, animate = true) {
     panel.windowOverlay = overlay;
+    fitMobileWindow(scene, panel, overlay);
     panel.once('destroy', () => panel.windowTween?.stop());
     if (!animate || reducedMotion()) return;
     panel.y = -scene.scale.height;
@@ -38,9 +74,12 @@ export function closeWindow(scene, panel, animate = true) {
         return;
     }
     // The backdrop stays in place and blocks clicks until the window has left.
-    for (const child of panel.list) {
-        if (child !== panel.windowOverlay) child.disableInteractive();
-    }
+    const disable = child => {
+        if (child === panel.windowOverlay) return;
+        child.disableInteractive();
+        child.list?.forEach(disable);
+    };
+    panel.list.forEach(disable);
     panel.windowTween = scene.tweens.add({
         targets: panel, y: scene.scale.height, duration: 280, ease: 'Back.In',
         onUpdate: () => {
@@ -51,6 +90,12 @@ export function closeWindow(scene, panel, animate = true) {
 }
 
 export function openHtmlWindow(overlay) {
+    // Native dialogs use real screen pixels, outside the scaled/cropped map.
+    // Otherwise viewport-based minigame sizes are scaled down a second time.
+    if (document.body.classList.contains('native-app') && document.body.classList.contains('mobile-world')) {
+        document.body.append(overlay);
+        if (!isolatedWindows.has(overlay)) enableTouchButtons(overlay);
+    }
     isolateWindowEvents(overlay);
     // Scroll the contents rather than the frame, so corner buttons can protrude.
     const dialog = overlay.querySelector('[role="dialog"]');

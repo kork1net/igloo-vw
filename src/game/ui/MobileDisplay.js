@@ -47,11 +47,31 @@ export function mobileWorldLayout(width, height) {
 }
 
 export function mobileCameraScroll(position, scroll, crop, size) {
-    const margin = Math.min(80, (size - crop * 2) / 4);
-    const low = crop + margin, high = size - crop - margin;
-    if (position < scroll + low) scroll = position - low;
-    else if (position > scroll + high) scroll = position - high;
-    return Math.max(-crop, Math.min(crop, scroll));
+    // Follow the character through the visible slice, stopping at room edges.
+    return Math.max(-crop, Math.min(crop, position - size / 2));
+}
+
+export function fitMobileWindow(scene, panel, overlay) {
+    if (!scene.mobileWorldView) return;
+    const children = panel.list.filter(child => child !== overlay);
+    const bounds = children.map(child => child.getBounds?.()).filter(rect => rect?.width > 0 && rect.height > 0);
+    if (!bounds.length) return;
+    const left = Math.min(...bounds.map(rect => rect.left)), top = Math.min(...bounds.map(rect => rect.top));
+    const right = Math.max(...bounds.map(rect => rect.right)), bottom = Math.max(...bounds.map(rect => rect.bottom));
+    const content = scene.add.container(0, 0, children);
+    panel.add(content);
+    panel.mobileWindow = { content, width: right - left, height: bottom - top,
+        centerX: (left + right) / 2, centerY: (top + bottom) / 2 };
+}
+
+export function anchorMobileHud(scene, objects, { x, y, right = false, bottom = false, offsetY = 0 }) {
+    if (!isNativeApp()) return;
+    const group = scene.add.container(0, 0, objects)
+        .setDepth(Math.max(...objects.map(object => object.depth))).setScrollFactor(0);
+    scene.mobileHudAnchors ||= new Set();
+    const anchor = { group, x, y, right, bottom, offsetY };
+    scene.mobileHudAnchors.add(anchor);
+    group.once('destroy', () => scene.mobileHudAnchors?.delete(anchor));
 }
 
 export function mountMobileWorld(scene) {
@@ -64,6 +84,16 @@ export function mountMobileWorld(scene) {
     const uiCamera = scene.cameras.add(0, 0, 1280, 720).setName('mobile-ui');
     const filters = new Map();
     const syncCameras = () => {
+        const view = scene.mobileWorldView;
+        if (view) {
+            for (const anchor of scene.mobileHudAnchors || []) {
+                const padding = 4 / view.scale;
+                const edgeX = anchor.right ? 1280 - view.x - padding : view.x + padding;
+                const edgeY = anchor.bottom ? 720 - view.y - padding : view.y + padding;
+                anchor.group.setPosition(640 + (edgeX - 640) / view.uiZoom - anchor.x,
+                    360 + (edgeY - 360) / view.uiZoom - anchor.y + anchor.offsetY);
+            }
+        }
         // Keep fixed controls/windows on a separate camera so only scenery is
         // cropped. New inventory, card and emoji windows are covered as well.
         const objects = new Set(scene.children.list);
@@ -71,9 +101,22 @@ export function mountMobileWorld(scene) {
             if (!filters.has(object)) filters.set(object, object.cameraFilter);
             const ui = object.depth >= 90;
             object.cameraFilter = filters.get(object) | (ui ? worldCamera.id : uiCamera.id);
+            if (view && object.windowOverlay) {
+                // Canvas windows use the UI camera; their backdrop must span the
+                // visible map rather than inherit the smaller window/UI footprint.
+                const backdrop = object.windowOverlay;
+                const width = view.width / view.uiZoom + 4;
+                const height = view.height / view.uiZoom + 4;
+                if (backdrop.width !== width || backdrop.height !== height) backdrop.setSize(width, height);
+                const window = object.mobileWindow;
+                if (window) {
+                    const padding = 24 / view.scale / view.uiZoom;
+                    const scale = Math.min((width - padding) / window.width, (height - padding) / window.height);
+                    window.content.setScale(scale).setPosition(640 - window.centerX * scale, 360 - window.centerY * scale);
+                }
+            }
         }
         for (const object of filters.keys()) if (!objects.has(object)) filters.delete(object);
-        const view = scene.mobileWorldView;
         if (view && scene.player) {
             worldCamera.setScroll(
                 mobileCameraScroll(scene.player.container.x, worldCamera.scrollX, view.x, 1280),
@@ -128,6 +171,7 @@ export function mountMobileWorld(scene) {
         for (const [name, value] of Object.entries({ left: view.x, top: view.y, width: view.width, height: view.height })) {
             parent.style.setProperty(`--mobile-view-${name}`, `${value}px`);
         }
+        parent.style.setProperty('--mobile-view-inset', `${6 / view.scale}px`);
         document.dispatchEvent(new Event('igloo:navigationchange'));
     };
     const focus = () => {
@@ -181,6 +225,7 @@ export function mountMobileWorld(scene) {
         filters.clear();
         scene.cameras.remove(uiCamera);
         scene.mobileWorldView = null;
+        scene.mobileHudAnchors?.clear();
         input.transformPointer = transformPointer;
         document.body.classList.remove('mobile-world', 'mobile-world-rotated', 'mobile-world-needs-landscape');
         landscapeNotice.remove();
@@ -198,7 +243,7 @@ export function mountMobileChat(scene, input, sendMessage) {
     input.setAttribute('aria-label', 'פתיחת הצ׳אט');
     const composer = document.createElement('form');
     composer.className = 'mobile-chat-composer'; composer.dir = 'rtl'; composer.hidden = true;
-    composer.innerHTML = '<input class="mobile-chat-text" type="text" aria-label="הודעה בצ׳אט" placeholder="כתבו הודעה..." autocomplete="off" enterkeyhint="send" /><button type="submit">שליחה</button><button type="button" class="mobile-chat-close" aria-label="סגירת המקלדת">סגירה ⌄</button>';
+    composer.innerHTML = '<input class="mobile-chat-text" type="text" aria-label="הודעה בצ׳אט" placeholder="כתבו הודעה..." autocomplete="off" enterkeyhint="send" />';
     const field = composer.querySelector('input');
     field.maxLength = input.maxLength;
     document.body.append(composer);
@@ -209,9 +254,10 @@ export function mountMobileChat(scene, input, sendMessage) {
         composer.style.width = `${viewport?.width || window.innerWidth}px`;
     };
     const close = () => {
+        if (composer.hidden) return;
         input.value = field.value;
-        if (composer.contains(document.activeElement)) document.activeElement.blur();
         composer.hidden = true;
+        if (composer.contains(document.activeElement)) document.activeElement.blur();
     };
     const open = event => {
         event.preventDefault(); event.stopPropagation();
@@ -222,17 +268,13 @@ export function mountMobileChat(scene, input, sendMessage) {
     };
     input.addEventListener('pointerdown', open);
     field.addEventListener('input', () => { input.value = field.value; });
-    composer.querySelector('[type="submit"]').addEventListener('pointerdown', event => {
-        // Sending should keep the native keyboard open for the next message.
-        event.preventDefault();
-    });
     composer.addEventListener('submit', async event => {
         event.preventDefault();
         input.value = field.value;
         await sendMessage();
         if (!composer.hidden) field.value = input.value;
     });
-    composer.querySelector('.mobile-chat-close').addEventListener('click', close);
+    field.addEventListener('blur', close);
     field.addEventListener('keydown', event => {
         if (event.key === 'Escape') { event.preventDefault(); close(); }
     });

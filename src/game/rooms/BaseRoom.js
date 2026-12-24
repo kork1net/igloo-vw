@@ -12,7 +12,8 @@ import { createModeratorBadge } from '../objects/ModeratorBadge';
 import { openReport, openStaffInbox } from '../ui/Moderation';
 import { compareItems } from '../../../shared/item-order';
 import { openCoupon } from '../ui/Coupons';
-import { mountMobileWorld, mountMobileChat, isPhone } from '../ui/MobileDisplay';
+import { mountMobileWorld, mountMobileChat, anchorMobileHud, isPhone } from '../ui/MobileDisplay';
+import { isNativeApp } from '../platform';
 import { mountWorldSiteNavigation } from '../ui/WorldSiteNavigation';
 import Multiplayer from '../network/Multiplayer';
 import { showLoadingScreen } from '../ui/LoadingScreen';
@@ -125,7 +126,8 @@ export class BaseRoom extends Scene {
                 fontFamily: 'Rubik, Arial, sans-serif', fontSize: '16px', fontStyle: 'bold',
                 color: '#176b75', backgroundColor: '#e8f9ff', padding: { x: 10, y: 8 }
             }).setOrigin(0, 1).setDepth(100).setScrollFactor(0).setInteractive({ useHandCursor: true });
-            styleStaffButton(this, this.staffButton, { large: isPhone() });
+            const frame = styleStaffButton(this, this.staffButton, { large: isPhone(), compact: isNativeApp() });
+            anchorMobileHud(this, [this.staffButton, frame], { x: this.staffButton.x, y: this.staffButton.y, bottom: true });
             this.staffButton.on('pointerdown', (pointer, localX, localY, event) => {
                 event.stopPropagation(); this.sound.play('wood-tap-ui'); openStaffInbox(this);
             });
@@ -137,13 +139,15 @@ export class BaseRoom extends Scene {
                 color: '#173f80', backgroundColor: '#d8efff', padding: { x: 6, y: 4 }
             }).setOrigin(0, 1).setDepth(100).setScrollFactor(0)
                 .setInteractive({ useHandCursor: true });
-            styleStaffButton(this, this.vanishButton, { large: isPhone() });
+            const vanishFrame = styleStaffButton(this, this.vanishButton, { large: isPhone(), compact: isNativeApp() });
+            anchorMobileHud(this, [this.vanishButton, vanishFrame], { x: this.vanishButton.x, y: this.vanishButton.y, bottom: true, offsetY: -52 });
             this.afkButton = this.add.text(16, this.scale.height - (isPhone() ? 140 : 88), 'AFK', {
                 fontFamily: 'Rubik, Arial, sans-serif', fontSize: '12px', fontStyle: 'bold',
                 color: '#173f80', backgroundColor: '#d8efff', padding: { x: 6, y: 4 }
             }).setOrigin(0, 1).setDepth(100).setScrollFactor(0)
                 .setInteractive({ useHandCursor: true });
-            styleStaffButton(this, this.afkButton, { large: isPhone() });
+            const afkFrame = styleStaffButton(this, this.afkButton, { large: isPhone(), compact: isNativeApp() });
+            anchorMobileHud(this, [this.afkButton, afkFrame], { x: this.afkButton.x, y: this.afkButton.y, bottom: true, offsetY: -104 });
             this.afkButton.on('pointerdown', async (pointer, localX, localY, event) => {
                 event.stopPropagation();
                 if (this.afkPending) return;
@@ -241,6 +245,8 @@ export class BaseRoom extends Scene {
             repeat: -1
         });
         logoutButton.once('destroy', () => logoutFloat.stop());
+        anchorMobileHud(this, [logoutButton], { x: logoutButton.x, y: 14, right: true });
+        anchorMobileHud(this, [exclusiveButton, exclusiveGlow, exclusiveDollar], { x: exclusiveButton.x, y: 14 });
         this.events.once('shutdown', () => this.closePlayerCard(false));
         return this.player;
     }

@@ -6,6 +6,7 @@ import { isNativeApp } from './game/platform';
 document.addEventListener('contextmenu', event => event.preventDefault(), { capture: true });
 
 document.addEventListener('DOMContentLoaded', async () => {
+    if (isNativeApp()) document.body.classList.add('native-app');
     installPhonePage();
     if (import.meta.env.PROD && !isNativeApp()) installAutoUpdate(__IGLOO_BUILD_VERSION__);
 

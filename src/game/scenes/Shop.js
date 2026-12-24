@@ -110,7 +110,7 @@ export class Shop extends BaseRoom {
         });
 
         this.exit = this.add.image(width - 18, height - 18, 'shop-leave-arrow')
-            .setOrigin(1, 1).setScale(2).setDepth(90).setScrollFactor(0)
+            .setOrigin(1, 1).setScale(2).setDepth(20).setScrollFactor(1)
             .setInteractive({ pixelPerfect: true, alphaTolerance: 128, useHandCursor: true });
         this.exitOutline = addHoverOutline(this, this.exit);
         this.addButtonHover(this.exit, [this.exit, this.exitOutline]);

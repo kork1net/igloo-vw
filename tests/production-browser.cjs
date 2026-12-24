@@ -167,17 +167,135 @@ const peers = [];
         await evaluate(`(() => {const f=document.querySelector('.profile-completion-dialog form'); f.elements.birthDate.value='2000-01-01'; f.elements.email.value=''; f.requestSubmit();})()`);
         await until('!!document.querySelector(".game-chat-input")?.phaser.scene.staffButton'); await sleep(550);
         if (process.argv.includes('--native-preview')) {
-            assert.equal(await evaluate('document.body.classList.contains("phone-site")'),true);
+            assert.equal(await evaluate('document.body.classList.contains("native-app")'),true);
             assert.equal(await evaluate('document.body.classList.contains("mobile-world")'),true);
             assert.equal(await evaluate('!!document.querySelector(".mobile-play-coming")'),false);
-            assert.equal(await evaluate('!!document.querySelector(".game-chat-input")'),true);
+            assert.equal(await evaluate('document.querySelector(".world-site-navigation .mobile-navigation-toggle").getAttribute("aria-expanded")'),'false');
+            await evaluate('document.querySelector(".world-site-navigation .mobile-navigation-toggle").click()');
+            await sleep(350);
+            const navTop=await evaluate('document.querySelector(".world-site-navigation .site-navigation").getBoundingClientRect().top');
+            assert.ok(Math.abs(navTop)<2,'App navigation must meet the viewport top: '+navTop);
+            await evaluate('document.querySelector(".world-site-navigation .mobile-navigation-toggle").click()');
+            const corners=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                const r=s.game.canvas.getBoundingClientRect(),z=s.mobileWorldView.uiZoom;
+                const bounds=o=>{const b=o.getBounds();return {left:r.left+(640+(b.left-640)*z)*r.width/1280,
+                    right:r.left+(640+(b.right-640)*z)*r.width/1280,top:r.top+(360+(b.top-360)*z)*r.height/720,
+                    bottom:r.top+(360+(b.bottom-360)*z)*r.height/720};};
+                return {staff:bounds(s.staffButton),logout:bounds(s.children.list.flatMap(o=>o.list||[o]).find(o=>o.texture?.key==='logout-symbol')),
+                    store:bounds(s.children.list.flatMap(o=>o.list||[o]).find(o=>o.texture?.key==='exclusive-scroll')),
+                    sizes:[s.staffButton,s.vanishButton,s.afkButton].map(o=>[o.width,o.height])};})()`);
+            assert.ok(corners.staff.left>=5 && corners.staff.left<=16 && corners.staff.bottom>=370 && corners.staff.bottom<=386,JSON.stringify(corners.staff));
+            assert.ok(corners.logout.right>=828 && corners.logout.right<=840 && corners.logout.top>=0 && corners.logout.top<=16,JSON.stringify(corners.logout));
+            assert.ok(corners.store.left>=5 && corners.store.left<=16 && corners.store.top>=0 && corners.store.top<=16,JSON.stringify(corners.store));
+            assert.deepEqual(corners.sizes,[[108,40],[108,40],[108,40]]);
+            await send('Emulation.setFocusEmulationEnabled', {enabled:true});
+            await evaluate(`document.querySelector('.game-chat-input').dispatchEvent(new PointerEvent('pointerdown',{cancelable:true}));`);
+            await until('document.activeElement?.classList.contains("mobile-chat-text")');
+            assert.equal(await evaluate('document.querySelectorAll(".mobile-chat-composer button").length'),0);
+            await evaluate(`(() => {const f=document.querySelector('.mobile-chat-text');f.value='App draft';f.dispatchEvent(new Event('input'));f.blur();})()`);
+            assert.equal(await evaluate('document.querySelector(".mobile-chat-composer").hidden'),true);
+            assert.equal(await evaluate('document.querySelector(".game-chat-input").value'),'App draft');
+            await sleep(750);
+            const checkBackdrop=async () => {
+                const dimensions=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                    const o=(s.inventoryWindow||s.playerCard?.panel).windowOverlay,v=s.mobileWorldView;
+                    return {width:o.width*v.uiZoom,height:o.height*v.uiZoom,requiredWidth:v.width,requiredHeight:v.height,
+                        hitWidth:o.input.hitArea.width,shapeWidth:o.width};})()`);
+                assert.ok(dimensions.width>=dimensions.requiredWidth && dimensions.height>=dimensions.requiredHeight,JSON.stringify(dimensions));
+                assert.equal(dimensions.hitWidth,dimensions.shapeWidth);
+            };
             await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;s.toggleInventory();})()`);
-            await until('!!document.querySelector(".game-chat-input").phaser.scene.inventoryWindow');
-            await sleep(450);
+            await sleep(100); await checkBackdrop(); await sleep(350); await checkBackdrop();
+            const enlarged=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                const m=s.inventoryWindow.mobileWindow; return {height:m.height*m.content.scaleY*s.mobileWorldView.uiZoom*s.mobileWorldView.scale,
+                    screen:s.mobileWorldView.height*s.mobileWorldView.scale};})()`);
+            assert.ok(enlarged.height>=enlarged.screen-28 && enlarged.height<=enlarged.screen,JSON.stringify(enlarged));
+            const closePoint=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                const b=s.inventoryWindow.mobileWindow.content.list.find(o=>o.texture?.key==='x-button').getBounds();
+                const r=s.game.canvas.getBoundingClientRect(),z=s.mobileWorldView.uiZoom;
+                return {x:r.left+(640+(b.centerX-640)*z)*r.width/1280,y:r.top+(360+(b.centerY-360)*z)*r.height/720};})()`);
+            await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...closePoint,id:1}]});
+            await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+            await sleep(100);
+            // Closing backdrops stay attached to their animated panels until destroy.
             assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
-                return !!(s.inventoryWindow.cameraFilter & s.cameras.main.id);})()`),true);
+                const p=s.children.list.find(o=>o.windowClosing&&o.windowOverlay);return !!p&&p.windowOverlay.width*s.mobileWorldView.uiZoom>=s.mobileWorldView.width;})()`),true);
+            await sleep(300);
+            await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.openShopCatalog('exclusive')`);
+            await until('!!document.querySelector(".game-chat-input").phaser.scene.inventoryWindow');
+            await sleep(450); await checkBackdrop();
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;s.toggleInventory();})()`); await sleep(350);
+            const touch = async (x,y,type='touchStart') => send('Input.dispatchTouchEvent',{
+                type,touchPoints:type==='touchEnd'?[]:[{x,y,id:1}]
+            });
+            const tap = async selector => {
+                const point=await evaluate(`(() => {const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2};})()`);
+                await touch(point.x,point.y); await sleep(60); await touch(0,0,'touchEnd');
+            };
+            const assertFits = async selector => {
+                const bounds=await evaluate(`(() => {const e=document.querySelector(${JSON.stringify(selector)}),r=e.getBoundingClientRect();
+                    return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height};})()`);
+                assert.ok(bounds.left>=0 && bounds.top>=0 && bounds.right<=844 && bounds.bottom<=390,JSON.stringify({selector,...bounds}));
+                return bounds;
+            };
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                s.snowGameEntry.list.find(o=>o.input).emit('pointerdown',{},0,0,{stopPropagation(){}});})()`);
+            await until('!!document.querySelector(".snow-start")'); await sleep(450);
+            const snowBounds=await assertFits('.snow-catch-canvas');
+            assert.ok(snowBounds.height>=300 && snowBounds.width>=450,JSON.stringify(snowBounds));
+            assert.equal(await evaluate('document.querySelector(".snow-catch-screen").parentElement===document.body'),true);
+            await tap('.snow-start');
+            await until('document.querySelector(".snow-message").hidden');
+            await touch(snowBounds.left+60,snowBounds.bottom-45);
+            await touch(snowBounds.right-60,snowBounds.bottom-45,'touchMove');
+            await touch(0,0,'touchEnd'); await sleep(800);
+            assert.ok(await evaluate('document.querySelector(".game-chat-input").phaser.scene.snowGame.basketX')>500);
+            await tap('.snow-catch-screen .resident-close');
+            await until('!document.querySelector(".snow-message").hidden');
+            await tap('.snow-finish'); await until('!document.querySelector(".snow-catch-screen")');
+            for (const room of ['Shop','Cafe']) {
+                await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.scene.start('${room}')`);
+                await until(`document.querySelector('.game-chat-input')?.phaser.scene.sys.settings.key==='${room}'`);
+                await sleep(150);
+                const exit=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                    const c=s.cameras.getCamera('mobile-ui');return {scroll:s.exit.scrollFactorY,mainIgnored:!!(s.exit.cameraFilter&s.cameras.main.id),
+                        uiIgnored:!!(s.exit.cameraFilter&c.id),outlineUiIgnored:!!(s.exitOutline.cameraFilter&c.id)};})()`);
+                assert.deepEqual(exit,{scroll:1,mainIgnored:false,uiIgnored:true,outlineUiIgnored:true});
+            }
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                const request=s.multiplayer.requestInventory.bind(s.multiplayer);
+                s.multiplayer.requestInventory=async(action,data)=>{const result=await request(action,data);
+                    if(action.startsWith('coffee:')&&result.state)window.latestCoffeeState=result.state;return result;};
+                s.coffeeGameEntry.list.find(o=>o.input).emit('pointerdown',{},0,0,{stopPropagation(){}});})()`);
+            await until('!!document.querySelector(".coffee-play")'); await sleep(450);
+            const coffeeBounds=await assertFits('.coffee-stage');
+            assert.ok(coffeeBounds.width>=760 && coffeeBounds.height>=330,JSON.stringify(coffeeBounds));
+            await tap('.coffee-play'); await until('document.querySelector(".coffee-message").hidden');
+            for(const button of ['coffee','milk','cocoa','syrup']) {
+                const bounds=await assertFits(`[data-ingredient="${button}"]`);
+                assert.ok(bounds.width>=44 && bounds.height>=44,JSON.stringify(bounds));
+            }
+            const recipe=await evaluate('JSON.parse(document.querySelector(".coffee-ticket").dataset.recipe)');
+            for(const ingredient of recipe) await tap(`[data-ingredient="${ingredient}"]`);
+            await until('document.querySelector(".coffee-game-screen").dataset.feedback==="correct"');
+            const afterOrder=await evaluate(`({orders:latestCoffeeState.orders,choices:latestCoffeeState.choices})`);
+            assert.deepEqual(afterOrder,{orders:1,choices:[]});
+            for(const [width,height] of [[667,375],[932,430]]) {
+                await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:2,mobile:true}); await sleep(450);
+                const layout=await evaluate(`(() => {const s=document.querySelector('.coffee-stage').getBoundingClientRect();
+                    return {stage:[s.left,s.top,s.right,s.bottom],controls:[...document.querySelectorAll('.coffee-ingredients button,.coffee-counter,.coffee-ticket')].map(e=>{
+                        const r=e.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];})};})()`);
+                assert.ok(layout.controls.every(r=>r[0]>=layout.stage[0] && r[1]>=layout.stage[1] && r[2]<=layout.stage[2]+1 && r[3]<=layout.stage[3]+1),JSON.stringify(layout));
+            }
+            if(process.argv.includes('--capture-native')) {
+                const capture=await send('Page.captureScreenshot');
+                fs.writeFileSync(path.join(os.tmpdir(),'igloo-native-coffee.png'),Buffer.from(capture.data,'base64'));
+            }
+            await tap('.coffee-game-screen .resident-close');
+            await until('!document.querySelector(".coffee-message").hidden');
+            await tap('.coffee-done'); await until('!document.querySelector(".coffee-game-screen")');
             assert.deepEqual(await evaluate('releaseErrors'),[]);
-            console.log('PASS: simulated native iPhone platform allows login/profile/world and mobile inventory while phone browsers stay blocked');
+            console.log('PASS: native corners, enlarged windows, full backdrops, touch-controlled snow, coffee order completion and phone game layouts');
             await send('Browser.close').catch(()=>{}); return;
         }
         const openEmailSettings = async () => {

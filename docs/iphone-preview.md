@@ -93,6 +93,27 @@ automated fixtures or unattended registration tests.
 
 ## Verification and limits
 
+In the native preview, site navigation starts collapsed at the top edge. Logout
+and the exclusive store are anchored to the visible upper corners; compact staff
+controls are anchored to the lower left. Their placement follows the visible
+viewport independently of the cropped world camera. Room exit arrows belong to
+the world camera. Canvas window backdrops cover the full visible map throughout
+opening and closing animations.
+
+The phone chat composer contains only the text field. Send with the keyboard's
+Send/Enter key; dismiss by tapping outside or closing the keyboard. Drafts survive
+dismissal. UI bundle changes require building and reinstalling a new IPA.
+
+Native world windows are enlarged to fit the available display. HTML dialogs live
+outside the scaled map so viewport sizes are not scaled twice. Snow Catch keeps
+its original aspect ratio and supports finger dragging with pointer capture;
+coffee uses a landscape layout with four order slots and touch-sized ingredient
+buttons. Touch devices do not apply mouse hover scaling to dialog buttons.
+The world camera follows the character within room bounds; HUD and windows stay
+fixed. The native browser check exercises real touch events, basket movement,
+order completion and multiple landscape viewport sizes. It is still not a real
+iPhone/WKWebView test.
+
 ```powershell
 node tests/native-preview.cjs
 node tests/mobile-display.cjs

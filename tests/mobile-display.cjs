@@ -15,5 +15,7 @@ for (const [width, height] of [[390,844], [844,390], [360,640], [640,360], [430,
     assert.ok(layout.uiZoom<=1 && layout.uiZoom>0);
     assert.equal(context.mobileCameraScroll(0,0,layout.y,720),-layout.y);
     assert.equal(context.mobileCameraScroll(720,0,layout.y,720),layout.y);
+    assert.equal(context.mobileCameraScroll(360,layout.y,layout.y,720),0);
+    assert.equal(context.mobileCameraScroll(380,0,layout.y,720),Math.min(20,layout.y));
 }
 console.log('PASS: landscape prompt, no CSS rotation, cover fit, bounded crop, independent UI scale and reachable world edges');

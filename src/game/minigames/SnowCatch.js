@@ -1,5 +1,5 @@
 import config from '../../../shared/snow-catch.json';
-import { elementPoint } from '../ui/MobileDisplay';
+import { elementPoint, isPhone } from '../ui/MobileDisplay';
 import { setPixelCounter } from '../ui/PixelCounter';
 import { createCoinIcon } from '../ui/CoinIcon';
 import { createRankingIcon } from '../ui/RankingIcon';
@@ -93,6 +93,10 @@ export function openSnowCatch(scene) {
         </div></div></div>
     </section>`;
     const canvas = overlay.querySelector('canvas');
+    if (isPhone()) {
+        overlay.querySelector('.snow-help').textContent = 'גררו את האצבע על המגרש כדי להזיז את הסל. יש לכם 45 שניות!';
+        canvas.setAttribute('aria-label', 'מגרש המשחק. גררו את האצבע ימינה ושמאלה כדי להזיז את הסל.');
+    }
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = config.width * dpr; canvas.height = config.height * dpr;
     const ctx = canvas.getContext('2d'); ctx.scale(dpr, dpr);
@@ -223,7 +227,16 @@ export function openSnowCatch(scene) {
         targetX = Math.max(50, Math.min(config.width - 50, point.x * config.width));
     };
     canvas.addEventListener('pointermove', movePointer);
-    canvas.addEventListener('pointerdown', event => { canvas.focus(); movePointer(event); });
+    canvas.addEventListener('pointerdown', event => {
+        canvas.focus();
+        canvas.setPointerCapture(event.pointerId);
+        movePointer(event);
+    });
+    const releasePointer = event => {
+        if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+    };
+    canvas.addEventListener('pointerup', releasePointer);
+    canvas.addEventListener('pointercancel', releasePointer);
     overlay.addEventListener('keydown', event => {
         event.stopPropagation();
         if (event.key === 'Escape') close();

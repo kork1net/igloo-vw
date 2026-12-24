@@ -47,7 +47,7 @@ export class Cafe extends BaseRoom {
         this.residents = new Map(residents.filter(resident => resident.room === 'Cafe')
             .map(definition => [definition.id, new Resident(this, definition)]));
         this.exit = this.add.image(18, height - 18, 'shop-leave-arrow')
-            .setOrigin(0, 1).setScale(2).setFlipX(true).setDepth(90).setScrollFactor(0)
+            .setOrigin(0, 1).setScale(2).setFlipX(true).setDepth(20).setScrollFactor(1)
             .setInteractive({ pixelPerfect: true, alphaTolerance: 128, useHandCursor: true });
         this.exitOutline = addHoverOutline(this, this.exit);
         this.addButtonHover(this.exit, [this.exit, this.exitOutline]);
