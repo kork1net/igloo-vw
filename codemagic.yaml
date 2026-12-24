@@ -12,7 +12,7 @@ workflows:
     scripts:
       - name: Install dependencies
         script: npm ci
-      - name: Build the bundled app (website output stays separate)
+      - name: Build local fallback assets for the hosted preview
         script: npm run build-native
       - name: Sync the iOS project
         script: npx cap sync ios

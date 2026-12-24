@@ -39,8 +39,28 @@ const connected = (origin, event) => new Promise((resolve, reject) => {
     assert.equal(vm.runInContext('isPhoneBrowser()', context), false);
     const app = JSON.parse(fs.readFileSync('capacitor.config.json', 'utf8'));
     assert.equal(app.webDir, 'dist-native');
-    assert.equal(app.server?.url, undefined, 'The app must bundle its client, not load an arbitrary website');
-    console.log('PASS: native-vs-browser availability, exact opt-in iOS origin, rejected foreign/null origins and bundled client config');
+    assert.equal(app.server?.url, 'https://igloo-world.co.il', 'Only the fixed HTTPS game origin hosts the personal preview');
+    assert.equal(app.server?.allowNavigation, undefined, 'Do not allow arbitrary websites inside the native bridge');
+    assert.equal(app.server?.cleartext, undefined);
+    assert.equal(app.server?.errorPath, 'native-offline.html');
+    const offline = fs.readFileSync('public/' + app.server.errorPath, 'utf8');
+    assert.ok(offline.includes(`href="${app.server.url}/"`));
+    assert.ok(offline.includes('content="noindex"'));
+    // Hosted pages must run deployment detection even inside Capacitor;
+    // reloading a legacy bundled page cannot replace its packaged assets.
+    const mainSource = fs.readFileSync('src/main.js', 'utf8').replace(/^import .*;\r?\n/gm, '')
+        .replaceAll('import.meta.env.PROD', 'true');
+    for (const protocol of ['https:', 'http:', 'capacitor:']) {
+        let boot, checks = 0;
+        const runtime = vm.createContext({ window: { location: { protocol } },
+            document: { addEventListener: (name, callback) => { if (name === 'DOMContentLoaded') boot = callback; },
+                body: { classList: { add() {} } }, fonts: { load: async () => [] } },
+            __IGLOO_BUILD_VERSION__: 'native-test-build', isNativeApp: () => true,
+            installPhonePage() {}, installAutoUpdate() { checks++; }, StartGame() {}, console });
+        vm.runInContext(mainSource, runtime); await boot();
+        assert.equal(checks, protocol === 'capacitor:' ? 0 : 1);
+    }
+    console.log('PASS: native/browser availability, exact allowed origins, fixed HTTPS hosted preview and local retry page');
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
     clients.forEach(socket => socket.disconnect());
     if (server) await new Promise(resolve => server.close(resolve));

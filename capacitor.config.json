@@ -3,6 +3,10 @@
   "appName": "איגלו",
   "webDir": "dist-native",
   "backgroundColor": "#d8f1ff",
+  "server": {
+    "url": "https://igloo-world.co.il",
+    "errorPath": "native-offline.html"
+  },
   "ios": {
     "contentInset": "never",
     "preferredContentMode": "mobile"

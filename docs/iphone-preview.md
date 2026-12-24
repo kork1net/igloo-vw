@@ -1,7 +1,8 @@
 # iPhone personal preview from Windows
 
 This is an experimental Capacitor 8 iOS app using the existing Phaser client and
-Socket.IO server. It is not yet an installed or device-tested iPhone release.
+Socket.IO server. An earlier bundled preview was installed by the user with
+Sideloadly; the hosted preview described here still needs an iPhone test.
 The website remains separate: phone browsers still cannot register, log in or
 enter the game, while the installed Capacitor app can. Desktop access is unchanged.
 
@@ -14,10 +15,10 @@ enter the game, while the installed Capacitor app can. Desktop access is unchang
    capped at 30 minutes per build; check the remaining allowance before each run.
 3. Download `Igloo-preview-unsigned.ipa`. This is an **unsigned arm64 device app**,
    not a simulator app, and cannot be installed by simply opening it on an iPhone.
-4. Try personal signing/install from Windows with **AltStore Classic / AltServer**
-   and the user's own Apple Account. Use the official download and instructions.
-   Import only this project's IPA. Free sideloaded apps need refresh within seven
-   days and have device/app-count restrictions. No jailbreak is required by this route.
+4. Sign/install from Windows with **Sideloadly** and the user's own Apple Account,
+   as used for the first working preview. Import only this project's IPA. Free
+   sideloaded apps still need signing refresh within seven days; hosted game
+   updates do not extend that validity period.
 
 AltStore's installation on the user's iPhone 15 / stated iOS 26.6.1 has **not been
 verified**. Establish that AltStore itself installs and opens before relying on
@@ -37,7 +38,8 @@ Official references:
 
 ## Project preparation (already added locally)
 
-- `capacitor.config.json`: bundled `dist-native`, app ID `il.co.iglooworld.game`.
+- `capacitor.config.json`: hosted preview at `https://igloo-world.co.il`, local
+  fallback assets in `dist-native`, app ID `il.co.iglooworld.game`.
 - `ios/`: generated Xcode / Swift Package Manager project; landscape orientations.
 - `vite/config.native.mjs`: app bundle defaults to `https://igloo-world.co.il`.
 - `codemagic.yaml`: manual `ios-personal-preview` workflow; no publishing/signing.
@@ -46,8 +48,21 @@ Official references:
 The icons/splash currently use the generated Capacitor placeholders. Branding,
 native keyboard/device behavior and lifecycle testing need a later device pass.
 Internet is required. The existing server/accounts are reused; data is not copied
-into the app. Bundled client changes require a new app build; website auto-reload
-is disabled inside the native runtime.
+into the app. The WebView loads the deployed website with the Capacitor runtime,
+preserving native phone UI and allowing native login even though phone browsers
+remain restricted. Normal website deployments therefore update the phone game.
+The version checker also runs on the hosted native client: after confirming a new
+version twice, it shows the existing notice and reloads. It checks again on
+foreground/online events and does not reload just because the server is offline.
+
+This uses Capacitor's `server.url`, intended for development/live reload, for the
+personal preview only: https://capacitorjs.com/docs/config . Reassess a supported
+Live Updates/distribution approach before an App Store release.
+
+`server.errorPath` points to the local `native-offline.html` page. Navigation
+failures show a retry link to the fixed HTTPS game origin. This is a connection
+fallback, not an offline playable game or a handler for every HTTP error page.
+No wildcard navigation, cleartext traffic or relaxed API origin checks are added.
 
 Windows preparation:
 
@@ -63,10 +78,10 @@ on a compatible Mac. Cloud builds run the Xcode step.
 
 ## Server prerequisite before the app can log in
 
-The iOS local origin is `capacitor://localhost`, while its API traffic goes to
-the real HTTPS game server. After reviewing and deploying the server origin
-normalization in this change, append this exact value to Render's
-`VW_ALLOWED_ORIGINS`, retaining any existing comma-separated origins:
+The hosted preview uses the website's normal HTTPS origin for API traffic, so
+the current production configuration already permits it. Older bundled previews
+use `capacitor://localhost`; retain this entry in Render's `VW_ALLOWED_ORIGINS`
+while those installations are still in use:
 
 ```text
 capacitor://localhost
@@ -87,9 +102,24 @@ After the changes are reviewed and pushed to GitHub:
 4. Download the unsigned IPA from build artifacts, then use the local personal
    signing/import process described above.
 
-For another test server, change the workflow's public `VITE_SERVER_URL` to its
-HTTPS origin before building. Never use the production player database for
+For another test server, update `server.url`, the workflow's public
+`VITE_SERVER_URL`, and the retry link together to the same HTTPS origin. The
+native build rejects mismatched origins. Never use the production player database for
 automated fixtures or unattended registration tests.
+
+## One-time switch, then ordinary updates
+
+1. Push this change and let Render deploy it successfully first.
+2. Build/install one new IPA with the same app ID. It now opens the hosted game.
+3. Thereafter, deploy normal gameplay, graphics, UI and catalog changes through
+   GitHub/Render. Reopening the app loads that version; an already open client
+   uses the existing automatic update notice/reload.
+4. Build another IPA only for native shell changes, plugins, entitlements,
+   orientations or a different hosting URL. Signing refresh is still separate.
+
+Accounts/progress remain on the same server. The local WebView origin changes
+from `capacitor://localhost` to HTTPS, so a previous local login session may need
+one fresh login; this does not delete the account.
 
 ## Verification and limits
 
@@ -102,7 +132,7 @@ opening and closing animations.
 
 The phone chat composer contains only the text field. Send with the keyboard's
 Send/Enter key; dismiss by tapping outside or closing the keyboard. Drafts survive
-dismissal. UI bundle changes require building and reinstalling a new IPA.
+dismissal. Hosted UI changes arrive through Render without another IPA.
 
 Native world windows are enlarged to fit the available display. HTML dialogs live
 outside the scaled map so viewport sizes are not scaled twice. Snow Catch keeps

@@ -8,7 +8,10 @@ document.addEventListener('contextmenu', event => event.preventDefault(), { capt
 document.addEventListener('DOMContentLoaded', async () => {
     if (isNativeApp()) document.body.classList.add('native-app');
     installPhonePage();
-    if (import.meta.env.PROD && !isNativeApp()) installAutoUpdate(__IGLOO_BUILD_VERSION__);
+    // Hosted native previews receive the same deployments as the website.
+    // Bundled capacitor:// clients cannot update by reloading their local files.
+    const hostedClient = ['https:', 'http:'].includes(window.location.protocol);
+    if (import.meta.env.PROD && hostedClient) installAutoUpdate(__IGLOO_BUILD_VERSION__);
 
     // Canvas text must be created after both regular and bold font faces are ready.
     try {

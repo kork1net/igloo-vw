@@ -111,6 +111,13 @@ const peers = [];
     if (process.argv.includes('--native-preview')) {
         // Simulate only Capacitor's platform marker, not actual iOS execution.
         await send('Page.addScriptToEvaluateOnNewDocument', { source: "window.CapacitorCustomPlatform={name:'ios'};" });
+        await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+            const nativeTestFetch=window.fetch.bind(window);
+            window.fetch=(resource,options)=>{
+                if(window.simulateNativeDeployment && new URL(resource,location.href).pathname==='/version.json')
+                    return Promise.resolve(new Response(JSON.stringify({version:'native-hosted-deployment-test'}),{status:200}));
+                return nativeTestFetch(resource,options);
+            };` });
         await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_6 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148' });
         await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
         await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
@@ -295,7 +302,14 @@ const peers = [];
             await until('!document.querySelector(".coffee-message").hidden');
             await tap('.coffee-done'); await until('!document.querySelector(".coffee-game-screen")');
             assert.deepEqual(await evaluate('releaseErrors'),[]);
+            await evaluate(`window.simulateNativeDeployment=true;window.dispatchEvent(new Event('focus'));`);
+            await until('!!document.querySelector(".site-update-notice")');
+            await until('!window.simulateNativeDeployment && !!document.querySelector(".game-chat-input")');
+            assert.equal(await evaluate('document.body.classList.contains("native-app")'),true);
+            assert.equal(await evaluate('!!document.querySelector(".mobile-play-coming:not([hidden])")'),false);
+            assert.equal(await evaluate('sessionStorage.getItem("vw.autoUpdateTarget")'),'native-hosted-deployment-test');
             console.log('PASS: native corners, enlarged windows, full backdrops, touch-controlled snow, coffee order completion and phone game layouts');
+            console.log('PASS: hosted native client detects a deployment, reloads, retains login and preserves app-only UI');
             await send('Browser.close').catch(()=>{}); return;
         }
         const openEmailSettings = async () => {
