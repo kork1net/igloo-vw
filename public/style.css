@@ -1440,6 +1440,7 @@ body:has(#game-container:fullscreen) > .world-site-navigation { display: none; }
 .phone-site.mobile-world #app { height: 100dvh; overflow: hidden; }
 .phone-site.mobile-world #game-container { overflow: visible; }
 .phone-site.mobile-world #game-container canvas { touch-action: none; }
+.native-app.mobile-world .game-screen-frame { display: none; }
 .phone-site.mobile-world .resident-screen { width: 100%; height: 100%; }
 .phone-site.mobile-world .resident-dialogue { max-height: 100%; }
 .phone-site.mobile-world .world-site-navigation { z-index: 16; }

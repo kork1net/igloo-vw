@@ -542,6 +542,7 @@ export class BaseRoom extends Scene {
         this.emojiMenu = createEmojiMenu(this, this.emojiButton, controlsX - buttonSpacing * 1.5, panelY - (phone ? 150 : 124));
 
         const sendMessage = async () => {
+            if (input.disabled) return;
             const message = input.value.trim();
             if (!message) return;
 

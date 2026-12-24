@@ -1,4 +1,5 @@
 import { fitMobileWindow } from './MobileDisplay';
+import { suspendWorldChat } from './ChatInputLock';
 
 const reducedMotion = () => typeof window !== 'undefined'
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -54,6 +55,7 @@ function isolateWindowEvents(overlay) {
 
 export function openWindow(scene, panel, overlay, animate = true) {
     panel.windowOverlay = overlay;
+    panel.once('destroy', suspendWorldChat(scene));
     fitMobileWindow(scene, panel, overlay);
     panel.once('destroy', () => panel.windowTween?.stop());
     if (!animate || reducedMotion()) return;
@@ -99,6 +101,10 @@ export function openHtmlWindow(overlay) {
     isolateWindowEvents(overlay);
     // Scroll the contents rather than the frame, so corner buttons can protrude.
     const dialog = overlay.querySelector('[role="dialog"]');
+    if (dialog.getAttribute('aria-modal') === 'true' && !overlay.releaseWorldChat) {
+        const scene = document.querySelector('.game-chat-input')?.phaser?.scene;
+        overlay.releaseWorldChat = suspendWorldChat(scene);
+    }
     if (!dialog.querySelector(':scope > .window-content')) {
         const content = document.createElement('div');
         content.className = 'window-content';
@@ -120,6 +126,7 @@ export function closeHtmlWindow(overlay, onComplete, animate = true) {
         if (overlay.windowClosed) return;
         overlay.windowClosed = true;
         overlay.remove();
+        overlay.releaseWorldChat?.();
         onComplete();
     };
     if (!animate || reducedMotion()) {

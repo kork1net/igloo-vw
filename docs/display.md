@@ -44,6 +44,12 @@ events inside HTML game windows, including their closing animation. Native form
 controls retain their normal behavior. Nonmodal trade requests only intercept
 events inside their card, leaving the rest of the map interactive.
 
+Canvas windows and modal HTML windows also share a world-chat lock. The DOM input
+is hidden/disabled, and an open phone composer is dismissed with its draft intact.
+Stacked windows release the lock only after the last closing animation finishes.
+The trade window's own chat remains separate; nonmodal trade requests do not lock
+world chat. Verify with `node tests/chat-input-lock.cjs` and the native browser test.
+
 Use `mountModal` for blocking HTML dialogs. Its per-scene stack restores input,
 chat visibility and parent focus only when the relevant dialog layer is closed;
 closing an underlying layer does not unlock the world beneath an active dialog.

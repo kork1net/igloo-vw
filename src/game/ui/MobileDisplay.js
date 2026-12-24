@@ -33,10 +33,10 @@ export function installPhonePage() {
 }
 
 export function mobileWorldLayout(width, height) {
-    // Cover the available phone viewport, reserving six CSS pixels for the trim.
-    const scale = Math.max(0.05, Math.max((width - 12) / 1280, (height - 12) / 720));
-    const visibleWidth = Math.min(1280, (width - 12) / scale);
-    const visibleHeight = Math.min(720, (height - 12) / scale);
+    // Fill the phone viewport edge to edge, without a background gutter.
+    const scale = Math.max(0.05, Math.max(width / 1280, height / 720));
+    const visibleWidth = Math.min(1280, width / scale);
+    const visibleHeight = Math.min(720, height / scale);
     return {
         rotated: false,
         needsLandscape: height > width,
@@ -66,7 +66,9 @@ export function fitMobileWindow(scene, panel, overlay) {
 
 export function anchorMobileHud(scene, objects, { x, y, right = false, bottom = false, offsetY = 0 }) {
     if (!isNativeApp()) return;
-    const group = scene.add.container(0, 0, objects)
+    // Containers draw in insertion order, ignoring each child's scene depth.
+    // Preserve the original layer order when anchoring text and its background.
+    const group = scene.add.container(0, 0, [...objects].sort((a, b) => a.depth - b.depth))
         .setDepth(Math.max(...objects.map(object => object.depth))).setScrollFactor(0);
     scene.mobileHudAnchors ||= new Set();
     const anchor = { group, x, y, right, bottom, offsetY };
@@ -87,11 +89,13 @@ export function mountMobileWorld(scene) {
         const view = scene.mobileWorldView;
         if (view) {
             for (const anchor of scene.mobileHudAnchors || []) {
+                if (anchor.layout === view) continue;
                 const padding = 4 / view.scale;
                 const edgeX = anchor.right ? 1280 - view.x - padding : view.x + padding;
                 const edgeY = anchor.bottom ? 720 - view.y - padding : view.y + padding;
                 anchor.group.setPosition(640 + (edgeX - 640) / view.uiZoom - anchor.x,
                     360 + (edgeY - 360) / view.uiZoom - anchor.y + anchor.offsetY);
+                anchor.layout = view;
             }
         }
         // Keep fixed controls/windows on a separate camera so only scenery is
@@ -100,8 +104,9 @@ export function mountMobileWorld(scene) {
         for (const object of objects) {
             if (!filters.has(object)) filters.set(object, object.cameraFilter);
             const ui = object.depth >= 90;
-            object.cameraFilter = filters.get(object) | (ui ? worldCamera.id : uiCamera.id);
-            if (view && object.windowOverlay) {
+            const filter = filters.get(object) | (ui ? worldCamera.id : uiCamera.id);
+            if (object.cameraFilter !== filter) object.cameraFilter = filter;
+            if (view && object.windowOverlay && object.mobileWindowLayout !== view) {
                 // Canvas windows use the UI camera; their backdrop must span the
                 // visible map rather than inherit the smaller window/UI footprint.
                 const backdrop = object.windowOverlay;
@@ -114,6 +119,7 @@ export function mountMobileWorld(scene) {
                     const scale = Math.min((width - padding) / window.width, (height - padding) / window.height);
                     window.content.setScale(scale).setPosition(640 - window.centerX * scale, 360 - window.centerY * scale);
                 }
+                object.mobileWindowLayout = view;
             }
         }
         for (const object of filters.keys()) if (!objects.has(object)) filters.delete(object);
@@ -124,7 +130,7 @@ export function mountMobileWorld(scene) {
             );
         }
     };
-    scene.events.on('preupdate', syncCameras);
+    // One pass after scene updates also covers windows created during this frame.
     scene.events.on('prerender', syncCameras);
     const landscapeNotice = document.createElement('div');
     landscapeNotice.className = 'mobile-landscape-notice'; landscapeNotice.hidden = true;
@@ -171,7 +177,7 @@ export function mountMobileWorld(scene) {
         for (const [name, value] of Object.entries({ left: view.x, top: view.y, width: view.width, height: view.height })) {
             parent.style.setProperty(`--mobile-view-${name}`, `${value}px`);
         }
-        parent.style.setProperty('--mobile-view-inset', `${6 / view.scale}px`);
+        parent.style.setProperty('--mobile-view-inset', '0px');
         document.dispatchEvent(new Event('igloo:navigationchange'));
     };
     const focus = () => {
@@ -219,7 +225,6 @@ export function mountMobileWorld(scene) {
         document.removeEventListener('fullscreenchange', rotate);
         document.removeEventListener('webkitfullscreenchange', rotate);
         clearTimeout(releaseTimer);
-        scene.events.off('preupdate', syncCameras);
         scene.events.off('prerender', syncCameras);
         for (const [object, filter] of filters) object.cameraFilter = filter;
         filters.clear();
@@ -261,15 +266,18 @@ export function mountMobileChat(scene, input, sendMessage) {
     };
     const open = event => {
         event.preventDefault(); event.stopPropagation();
+        if (input.disabled || !scene.chatInput?.visible || !scene.input.enabled) return;
         field.value = input.value;
         composer.hidden = false;
         position();
         field.focus({ preventScroll: true });
     };
     input.addEventListener('pointerdown', open);
+    input.addEventListener('igloo:chatblocked', close);
     field.addEventListener('input', () => { input.value = field.value; });
     composer.addEventListener('submit', async event => {
         event.preventDefault();
+        if (input.disabled) return;
         input.value = field.value;
         await sendMessage();
         if (!composer.hidden) field.value = input.value;
@@ -294,6 +302,7 @@ export function mountMobileChat(scene, input, sendMessage) {
     scene.events.once('shutdown', () => {
         close(); composer.remove();
         input.removeEventListener('pointerdown', open);
+        input.removeEventListener('igloo:chatblocked', close);
         document.removeEventListener('pointerdown', outside, true);
         window.visualViewport?.removeEventListener('resize', position);
         window.visualViewport?.removeEventListener('scroll', position);

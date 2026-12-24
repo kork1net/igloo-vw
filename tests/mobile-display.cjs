@@ -8,8 +8,8 @@ for (const [width, height] of [[390,844], [844,390], [360,640], [640,360], [430,
     assert.equal(layout.rotated,false);
     assert.equal(layout.needsLandscape,height>width);
     const shownWidth=layout.width*layout.scale,shownHeight=layout.height*layout.scale;
-    assert.ok(Math.abs(shownWidth-(width-12))<.001);
-    assert.ok(Math.abs(shownHeight-(height-12))<.001);
+    assert.ok(Math.abs(shownWidth-width)<.001);
+    assert.ok(Math.abs(shownHeight-height)<.001);
     assert.ok(layout.x>=0 && layout.y>=0);
     assert.ok(layout.width<=1280 && layout.height<=720);
     assert.ok(layout.uiZoom<=1 && layout.uiZoom>0);

@@ -144,6 +144,13 @@ fixed. The native browser check exercises real touch events, basket movement,
 order completion and multiple landscape viewport sizes. It is still not a real
 iPhone/WKWebView test.
 
+The phone map covers the viewport edge to edge; the desktop decorative trim is
+hidden during native gameplay. Camera synchronization runs once per rendered
+frame, while HUD/window layout transforms are recalculated only when the viewport
+changes or a window is created. This reduces repeated work; actual FPS still
+needs measurement on the device. Modal windows lock the world chat and dismiss an
+open phone keyboard composer until all such windows finish closing.
+
 ```powershell
 node tests/native-preview.cjs
 node tests/mobile-display.cjs

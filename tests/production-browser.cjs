@@ -191,10 +191,37 @@ const peers = [];
                 return {staff:bounds(s.staffButton),logout:bounds(s.children.list.flatMap(o=>o.list||[o]).find(o=>o.texture?.key==='logout-symbol')),
                     store:bounds(s.children.list.flatMap(o=>o.list||[o]).find(o=>o.texture?.key==='exclusive-scroll')),
                     sizes:[s.staffButton,s.vanishButton,s.afkButton].map(o=>[o.width,o.height])};})()`);
-            assert.ok(corners.staff.left>=5 && corners.staff.left<=16 && corners.staff.bottom>=370 && corners.staff.bottom<=386,JSON.stringify(corners.staff));
+            assert.ok(corners.staff.left>=0 && corners.staff.left<=8 && corners.staff.bottom>=370 && corners.staff.bottom<=390,JSON.stringify(corners.staff));
             assert.ok(corners.logout.right>=828 && corners.logout.right<=840 && corners.logout.top>=0 && corners.logout.top<=16,JSON.stringify(corners.logout));
-            assert.ok(corners.store.left>=5 && corners.store.left<=16 && corners.store.top>=0 && corners.store.top<=16,JSON.stringify(corners.store));
+            assert.ok(corners.store.left>=0 && corners.store.left<=8 && corners.store.top>=0 && corners.store.top<=16,JSON.stringify(corners.store));
             assert.deepEqual(corners.sizes,[[108,40],[108,40],[108,40]]);
+            const covered=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                const v=s.mobileWorldView,r=s.game.canvas.getBoundingClientRect();return {width:v.width*v.scale,height:v.height*v.scale,
+                    canvas:[r.left,r.top,r.right,r.bottom],frame:getComputedStyle(document.querySelector('.game-screen-frame')).display};})()`);
+            assert.ok(Math.abs(covered.width-844)<1 && Math.abs(covered.height-390)<1,JSON.stringify(covered));
+            assert.ok(covered.canvas[0]<=0 && covered.canvas[1]<=0 && covered.canvas[2]>=844 && covered.canvas[3]>=390,JSON.stringify(covered));
+            assert.equal(covered.frame,'none');
+            // Inspect the composed screen, not just the Text objects: a frame
+            // drawn over its label can leave valid text data but blank buttons.
+            const staffScreenshot=await send('Page.captureScreenshot');
+            const labelPixels=await evaluate(`(async()=>{
+                const image=new Image();image.src='data:image/png;base64,${staffScreenshot.data}';await image.decode();
+                const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
+                const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
+                const s=document.querySelector('.game-chat-input').phaser.scene,r=s.game.canvas.getBoundingClientRect();
+                const z=s.mobileWorldView.uiZoom,d=image.width/window.innerWidth;
+                return [s.staffButton,s.vanishButton,s.afkButton].map(button=>{
+                    const b=button.getBounds(),left=r.left+(640+(b.left-640)*z)*r.width/1280,
+                        top=r.top+(360+(b.top-360)*z)*r.height/720;
+                    const width=b.width*z*r.width/1280,height=b.height*z*r.height/720;
+                    const pixels=ctx.getImageData(Math.round((left+5)*d),Math.round((top+5)*d),
+                        Math.round((width-10)*d),Math.round((height-10)*d)).data;
+                    let dark=0;for(let i=0;i<pixels.length;i+=4)
+                        if(pixels[i]<90&&pixels[i+1]<135&&pixels[i+2]<170)dark++;
+                    return {label:button.text,dark};
+                });
+            })()`);
+            assert.ok(labelPixels.every(button=>button.dark>5),'Staff labels must be visible: '+JSON.stringify(labelPixels));
             await send('Emulation.setFocusEmulationEnabled', {enabled:true});
             await evaluate(`document.querySelector('.game-chat-input').dispatchEvent(new PointerEvent('pointerdown',{cancelable:true}));`);
             await until('document.activeElement?.classList.contains("mobile-chat-text")');
@@ -211,7 +238,12 @@ const peers = [];
                 assert.ok(dimensions.width>=dimensions.requiredWidth && dimensions.height>=dimensions.requiredHeight,JSON.stringify(dimensions));
                 assert.equal(dimensions.hitWidth,dimensions.shapeWidth);
             };
+            await evaluate(`document.querySelector('.game-chat-input').dispatchEvent(new PointerEvent('pointerdown',{cancelable:true}));`);
+            await until('document.activeElement?.classList.contains("mobile-chat-text")');
             await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;s.toggleInventory();})()`);
+            assert.equal(await evaluate('document.querySelector(".game-chat-input").disabled'),true);
+            await evaluate(`document.querySelector('.game-chat-input').dispatchEvent(new PointerEvent('pointerdown',{cancelable:true}));`);
+            assert.equal(await evaluate('document.querySelector(".mobile-chat-composer").hidden'),true);
             await sleep(100); await checkBackdrop(); await sleep(350); await checkBackdrop();
             const enlarged=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
                 const m=s.inventoryWindow.mobileWindow; return {height:m.height*m.content.scaleY*s.mobileWorldView.uiZoom*s.mobileWorldView.scale,
@@ -224,13 +256,16 @@ const peers = [];
             await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...closePoint,id:1}]});
             await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
             await sleep(100);
+            assert.equal(await evaluate('document.querySelector(".game-chat-input").disabled'),true,'Closing animation must retain the chat lock');
             // Closing backdrops stay attached to their animated panels until destroy.
             assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
                 const p=s.children.list.find(o=>o.windowClosing&&o.windowOverlay);return !!p&&p.windowOverlay.width*s.mobileWorldView.uiZoom>=s.mobileWorldView.width;})()`),true);
             await sleep(300);
+            assert.equal(await evaluate('document.querySelector(".game-chat-input").disabled'),false);
             await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.openShopCatalog('exclusive')`);
             await until('!!document.querySelector(".game-chat-input").phaser.scene.inventoryWindow');
             await sleep(450); await checkBackdrop();
+            assert.equal(await evaluate('document.querySelector(".game-chat-input").disabled'),true);
             await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;s.toggleInventory();})()`); await sleep(350);
             const touch = async (x,y,type='touchStart') => send('Input.dispatchTouchEvent',{
                 type,touchPoints:type==='touchEnd'?[]:[{x,y,id:1}]
@@ -248,6 +283,7 @@ const peers = [];
             await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
                 s.snowGameEntry.list.find(o=>o.input).emit('pointerdown',{},0,0,{stopPropagation(){}});})()`);
             await until('!!document.querySelector(".snow-start")'); await sleep(450);
+            assert.equal(await evaluate('document.querySelector(".game-chat-input").disabled'),true);
             const snowBounds=await assertFits('.snow-catch-canvas');
             assert.ok(snowBounds.height>=300 && snowBounds.width>=450,JSON.stringify(snowBounds));
             assert.equal(await evaluate('document.querySelector(".snow-catch-screen").parentElement===document.body'),true);
@@ -260,6 +296,7 @@ const peers = [];
             await tap('.snow-catch-screen .resident-close');
             await until('!document.querySelector(".snow-message").hidden');
             await tap('.snow-finish'); await until('!document.querySelector(".snow-catch-screen")');
+            assert.equal(await evaluate('document.querySelector(".game-chat-input").disabled'),false);
             for (const room of ['Shop','Cafe']) {
                 await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.scene.start('${room}')`);
                 await until(`document.querySelector('.game-chat-input')?.phaser.scene.sys.settings.key==='${room}'`);
