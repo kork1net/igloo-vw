@@ -1,8 +1,8 @@
-export function styleStaffButton(scene, button) {
+export function styleStaffButton(scene, button, { large = false } = {}) {
     // Both controls share exact dimensions, including the active VANISH label.
-    const width = 64, height = 24;
-    button.setPadding(4, 4);
-    button.setStyle({ fontSize: '10px', backgroundColor: 'transparent', color: '#214d79', stroke: '#f5fcff', strokeThickness: 1 });
+    const width = large ? 128 : 64, height = large ? 48 : 24;
+    button.setPadding(large ? 8 : 4, large ? 8 : 4);
+    button.setStyle({ fontSize: large ? '18px' : '10px', backgroundColor: 'transparent', color: '#214d79', stroke: '#f5fcff', strokeThickness: 1 });
     button.setFixedSize(width, height);
     button.setAlign('center');
     const frame = scene.add.graphics({ x: button.x, y: button.y }).setDepth(99).setScrollFactor(0);

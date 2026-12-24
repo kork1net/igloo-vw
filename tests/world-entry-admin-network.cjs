@@ -43,6 +43,13 @@ const request = (socket, event, data) => new Promise((resolve, reject) => socket
     let admin = client({ token: adminAuth.token, room: 'Game' }); await once(admin, 'currentPlayers');
     const target = client({ token: targetAuth.token, room: 'Shop' }); await once(target, 'currentPlayers');
     const mod = client({ token: modAuth.token, room: 'Cafe' }); await once(mod, 'currentPlayers');
+    assert.equal((await request(target, 'admin:afk', { active: true })).ok, false);
+    assert.equal((await request(mod, 'admin:afk', { active: true })).ok, false);
+    assert.equal((await request(admin, 'admin:afk', { active: 'yes' })).ok, false);
+    const afkState = once(admin, 'playerMoved');
+    assert.equal((await request(admin, 'admin:afk', { active: true })).active, true);
+    assert.equal((await afkState).afk, true);
+    assert.equal((await request(admin, 'admin:afk', { active: false })).active, false);
     assert.deepEqual(await request(target, 'account:recoveryEmail', {}), { ok: true, email: '', locked: false });
     const linked = await request(target, 'account:setRecoveryEmail', { email: 'target@example.com', username: 'Koko' });
     assert.equal(linked.locked, true);

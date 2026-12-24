@@ -67,6 +67,7 @@ export class Player {
             scene.registry.get('auth')?.user?.isModerator, { showLabel: true });
         this.minigameBadge = createMinigameBadge(scene, this.container);
         this.tradeBadge = createTradeBadge(scene, this.container);
+        this.afkBadge = createMinigameBadge(scene, this.container, 'afk-symbol');
         this.container.setDepth(10);
 
         // Keep the shared input-reset interface; world movement is mouse-only.
@@ -96,6 +97,12 @@ export class Player {
     setMinigame(game) {
         this.minigame = game;
         this.minigameBadge.setVisible(Boolean(game) && !this.trading);
+    }
+
+    setAfk(active) {
+        this.afk = active === true;
+        this.afkBadge.setVisible(this.afk);
+        this.scene.afkButton?.setText(this.afk ? 'AFK ?' : 'AFK');
     }
 
     setTrading(active) {

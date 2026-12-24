@@ -1,0 +1,108 @@
+# iPhone personal preview from Windows
+
+This is an experimental Capacitor 8 iOS app using the existing Phaser client and
+Socket.IO server. It is not yet an installed or device-tested iPhone release.
+The website remains separate: phone browsers still cannot register, log in or
+enter the game, while the installed Capacitor app can. Desktop access is unchanged.
+
+## Free personal-test route
+
+1. Edit the project on Windows.
+2. Use Codemagic's **personal free allowance** to build on its Mac mini M2 worker.
+   As checked on 2026-12-24, the published allowance is 250 minutes/month.
+   Do not enable billing or select paid machines. This workflow is manual and
+   capped at 30 minutes per build; check the remaining allowance before each run.
+3. Download `Igloo-preview-unsigned.ipa`. This is an **unsigned arm64 device app**,
+   not a simulator app, and cannot be installed by simply opening it on an iPhone.
+4. Try personal signing/install from Windows with **AltStore Classic / AltServer**
+   and the user's own Apple Account. Use the official download and instructions.
+   Import only this project's IPA. Free sideloaded apps need refresh within seven
+   days and have device/app-count restrictions. No jailbreak is required by this route.
+
+AltStore's installation on the user's iPhone 15 / stated iOS 26.6.1 has **not been
+verified**. Establish that AltStore itself installs and opens before relying on
+this route. Free personal testing is not App Store publication or TestFlight.
+The standard Codemagic automatic signing / App Store workflow requires a paid
+Apple Developer membership; this preview instead leaves signing to the local tool.
+If personal signing is unsupported on this iOS version, stop and reassess; do not
+enable paid services automatically. Never commit Apple passwords, keys, device
+profiles or signing certificates, and do not send Apple credentials in chat.
+
+Official references:
+- https://codemagic.io/pricing/
+- https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows
+- https://faq.altstore.io/altstore-classic/your-altstore
+- https://developer.apple.com/help/account/basics/about-your-developer-account/
+- https://capacitorjs.com/docs/v8/getting-started/environment-setup
+
+## Project preparation (already added locally)
+
+- `capacitor.config.json`: bundled `dist-native`, app ID `il.co.iglooworld.game`.
+- `ios/`: generated Xcode / Swift Package Manager project; landscape orientations.
+- `vite/config.native.mjs`: app bundle defaults to `https://igloo-world.co.il`.
+- `codemagic.yaml`: manual `ios-personal-preview` workflow; no publishing/signing.
+- `scripts/build-ios-preview.sh`: unsigned iOS **device** build and IPA packaging.
+
+The icons/splash currently use the generated Capacitor placeholders. Branding,
+native keyboard/device behavior and lifecycle testing need a later device pass.
+Internet is required. The existing server/accounts are reused; data is not copied
+into the app. Bundled client changes require a new app build; website auto-reload
+is disabled inside the native runtime.
+
+Windows preparation:
+
+```powershell
+npm ci
+npm run build-native
+npx cap sync ios
+```
+
+These steps prepare assets and the native project on Windows. They do **not**
+compile Swift or create an IPA on Windows. `npm run native:ios` opens Xcode only
+on a compatible Mac. Cloud builds run the Xcode step.
+
+## Server prerequisite before the app can log in
+
+The iOS local origin is `capacitor://localhost`, while its API traffic goes to
+the real HTTPS game server. After reviewing and deploying the server origin
+normalization in this change, append this exact value to Render's
+`VW_ALLOWED_ORIGINS`, retaining any existing comma-separated origins:
+
+```text
+capacitor://localhost
+```
+
+`VW_PUBLIC_URL` stays `https://igloo-world.co.il`. Do not use `*`, `null` or disable
+origin checks. Do not put server secrets in `VITE_*` variables or the app bundle.
+This turn has **not** deployed code or changed Render settings.
+
+## Manual cloud build
+
+After the changes are reviewed and pushed to GitHub:
+
+1. Create/select a **personal** Codemagic account and connect only the intended repo.
+2. Select its `codemagic.yaml` workflow `ios-personal-preview` and the correct branch.
+3. Confirm the M2 free allowance and start one manual build. No Apple signing
+   account, App Store Connect key, publishing step or automatic trigger is needed.
+4. Download the unsigned IPA from build artifacts, then use the local personal
+   signing/import process described above.
+
+For another test server, change the workflow's public `VITE_SERVER_URL` to its
+HTTPS origin before building. Never use the production player database for
+automated fixtures or unattended registration tests.
+
+## Verification and limits
+
+```powershell
+node tests/native-preview.cjs
+node tests/mobile-display.cjs
+node tests/hosting.cjs
+node tests/production-browser.cjs --mobile-display
+node tests/production-browser.cjs --account-management --native-preview
+```
+
+The last check **simulates a Capacitor platform marker in Chrome**, verifying
+native login/world UI independently of phone-browser restrictions. It does not
+validate Swift compilation, iOS signing, AltStore compatibility or a real WKWebView.
+Windows cannot validate the final Xcode/device step; record the first cloud build
+and actual iPhone results before describing this preview as working on iOS.

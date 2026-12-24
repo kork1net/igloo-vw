@@ -48,3 +48,27 @@ Use `mountModal` for blocking HTML dialogs. Its per-scene stack restores input,
 chat visibility and parent focus only when the relevant dialog layer is closed;
 closing an underlying layer does not unlock the world beneath an active dialog.
 Check stack restoration with `node tests/modal-input.cjs`.
+
+## Phones
+
+Phone gameplay, registration and login are temporarily unavailable. `MainMenu.js`
+uses `isPhone()` to show a styled coming-soon page on arrival and from Play.
+The page links to the game's TikTok and YouTube channels for updates. Login and
+registration tabs/actions are removed on phones, auth form submissions are ignored,
+and saved sessions do not resume. The blog and website shop remain available.
+Desktop registration, recovery, login and gameplay are unchanged. This is a product
+availability gate, not a server security boundary based on user-agent strings.
+
+The experimental mobile world layout, crop/UI cameras, landscape prompt and
+keyboard composer are retained for future mobile work but are not mounted by
+normal phone entry. Desktop gameplay, sizing and F11 remain unchanged. Phone
+website navigation starts expanded on page load; its arrow tab hides/shows it.
+
+Verification:
+- `node tests/production-browser.cjs --mobile-display`: Play coming-soon page,
+  no phone login/registration/resume, working social links and blog/shop
+  navigation, no account created from hidden forms and no runtime errors.
+- `node tests/production-browser.cjs --account-management`: desktop login,
+  profile completion, settings and inventory/player management remain usable.
+- `node tests/mobile-display.cjs`: retained experimental mobile layout math.
+- `node tests/fullscreen.cjs`: desktop fullscreen behavior.

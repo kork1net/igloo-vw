@@ -9,9 +9,10 @@ import { Scene } from 'phaser';
 import { Player } from '../objects/Player';
 import { createAdminBadge } from '../objects/AdminBadge';
 import { createModeratorBadge } from '../objects/ModeratorBadge';
-import { openReport, openSanctions, openStaffInbox } from '../ui/Moderation';
+import { openReport, openStaffInbox } from '../ui/Moderation';
 import { compareItems } from '../../../shared/item-order';
 import { openCoupon } from '../ui/Coupons';
+import { mountMobileWorld, mountMobileChat, isPhone } from '../ui/MobileDisplay';
 import { mountWorldSiteNavigation } from '../ui/WorldSiteNavigation';
 import Multiplayer from '../network/Multiplayer';
 import { showLoadingScreen } from '../ui/LoadingScreen';
@@ -26,7 +27,6 @@ import { addGameFrame } from '../ui/GameFrame';
 import { addItemRarityEffect } from '../ui/ItemRarityEffect';
 import { addRankingEffect, addLevelBadgePulse } from '../ui/RankingEffect';
 import { openAdminGrants } from '../ui/AdminGrants';
-import { openAdminInventory } from '../ui/AdminInventory';
 import { createEmojiMenu } from '../ui/EmojiMenu';
 import { openPurchaseConfirmation } from '../ui/PurchaseConfirmation';
 import { createQuestGround } from '../objects/QuestGround';
@@ -62,6 +62,7 @@ export class BaseRoom extends Scene {
         this.player = new Player(this, x, y, username);
         this.multiplayer = new Multiplayer(this);
         this.multiplayer.connect();
+        mountMobileWorld(this);
         mountWorldSiteNavigation(this);
         createQuestGround(this);
 
@@ -77,13 +78,16 @@ export class BaseRoom extends Scene {
             if (gameObjects.length > 0) return;
 
             const now = this.time.now;
+            const ground = this.mobileWorldView
+                ? this.cameras.main.getWorldPoint(pointer.x, pointer.y)
+                : { x: pointer.worldX, y: pointer.worldY };
 
             const timeSinceLastClick =
                 now - this.lastGroundClickTime;
 
             const clickDistance = Math.hypot(
-                pointer.worldX - this.lastGroundClickX,
-                pointer.worldY - this.lastGroundClickY
+                ground.x - this.lastGroundClickX,
+                ground.y - this.lastGroundClickY
             );
 
             // Double-click within 300ms and 25 pixels
@@ -95,15 +99,15 @@ export class BaseRoom extends Scene {
                 this.lastGroundClickTime = -Infinity;
             } else {
                 this.lastGroundClickTime = now;
-                this.lastGroundClickX = pointer.worldX;
-                this.lastGroundClickY = pointer.worldY;
+                this.lastGroundClickX = ground.x;
+                this.lastGroundClickY = ground.y;
             }
 
             this.pendingTransition = null;
 
             this.player.setMoveTarget(
-                pointer.worldX,
-                pointer.worldY,
+                ground.x,
+                ground.y,
                 doubleClick
             );
 
@@ -121,19 +125,36 @@ export class BaseRoom extends Scene {
                 fontFamily: 'Rubik, Arial, sans-serif', fontSize: '16px', fontStyle: 'bold',
                 color: '#176b75', backgroundColor: '#e8f9ff', padding: { x: 10, y: 8 }
             }).setOrigin(0, 1).setDepth(100).setScrollFactor(0).setInteractive({ useHandCursor: true });
-            styleStaffButton(this, this.staffButton);
+            styleStaffButton(this, this.staffButton, { large: isPhone() });
             this.staffButton.on('pointerdown', (pointer, localX, localY, event) => {
                 event.stopPropagation(); this.sound.play('wood-tap-ui'); openStaffInbox(this);
             });
         }
         this.vanished = false;
         if (this.registry.get('auth')?.user?.isAdmin) {
-            this.vanishButton = this.add.text(16, this.scale.height - 54, 'VANISH', {
+            this.vanishButton = this.add.text(16, this.scale.height - (isPhone() ? 78 : 54), 'VANISH', {
                 fontFamily: 'Rubik, Arial, sans-serif', fontSize: '12px', fontStyle: 'bold',
                 color: '#173f80', backgroundColor: '#d8efff', padding: { x: 6, y: 4 }
             }).setOrigin(0, 1).setDepth(100).setScrollFactor(0)
                 .setInteractive({ useHandCursor: true });
-            styleStaffButton(this, this.vanishButton);
+            styleStaffButton(this, this.vanishButton, { large: isPhone() });
+            this.afkButton = this.add.text(16, this.scale.height - (isPhone() ? 140 : 88), 'AFK', {
+                fontFamily: 'Rubik, Arial, sans-serif', fontSize: '12px', fontStyle: 'bold',
+                color: '#173f80', backgroundColor: '#d8efff', padding: { x: 6, y: 4 }
+            }).setOrigin(0, 1).setDepth(100).setScrollFactor(0)
+                .setInteractive({ useHandCursor: true });
+            styleStaffButton(this, this.afkButton, { large: isPhone() });
+            this.afkButton.on('pointerdown', async (pointer, localX, localY, event) => {
+                event.stopPropagation();
+                if (this.afkPending) return;
+                this.afkPending = true;
+                try {
+                    const result = await this.multiplayer.requestInventory('admin:afk', { active: !this.player.afk });
+                    if (this.sys.isActive()) this.player.setAfk(result.active);
+                } catch (error) {
+                    if (this.sys.isActive()) { this.sound.play('hurt-sfx'); this.showItemNotice(error.message); }
+                } finally { this.afkPending = false; }
+            });
             this.vanishButton.on('pointerdown', async (pointer, localX, localY, event) => {
                 event.stopPropagation();
                 if (this.vanishPending) return;
@@ -160,6 +181,7 @@ export class BaseRoom extends Scene {
             .setInteractive({ useHandCursor: true });
         const updateFullscreenButton = () => fullscreenButton.setFrame(
             document.fullscreenElement === this.game.canvas.parentElement ? 1 : 0);
+        if (isPhone()) fullscreenButton.setVisible(false).disableInteractive();
         updateFullscreenButton();
         document.addEventListener('fullscreenchange', updateFullscreenButton);
         fullscreenButton.on('pointerdown', (pointer, localX, localY, event) => {
@@ -320,6 +342,7 @@ export class BaseRoom extends Scene {
         this.load.image('settings-button', 'assets/ui/settings-button.png');
         this.load.image('quest-button', 'assets/ui/quest-button.png');
         this.load.image('trade-symbol', 'assets/ui/trade-symbol.png');
+        this.load.image('afk-symbol', 'assets/ui/afk-symbol.png');
         this.load.image('report-button', 'assets/ui/report-button.png');
         this.load.image('coupon-button', 'assets/ui/coupon-button.png');
         this.load.image('exclusive-scroll', 'assets/ui/scroll.png');
@@ -368,13 +391,15 @@ export class BaseRoom extends Scene {
     createChat() {
         const { width, height } = this.scale;
 
-        const barY = height - 43;
+        const phone = isPhone();
+        const barY = height - (phone ? 62 : 43);
         const barWidth = Math.min(width - 80, 650);
-        const inputWidth = barWidth - 310;
-        const inputHeight = 38;
-        const buttonWidth = 42;
+        const inputWidth = phone ? 430 : barWidth - 310;
+        const inputHeight = phone ? 60 : 38;
+        const buttonWidth = phone ? 66 : 42;
+        const buttonSpacing = phone ? 76 : 48;
         const buttonHeight = buttonWidth * 41 / 38;
-        const inputX = width / 2 - 91;
+        const inputX = width / 2 - (phone ? 173 : 91);
         const sendX = inputX - inputWidth / 2 - buttonWidth / 2 - 2;
 
         // Create HTML input with fixed dimensions
@@ -389,7 +414,7 @@ export class BaseRoom extends Scene {
             height: `${inputHeight}px`,
             boxSizing: 'border-box',
             padding: '0 12px',
-            fontSize: '16px',
+            fontSize: phone ? '24px' : '16px',
             fontFamily: 'Rubik, Arial, sans-serif',
             outline: 'none',
             direction: 'rtl',
@@ -398,7 +423,7 @@ export class BaseRoom extends Scene {
 
         // Keep every frame edge on the SVG's four-pixel grid, including at
         // half-size display scales, so opposite borders rasterize equally.
-        const panelHeight = 72;
+        const panelHeight = phone ? 104 : 72;
         const panelY = Math.round((barY - panelHeight / 2) / 4) * 4 + panelHeight / 2;
         const addBarPanel = (x, panelWidth) => this.add.nineslice(x, panelY, 'chat-bar-frame', undefined,
             panelWidth, panelHeight, 12, 12, 12, 12)
@@ -407,7 +432,7 @@ export class BaseRoom extends Scene {
         const chatLeft = Math.floor((sendX - buttonWidth / 2 - 16) / 4) * 4;
         const chatRight = Math.ceil((inputX + inputWidth / 2 + 16) / 4) * 4;
         addBarPanel((chatLeft + chatRight) / 2, chatRight - chatLeft);
-        const controlsWidth = 264;
+        const controlsWidth = phone ? 404 : 264;
         const controlsX = chatRight + 12 + controlsWidth / 2;
         addBarPanel(controlsX, controlsWidth);
 
@@ -434,7 +459,7 @@ export class BaseRoom extends Scene {
         // Inventory button
 
         const inventoryButton = this.add.image(
-            controlsX - 96,
+            controlsX - buttonSpacing * 2,
             panelY,
             'inv-button'
         )
@@ -486,7 +511,7 @@ export class BaseRoom extends Scene {
             this.sound.play('wood-tap-ui');
             openActiveQuests(this);
         });
-        const couponButton = this.add.image(controlsX + 48, panelY, 'coupon-button')
+        const couponButton = this.add.image(controlsX + buttonSpacing, panelY, 'coupon-button')
             .setDisplaySize(buttonWidth, buttonHeight).setInteractive({ useHandCursor: true })
             .setDepth(101).setScrollFactor(0);
         this.addButtonHover(couponButton);
@@ -494,7 +519,7 @@ export class BaseRoom extends Scene {
             event.stopPropagation(); this.emojiMenu?.setVisible(false);
             this.sound.play('wood-tap-ui'); openCoupon(this);
         });
-        const settingsButton = this.add.image(controlsX + 96, panelY, 'settings-button')
+        const settingsButton = this.add.image(controlsX + buttonSpacing * 2, panelY, 'settings-button')
             .setDisplaySize(buttonWidth, buttonHeight).setInteractive({ useHandCursor: true })
             .setDepth(101).setScrollFactor(0);
         this.addButtonHover(settingsButton);
@@ -504,11 +529,11 @@ export class BaseRoom extends Scene {
             this.sound.play('wood-tap-ui');
             openSettings(this);
         });
-        this.emojiButton = this.add.image(controlsX - 48, panelY, 'emoji-button')
+        this.emojiButton = this.add.image(controlsX - buttonSpacing, panelY, 'emoji-button')
             .setDisplaySize(buttonWidth, buttonHeight).setInteractive({ useHandCursor: true })
             .setDepth(101).setScrollFactor(0);
         this.addButtonHover(this.emojiButton);
-        this.emojiMenu = createEmojiMenu(this, this.emojiButton, controlsX - 72, panelY - 124);
+        this.emojiMenu = createEmojiMenu(this, this.emojiButton, controlsX - buttonSpacing * 1.5, panelY - (phone ? 150 : 124));
 
         const sendMessage = async () => {
             const message = input.value.trim();
@@ -516,11 +541,12 @@ export class BaseRoom extends Scene {
 
             const sent = await this.multiplayer?.sendChatMessage(message);
             if (sent && input.value.trim() === message) input.value = '';
-            if (sent && this.sys.isActive() && input.isConnected && this.chatInput?.visible && this.input.enabled) {
+            if (!phone && sent && this.sys.isActive() && input.isConnected && this.chatInput?.visible && this.input.enabled) {
                 input.focus({ preventScroll: true });
             }
         };
 
+        mountMobileChat(this, input, sendMessage);
         sendButton.on('pointerdown', sendMessage);
 
         input.addEventListener('keydown', (event) => {
@@ -650,25 +676,6 @@ export class BaseRoom extends Scene {
             this.sound.play('wood-tap-ui'); this.closePlayerCard(false);
             openReport(this, remotePlayer.username);
         });
-        const viewer = this.registry.get('auth')?.user;
-        if (viewer?.isAdmin) {
-            const edit = add(this.add.text(centerX, centerY + 195, 'עריכת תיק חפצים', {
-                fontFamily: 'Rubik, Arial, sans-serif', resolution: 2, fontSize: '14px', color: '#176b75'
-            }).setOrigin(0.5).setInteractive({ useHandCursor: true }));
-            edit.on('pointerdown', (pointer, localX, localY, event) => {
-                event.stopPropagation(); this.closePlayerCard(false); openAdminInventory(this, remotePlayer.username);
-            });
-            this.addButtonHover(edit);
-        }
-        if ((viewer?.isAdmin && !remotePlayer.isAdmin) || (viewer?.isModerator && !remotePlayer.isAdmin && !remotePlayer.isModerator)) {
-            const manage = add(this.add.text(centerX, centerY + 222, 'ניהול שחקן', {
-                fontFamily: 'Rubik, Arial, sans-serif', resolution: 2, fontSize: '14px', color: '#176b75'
-            }).setOrigin(0.5).setInteractive({ useHandCursor: true }));
-            manage.on('pointerdown', (pointer, localX, localY, event) => {
-                event.stopPropagation(); this.closePlayerCard(false); openSanctions(this, remotePlayer.username);
-            });
-            this.addButtonHover(manage);
-        }
         this.playerCard = { panel, remotePlayer, name, clothing, levelBadge, adminBadge, moderatorBadge };
         // Phaser DOM inputs otherwise stay above the canvas modal.
         this.chatInput?.setVisible(false);

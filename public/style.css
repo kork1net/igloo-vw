@@ -1415,3 +1415,102 @@ body:has(#game-container:fullscreen) > .world-site-navigation { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .coffee-steam i { animation: none; opacity: 0.55; transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .coffee-counter > .coffee-cup { animation: none; } }
+/* Phone-only site drawer; desktop navigation keeps its existing layout. */
+.phone-site { touch-action: manipulation; }
+.phone-site input, .phone-site select, .phone-site textarea { font-size: 16px; }
+.phone-site .site-navigation {
+    position: absolute; top: 0; left: 0; right: 0; width: 100%;
+    z-index: 15; transform: translateY(-100%); transition: transform 300ms ease;
+    gap: 12px; padding: 6px 12px; min-height: 46px;
+}
+.phone-site .site-navigation.mobile-navigation-open { transform: translateY(0); }
+.phone-site .site-navigation .site-navigation-logo { width: 94px; transform: none; }
+.phone-site .site-navigation-buttons { gap: 6px; flex-wrap: nowrap; }
+.phone-site .site-navigation [data-view] { min-width: 62px; padding: 6px 10px; }
+.phone-site .site-navigation .mobile-navigation-toggle {
+    position: absolute; top: 100%; left: 50%; margin-left: -24px;
+    min-width: 48px; min-height: 26px; padding: 0 12px; line-height: 24px;
+    color: #fff; background: #458fc1; border: 2px solid #d9f5ff;
+    border-top: 0; border-radius: 0 0 8px 8px; font-size: 24px;
+    transform: none; box-shadow: 0 2px 0 #28659755;
+}
+.phone-site .account-screen { height: 100dvh; }
+.phone-site .site-page-content { padding-top: 32px; }
+.phone-site.mobile-world { overflow: hidden; overscroll-behavior: none; }
+.phone-site.mobile-world #app { height: 100dvh; overflow: hidden; }
+.phone-site.mobile-world #game-container { overflow: visible; }
+.phone-site.mobile-world #game-container canvas { touch-action: none; }
+.phone-site.mobile-world .resident-screen { width: 100%; height: 100%; }
+.phone-site.mobile-world .resident-dialogue { max-height: 100%; }
+.phone-site.mobile-world .world-site-navigation { z-index: 16; }
+.phone-site.mobile-world .site-navigation [data-view] { min-width: 96px; }
+@media (prefers-reduced-motion: reduce) {
+    .phone-site .site-navigation { transition: none; }
+}
+.phone-site .mobile-navigation-toggle svg { transition: transform 250ms ease; }
+.phone-site .mobile-navigation-open .mobile-navigation-toggle svg { transform: rotate(180deg); }
+.phone-site .mobile-navigation-drawer {
+    position: absolute; top: 0; left: 0; width: 100%; height: 86px;
+    overflow: hidden; pointer-events: none; z-index: 15;
+}
+.phone-site .mobile-navigation-drawer .site-navigation { pointer-events: auto; }
+/* Upright phone composer, above the native keyboard and outside the world transform. */
+.phone-site .mobile-chat-composer {
+    position: fixed; z-index: 1000; display: flex; align-items: center; gap: 6px;
+    box-sizing: border-box; padding: 6px 8px; margin: 0;
+    background: #d9effb; border: 3px solid #467d9d;
+    box-shadow: 0 3px 0 #173f6266; font-family: Rubik, Arial, sans-serif;
+}
+.phone-site .mobile-chat-composer[hidden] { display: none; }
+.phone-site .mobile-chat-text {
+    flex: 1; width: 0; min-width: 0; height: 40px; box-sizing: border-box;
+    padding: 0 10px; border: 2px solid #6d98b5; border-radius: 0;
+    background: #f4fbff; color: #17324d; outline: none; font: 16px Rubik, Arial, sans-serif;
+}
+.phone-site .mobile-chat-composer button {
+    flex-shrink: 0; min-height: 40px; padding: 5px 10px; border: 2px solid #467d9d;
+    border-radius: 0; background: #b9dcf1; color: #234f6e; font: 700 14px Rubik, Arial, sans-serif;
+    touch-action: manipulation;
+}
+.phone-site.mobile-world-needs-landscape #game-container { visibility: hidden; }
+.phone-site .mobile-landscape-notice {
+    position: fixed; inset: 0; z-index: 2000; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px; padding: 24px;
+    box-sizing: border-box; background: #d8f1ff; color: #234f6e;
+    text-align: center; font: 16px/1.6 Rubik, Arial, sans-serif; touch-action: none;
+}
+.phone-site .mobile-landscape-notice[hidden] { display: none; }
+.phone-site .mobile-landscape-notice strong { font-size: 24px; }
+.phone-site .mobile-landscape-notice p { max-width: 440px; margin: 0; }
+.phone-site .mobile-landscape-icon {
+    width: 58px; height: 34px; border: 4px solid #467d9d; border-radius: 6px;
+    background: #eefaff; box-shadow: inset 0 -7px #b2d7ed;
+}
+/* Phone cover mode crops scenery; native windows and navigation fit the visible stage. */
+.phone-site.mobile-world .resident-screen {
+    inset: auto; left: var(--mobile-view-left, 0px); top: var(--mobile-view-top, 0px);
+    width: var(--mobile-view-width, 1280px); height: var(--mobile-view-height, 720px);
+}
+.phone-site.mobile-world .mobile-navigation-drawer {
+    left: var(--mobile-view-left, 0px); top: var(--mobile-view-top, 0px);
+    width: var(--mobile-view-width, 1280px);
+}
+.account-panel[data-mode="mobile"] { width: 600px; }
+.account-panel[data-mode="mobile"] .account-logo { width: 250px; max-height: 150px; }
+.mobile-play-coming { padding: 12px 8px 22px; text-align: center; color: #234f6e; }
+.mobile-play-coming[hidden] { display: none; }
+.mobile-play-coming h2 { margin: 16px 0 10px; font: 800 28px/1.4 Rubik, Arial, sans-serif; }
+.mobile-play-coming p { margin: 0; font: 16px/1.9 Rubik, Arial, sans-serif; }
+.mobile-play-phone { display: block; width: 38px; height: 62px; margin: 0 auto;
+    border: 4px solid #467d9d; border-radius: 6px; background: #edfaff; box-shadow: inset 0 -8px #b2d7ed; }
+.mobile-play-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.mobile-play-actions button { padding: 10px 22px; border: 4px solid transparent;
+    border-image: url('assets/ui/quest-entry-frame.svg') 4 fill / 4px / 0 stretch;
+    background: none; color: #234f6e; font: 700 16px Rubik, Arial, sans-serif; cursor: pointer; }
+.mobile-play-actions button:hover { filter: brightness(1.08); }
+.mobile-play-updates { margin-top: 22px; }
+.mobile-play-updates .mobile-play-social { position: static; display: flex; flex-direction: row;
+    justify-content: center; gap: 18px; margin-top: 14px; }
+.mobile-play-updates .mobile-play-social a { width: 42px; height: 42px; }
+.account-panel[data-mode="mobile"] > .site-social-links { display: none; }
+.phone-site .account-screen:has(.mobile-navigation-open) .site-page-content { padding-top: 96px; }

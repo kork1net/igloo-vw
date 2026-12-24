@@ -1,0 +1,10 @@
+{
+  "appId": "il.co.iglooworld.game",
+  "appName": "איגלו",
+  "webDir": "dist-native",
+  "backgroundColor": "#d8f1ff",
+  "ios": {
+    "contentInset": "never",
+    "preferredContentMode": "mobile"
+  }
+}

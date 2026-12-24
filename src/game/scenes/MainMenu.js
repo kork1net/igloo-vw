@@ -13,6 +13,7 @@ import { createRegistrationWizard } from '../ui/RegistrationWizard';
 import { openAccountRecovery } from '../ui/AccountRecovery';
 import { openProfileCompletion } from '../ui/ProfileCompletion';
 import { createSocialLinks } from '../ui/SocialLinks';
+import { isPhoneBrowser as isPhone } from '../ui/MobileDisplay';
 
 export class MainMenu extends Scene {
     constructor() { super('MainMenu'); }
@@ -83,6 +84,7 @@ export class MainMenu extends Scene {
                 <button type="button" data-document="rules">כללי המשחק</button>
                 <button type="button" data-document="privacy">מדיניות פרטיות</button>
             </nav>`;
+        if (isPhone()) root.querySelectorAll('.account-tabs [data-mode]').forEach(tab => tab.remove());
         root.querySelector('.registration-intro').append(root.querySelector('.registration-appearance'));
         const footer = document.createElement('footer'); footer.className = 'account-footer';
         const legalLinks = root.querySelector('.account-legal');
@@ -93,11 +95,17 @@ export class MainMenu extends Scene {
         overlay.className = 'account-screen';
         const shop = createMainMenuShop();
         const blog = createSiteBlog(this);
-        root.querySelector('.account-layout').after(shop, blog);
+        const mobilePlay = document.createElement('section');
+        mobilePlay.className = 'mobile-play-coming'; mobilePlay.hidden = true; mobilePlay.dir = 'rtl';
+        mobilePlay.innerHTML = '<span class="mobile-play-phone" aria-hidden="true"></span><h2>המשחק יגיע בקרוב לטלפון!</h2><p>בינתיים אפשר לבקר בחנות ולקרוא את הבלוג.<br />להרשמה ולמשחק, היכנסו לאיגלו מהמחשב.</p><div class="mobile-play-updates"><p>עקבו אחרינו בטיקטוק וביוטיוב והישארו מעודכנים!</p></div>';
+        const mobileSocials = createSocialLinks(this);
+        mobileSocials.classList.add('mobile-play-social');
+        mobilePlay.querySelector('.mobile-play-updates').append(mobileSocials);
+        root.querySelector('.account-layout').after(shop, blog, mobilePlay);
         const navigation = createSiteNavigation(view => {
             if (this.sound.locked) this.sound.unlock();
             this.sound.play('wood-tap-ui');
-            setMode(view === 'play' ? lastAuthMode : view);
+            setMode(view === 'play' ? (isPhone() ? 'mobile' : lastAuthMode) : view);
         });
         const pageContent = document.createElement('div');
         pageContent.className = 'site-page-content';
@@ -247,6 +255,7 @@ export class MainMenu extends Scene {
             wizard.configure(mode, value);
         };
         const setMode = value => {
+            if (isPhone() && ['login', 'register'].includes(value)) value = 'mobile';
             if (busy || root.dataset.mode === value) return;
             const previousBounds = root.getBoundingClientRect();
             entryResizeAnimation?.cancel(); entryBounds = null;
@@ -264,10 +273,12 @@ export class MainMenu extends Scene {
             const register = mode === 'register';
             const shopping = mode === 'shop';
             const blogging = mode === 'blog';
-            root.querySelector('.account-layout').hidden = shopping || blogging;
-            root.querySelector('.account-tabs').hidden = shopping || blogging;
+            const mobile = mode === 'mobile';
+            root.querySelector('.account-layout').hidden = shopping || blogging || mobile;
+            root.querySelector('.account-tabs').hidden = shopping || blogging || mobile;
             shop.hidden = !shopping;
             blog.hidden = !blogging;
+            mobilePlay.hidden = !mobile;
             pageContent.scrollTop = 0;
             const view = shopping ? 'shop' : blogging ? 'blog' : 'play';
             navigation.querySelectorAll('button').forEach(button => {
@@ -322,7 +333,7 @@ export class MainMenu extends Scene {
                     { opacity: 1, transform: 'translateY(0) translateX(0)' }
                 ], { duration: 440, delay, easing, fill: 'backwards' }));
             };
-            reveal(shopping ? shop : blogging ? blog : form, 18, 45);
+            reveal(shopping ? shop : blogging ? blog : mobile ? mobilePlay : form, 18, 45);
             if (register) reveal(preview, 32, 110);
         };
         let pendingBetaAccount;
@@ -338,6 +349,13 @@ export class MainMenu extends Scene {
         };
         const enterGame = result => {
             saveToken(result.token);
+            if (isPhone()) {
+                this.registry.set('auth', result);
+                this.registry.set('inventory', result.inventory);
+                setBusy(false);
+                setMode('mobile');
+                return;
+            }
             if (result.user.needsProfile) {
                 setBusy(false);
                 openProfileCompletion(this, result, enterGame, () => { saveToken(null); password.value = ''; setBusy(false); });
@@ -402,6 +420,7 @@ export class MainMenu extends Scene {
         root.addEventListener('pointerdown', event => event.stopPropagation());
         form.addEventListener('submit', async event => {
             event.preventDefault();
+            if (isPhone()) { setMode('mobile'); return; }
             if (busy || !['login', 'register'].includes(mode)) return;
             if (mode === 'register' && await wizard.handleStepSubmit()) return;
             if (mode === 'register' && !wizard.validate()) return;
@@ -434,11 +453,11 @@ export class MainMenu extends Scene {
             form.elements.ownerSecret.value = '';
             overlay.remove();
         });
-        setMode('login');
+        setMode(isPhone() ? 'mobile' : 'login');
         const accessNotice = this.registry.get('accessNotice');
         if (accessNotice) { status.textContent = accessNotice; this.registry.remove('accessNotice'); }
         const token = savedToken();
-        if (token) {
+        if (token && !isPhone()) {
             setBusy(true);
             requestAccount('resume', token, controller.signal).then(result => {
                 if (active) enterGame(result);

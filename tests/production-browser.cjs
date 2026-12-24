@@ -21,7 +21,7 @@ const peers = [];
         VW_PORT: String(port), VW_PUBLIC_URL: origin, VW_ADMIN_IDS: '' });
     const activationSecret = randomBytes(24).toString('hex');
     const recoveryEmails = [];
-    if (process.argv.includes('--account-management')) {
+    if (process.argv.includes('--account-management') || process.argv.includes('--mobile-display')) {
         const { Accounts } = require('../server/accounts.cjs');
         const seed = new Accounts(path.join(directory, 'data', 'accounts.json'));
         const auth = await seed.register({ username: 'ReleaseTest', password: 'release-test-password', birthDate: '2000-01-01' });
@@ -103,8 +103,60 @@ const peers = [];
         for (let i = 0; i < 150; i++) { if (await evaluate(expression)) return; await sleep(100); }
         throw new Error(`Browser condition timed out: ${expression}`);
     };
+    if (process.argv.includes('--mobile-display')) {
+        await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36' });
+        await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+        await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    }
+    if (process.argv.includes('--native-preview')) {
+        // Simulate only Capacitor's platform marker, not actual iOS execution.
+        await send('Page.addScriptToEvaluateOnNewDocument', { source: "window.CapacitorCustomPlatform={name:'ios'};" });
+        await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_6 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148' });
+        await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
+        await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    }
     await send('Page.navigate', { url: origin });
     await until('!!document.querySelector(".account-panel")');
+    if (process.argv.includes('--mobile-display')) {
+        assert.equal(await evaluate('document.body.classList.contains("phone-site")'), true);
+        assert.equal(await evaluate('document.body.classList.contains("mobile-world")'), false);
+        assert.match(await evaluate('document.querySelector("meta[name=viewport]").content'), /user-scalable=no/);
+        assert.equal(await evaluate('document.querySelector(".mobile-navigation-toggle").getAttribute("aria-expanded")'), 'true');
+        await evaluate('document.querySelector(".mobile-navigation-toggle").click()');
+        assert.equal(await evaluate('document.querySelector(".mobile-navigation-toggle").getAttribute("aria-expanded")'), 'false');
+        await evaluate('document.querySelector(".mobile-navigation-toggle").click()');
+        assert.equal(await evaluate('document.querySelector(".mobile-navigation-toggle").getAttribute("aria-expanded")'), 'true');
+        assert.equal(await evaluate('document.querySelector("#game-container").style.transform'), '');
+        const clickView=async view=>{await evaluate(`document.querySelector('[data-view="${view}"]').click()`);
+            await until(`document.querySelector('.account-panel').dataset.mode==='${view==='play'?'mobile':view}'`);};
+        await clickView('play');
+        assert.equal(await evaluate('document.querySelector(".mobile-play-coming").hidden'),false);
+        await clickView('blog'); assert.equal(await evaluate('document.querySelector(".site-blog").hidden'),false);
+        await clickView('shop'); assert.equal(await evaluate('document.querySelector(".main-menu-shop").hidden'),false);
+        await clickView('play');
+        assert.equal(await evaluate('!!document.querySelector("[data-mobile-auth=login], .account-tabs [data-mode=login]")'),false);
+        const socialLinks=await evaluate('[...document.querySelectorAll(".mobile-play-social a")].map(a=>({href:a.href,target:a.target}))');
+        assert.equal(socialLinks.length,2);
+        assert.ok(socialLinks.some(a=>a.href.includes('youtube.com/channel/UCWXEeBFxbbOQM-_Rw0gKgfg')));
+        assert.ok(socialLinks.some(a=>a.href.includes('tiktok.com/@.iglooworld')));
+        assert.ok(socialLinks.every(a=>a.target==='_blank'));
+        assert.equal(await evaluate('!!document.querySelector("[data-mobile-auth], .account-tabs [data-mode]")'),false);
+        await evaluate(`(() => {const f=document.querySelector('.account-panel form');
+            f.elements.username.value='PhonePlayer';f.elements.password.value='phone-test-password';
+            f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+            sessionStorage.setItem('vw.session','phone-saved-session');})()`);
+        await send('Page.reload'); await sleep(500);
+        await until('document.querySelector(".account-panel")?.dataset.mode === "mobile"');
+        assert.equal(await evaluate('sessionStorage.getItem("vw.session")'),'phone-saved-session','Do not resume saved phone sessions');
+        assert.equal(await evaluate('!!document.querySelector(".game-chat-input")'),false);
+        assert.equal(await evaluate('document.body.classList.contains("mobile-world")'),false);
+        const phoneUsers=JSON.parse(fs.readFileSync(path.join(directory,'data','accounts.json'),'utf8')).users;
+        assert.equal(phoneUsers.some(user=>user.username==='PhonePlayer'),false);
+        await clickView('blog'); await clickView('shop'); await clickView('play');
+        assert.deepEqual(await evaluate('releaseErrors'),[]);
+        console.log('PASS: phone coming-soon/social links, no login/registration/resume, and working blog/shop navigation');
+        await send('Browser.close').catch(()=>{}); return;
+    }
     if (process.argv.includes('--account-management')) {
         await evaluate(`(() => {const f=document.querySelector('.account-panel form'); f.elements.username.value='ReleaseTest'; f.elements.password.value='release-test-password'; f.requestSubmit();})()`);
         await until('!!document.querySelector(".profile-completion-dialog")');
@@ -114,6 +166,20 @@ const peers = [];
         await until('document.querySelector(".profile-completion-dialog .recovery-status").textContent.includes("מגיל 5")');
         await evaluate(`(() => {const f=document.querySelector('.profile-completion-dialog form'); f.elements.birthDate.value='2000-01-01'; f.elements.email.value=''; f.requestSubmit();})()`);
         await until('!!document.querySelector(".game-chat-input")?.phaser.scene.staffButton'); await sleep(550);
+        if (process.argv.includes('--native-preview')) {
+            assert.equal(await evaluate('document.body.classList.contains("phone-site")'),true);
+            assert.equal(await evaluate('document.body.classList.contains("mobile-world")'),true);
+            assert.equal(await evaluate('!!document.querySelector(".mobile-play-coming")'),false);
+            assert.equal(await evaluate('!!document.querySelector(".game-chat-input")'),true);
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;s.toggleInventory();})()`);
+            await until('!!document.querySelector(".game-chat-input").phaser.scene.inventoryWindow');
+            await sleep(450);
+            assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                return !!(s.inventoryWindow.cameraFilter & s.cameras.main.id);})()`),true);
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: simulated native iPhone platform allows login/profile/world and mobile inventory while phone browsers stay blocked');
+            await send('Browser.close').catch(()=>{}); return;
+        }
         const openEmailSettings = async () => {
             await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
                 s.children.list.find(o=>o.texture?.key==='settings-button').emit('pointerdown',{},0,0,{stopPropagation(){}});})()`);

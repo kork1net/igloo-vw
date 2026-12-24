@@ -1,4 +1,5 @@
 import config from '../../../shared/snow-catch.json';
+import { elementPoint } from '../ui/MobileDisplay';
 import { setPixelCounter } from '../ui/PixelCounter';
 import { createCoinIcon } from '../ui/CoinIcon';
 import { createRankingIcon } from '../ui/RankingIcon';
@@ -46,15 +47,9 @@ export function createSnowGameEntry(scene) {
         fontSize: '18px', fontStyle: 'bold', color: '#17324d', stroke: '#ffffff', strokeThickness: 3,
         resolution: 2 }).setOrigin(0.5);
     container.add([shadow, snowman, label]);
-    const gameBadge = createMinigameBadge(scene, container).setVisible(true);
-    gameBadge.y = -snowman.displayHeight - 10;
-    if (!(typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)) {
-        const floating = scene.tweens.add({
-            targets: gameBadge, y: gameBadge.y - 6, duration: 1000,
-            ease: 'Sine.easeInOut', yoyo: true, repeat: -1
-        });
-        gameBadge.once('destroy', () => floating.stop());
-    }
+    createMinigameBadge(scene, container, 'in-minigame-symbol', {
+        bottomY: -snowman.displayHeight - 10
+    }).setVisible(true);
     setWorldDepth(container, container.y, scene.scale.height);
     addHoverOutline(scene, snowman);
     addButtonHover(scene, snowman, [container]);
@@ -224,8 +219,8 @@ export function openSnowCatch(scene) {
     });
     const movePointer = event => {
         if (phase !== 'playing') return;
-        const bounds = canvas.getBoundingClientRect();
-        targetX = Math.max(50, Math.min(config.width - 50, (event.clientX - bounds.left) / bounds.width * config.width));
+        const point = elementPoint(canvas, event.clientX, event.clientY);
+        targetX = Math.max(50, Math.min(config.width - 50, point.x * config.width));
     };
     canvas.addEventListener('pointermove', movePointer);
     canvas.addEventListener('pointerdown', event => { canvas.focus(); movePointer(event); });

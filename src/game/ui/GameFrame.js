@@ -7,6 +7,11 @@ export function addGameFrame(scene) {
     frame.setAttribute('aria-hidden', 'true');
     parent.append(frame);
     const update = () => {
+        if (document.body.classList.contains('mobile-world')) {
+            const view = scene.mobileWorldView || { x: 0, y: 0, width: 1280, height: 720 };
+            Object.assign(frame.style, { left: `${view.x}px`, top: `${view.y}px`, width: `${view.width}px`, height: `${view.height}px` });
+            return;
+        }
         const bounds = canvas.getBoundingClientRect();
         const origin = parent.getBoundingClientRect();
         Object.assign(frame.style, {
@@ -19,6 +24,7 @@ export function addGameFrame(scene) {
     observer?.observe(canvas);
     window.addEventListener('resize', update);
     document.addEventListener('fullscreenchange', update);
+    document.addEventListener('igloo:navigationchange', update);
     scene.scale.on('resize', update);
     scene.game.events.once('postrender', update);
     update();
@@ -26,6 +32,7 @@ export function addGameFrame(scene) {
         observer?.disconnect();
         window.removeEventListener('resize', update);
         document.removeEventListener('fullscreenchange', update);
+        document.removeEventListener('igloo:navigationchange', update);
         scene.scale.off('resize', update);
         scene.game.events.off('postrender', update);
         frame.remove();

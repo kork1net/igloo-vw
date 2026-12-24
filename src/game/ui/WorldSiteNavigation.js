@@ -30,7 +30,8 @@ export function mountWorldSiteNavigation(scene) {
         overlay.addEventListener('click', event => { if (event.target === overlay) dismiss(); });
     });
     navigation.classList.add('world-site-navigation');
-    document.body.insertBefore(navigation, document.getElementById('app'));
+    if (document.body.classList.contains('phone-site')) scene.game.canvas.parentElement.append(navigation);
+    else document.body.insertBefore(navigation, document.getElementById('app'));
     document.dispatchEvent(new Event('igloo:navigationchange'));
     select('play');
     scene.events.once('shutdown', () => {

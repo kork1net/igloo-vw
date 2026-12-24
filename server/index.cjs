@@ -378,6 +378,7 @@ io.on('connection', (socket) => {
         isRunning: false,
         isMoving: false,
         minigame: null,
+        afk: false,
         trading: false
     });
     socket.emit('inventoryUpdated', inventory);
@@ -752,6 +753,18 @@ io.on('connection', (socket) => {
 
     broadcastPlayer(players.get(socket.id), 'playerJoined', socket);
     staffLog.record('join', user, room);
+
+    socket.on('admin:afk', (request, reply) => {
+        if (typeof reply !== 'function') return;
+        if (!accounts.authenticate(token)?.isAdmin || typeof request?.active !== 'boolean') {
+            reply({ ok: false, error: '?????? ????? ??????? ????.' }); return;
+        }
+        const player = players.get(socket.id);
+        if (!player) { reply({ ok: false, error: '????? ???? ????? ????.' }); return; }
+        player.afk = request.active;
+        broadcastPlayer(player);
+        reply({ ok: true, active: player.afk });
+    });
 
     socket.on('admin:vanish', (request, reply) => {
         if (typeof reply !== 'function') return;

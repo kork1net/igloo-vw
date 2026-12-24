@@ -3,12 +3,23 @@ const path = require('node:path');
 const http = require('node:http');
 const projectRoot = path.resolve(__dirname, '..');
 
+function allowedOrigin(value) {
+    const url = new URL(value.trim());
+    // Capacitor's local iOS origin is a custom scheme; URL.origin returns "null"
+    // for it. Keep this one exact origin, only when explicitly configured.
+    if (url.protocol === 'capacitor:' && url.hostname === 'localhost' && !url.port
+        && !url.username && !url.password && (!url.pathname || url.pathname === '/')
+        && !url.search && !url.hash) return 'capacitor://localhost';
+    if (!['https:', 'http:'].includes(url.protocol)) throw new Error('Unsupported allowed origin');
+    return url.origin;
+}
+
 function configureHosting(env = process.env) {
     const production = env.NODE_ENV === 'production';
     const dataDirectory = env.VW_DATA_DIR ? path.resolve(env.VW_DATA_DIR) : undefined;
     if (production && !dataDirectory) throw new Error('Production requires VW_DATA_DIR on persistent storage.');
     const origins = [env.VW_PUBLIC_URL || env.RENDER_EXTERNAL_URL, ...(env.VW_ALLOWED_ORIGINS || '').split(',')]
-        .filter(Boolean).map(value => new URL(value.trim()).origin);
+        .filter(Boolean).map(allowedOrigin);
     if (production && !origins.length) throw new Error('Production requires VW_PUBLIC_URL or RENDER_EXTERNAL_URL.');
     const port = Number(env.VW_PORT ?? env.PORT ?? 3001);
     if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid server port');

@@ -9,6 +9,18 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+dist-native/
+build/
+*.ipa
+*.p12
+*.mobileprovision
+*.p8
+ios/App/App/public/
+ios/App/App/capacitor.config.json
+ios/App/App/capacitor.plugins.json
+ios/App/App.xcodeproj/xcuserdata/
+ios/App/App.xcworkspace/xcuserdata/
+ios/App/CapApp-SPM/.build/
 *.local
 
 # Editor directories and files

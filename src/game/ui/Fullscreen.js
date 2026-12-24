@@ -14,11 +14,18 @@ export function installFullscreen(game, { width, height }) {
     const textDensity = installTextDensity(game);
     let pending = false;
     let disposed = false;
-    const navigationSpace = () => document.fullscreenElement === parent ? 0
+    const mobileWorld = () => document.body?.classList?.contains('mobile-world');
+    const navigationSpace = () => document.body?.classList?.contains('phone-site') ? 0 : document.fullscreenElement === parent ? 0
         : (document.querySelector?.('.world-site-navigation')?.getBoundingClientRect().height || 0);
 
     function alignCanvas() {
         if (disposed) return;
+        if (mobileWorld()) {
+            canvas.style.marginLeft = canvas.style.marginTop = '0px';
+            if (game.domContainer) game.domContainer.style.marginLeft = game.domContainer.style.marginTop = '0px';
+            game.scale.updateBounds();
+            return;
+        }
         const dpr = window.devicePixelRatio || 1;
         const bounds = parent.getBoundingClientRect();
         const display = canvas.getBoundingClientRect();
@@ -39,6 +46,13 @@ export function installFullscreen(game, { width, height }) {
         if (disposed) return;
         const dpr = window.devicePixelRatio || 1;
         const bounds = parent.getBoundingClientRect();
+        if (mobileWorld()) {
+            game.scale.setZoom(1);
+            renderDensity.update(1);
+            textDensity.update(1);
+            alignCanvas();
+            return;
+        }
         const fitScale = Math.min(bounds.width / width, bounds.height / height);
         const physicalScale = fitScale * dpr;
         if (physicalScale <= 0) return;
@@ -61,6 +75,7 @@ export function installFullscreen(game, { width, height }) {
     }
 
     async function toggleFullscreen(event) {
+        if (document.body?.classList?.contains('phone-site')) return;
         if (event && (event.key !== 'F11' || event.ctrlKey || event.altKey || event.metaKey)) return;
         // Leave the browser's normal shortcut available if the API is unsupported.
         if (!parent.requestFullscreen || !document.exitFullscreen) return;

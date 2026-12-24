@@ -59,12 +59,12 @@ class RemotePlayer {
         this.moderatorBadge = createModeratorBadge(scene, this.container, this.isModerator, { showLabel: true });
         this.minigameBadge = createMinigameBadge(scene, this.container).setVisible(Boolean(data.minigame) && !data.trading);
         this.tradeBadge = createTradeBadge(scene, this.container).setVisible(data.trading === true);
+        this.afkBadge = createMinigameBadge(scene, this.container, 'afk-symbol').setVisible(data.afk === true);
         this.clothing = new ClothingLayers(scene, this.container, 0, 24, 1, this.body, this.gender);
         this.clothing.setEquipment(this.equipped);
         this.container.setDepth(10);
-        this.container.setSize(80, 150);
-        this.container.setInteractive({ useHandCursor: true });
-        this.container.on('pointerdown', (pointer, localX, localY, event) => {
+        this.body.setInteractive({ useHandCursor: true, pixelPerfect: true, alphaTolerance: 1 });
+        this.body.on('pointerdown', (pointer, localX, localY, event) => {
             event.stopPropagation();
             scene.sound.play('wood-tap-ui');
             scene.openPlayerCard(this);
@@ -77,6 +77,7 @@ class RemotePlayer {
     }
 
     setState(data) {
+        this.afkBadge.setVisible(data.afk === true);
         if (Number.isInteger(data.level)) this.level = Math.max(1, Math.min(rankSettings.maxLevel, data.level));
         if (Number.isFinite(data.rankingPoints)) this.rankingPoints = data.rankingPoints;
         if (Number.isFinite(data.pointsToNextLevel)) this.pointsToNextLevel = data.pointsToNextLevel;
@@ -320,6 +321,7 @@ export default class Multiplayer {
             this.scene.player.setAdmin(players[this.socket.id]?.isAdmin, players[this.socket.id]?.isModerator);
             this.scene.player.setMinigame(players[this.socket.id]?.minigame);
             this.scene.player.setTrading(players[this.socket.id]?.trading);
+            this.scene.player.setAfk(players[this.socket.id]?.afk);
             for (const [id, data] of Object.entries(players)) {
                 if (id !== this.socket.id) {
                     this.addRemotePlayer(id, data);
@@ -340,6 +342,7 @@ export default class Multiplayer {
             if (data.id === this.socket.id) {
                 this.scene.player.setMinigame(data.minigame);
                 this.scene.player.setTrading(data.trading);
+                this.scene.player.setAfk(data.afk);
                 return;
             }
 

@@ -23,6 +23,9 @@ export class Game extends BaseRoom {
         this.load.image('shop-building-door', 'assets/enviroment/shop-building-door.png');
         this.load.image('coffee-building', 'assets/enviroment/coffee-building.png');
         this.load.image('coffee-building-door', 'assets/enviroment/coffee-building-door.png');
+        for (const name of ['Rock1', 'Rock2', 'Bush1', 'Bush2']) {
+            this.load.image(`square-${name}`, `assets/enviroment/${name}.png`);
+        }
         for (const resident of residents.filter(resident => resident.room === 'Game')) {
             if (!this.textures.exists(resident.texture)) this.load.image(resident.texture, resident.image);
         }
@@ -106,6 +109,7 @@ export class Game extends BaseRoom {
         this.fountainOutline = addHoverOutline(this, this.fountain, {
             color: '#355775', thickness: 2, persistent: true
         });
+        this.createSquareDecor();
 
         // Door art shares the building canvas; its visible center is at source x=187.
         this.shopEntrancePoint = {
@@ -154,6 +158,27 @@ export class Game extends BaseRoom {
         });
 
         
+    }
+
+    createSquareDecor() {
+        // Sparse, fixed placements keep the doors, spawn and central paths open.
+        // Leave the remaining edges free for future trees and streetlights.
+        const decorations = [
+            ['Bush2', 90, 370, 0.78],
+            ['Rock2', 195, 410, 0.9],
+            ['Bush1', 385, 385, 0.78],
+            ['Rock1', 355, 525, 0.62],
+            ['Rock2', 690, 540, 0.95],
+            ['Bush1', 1220, 375, 0.73]
+        ];
+        this.squareDecorations = decorations.map(([name, x, y, scale]) => {
+            x *= this.scale.width / 1280; y *= this.scale.height / 720;
+            const image = this.add.image(x, y, `square-${name}`).setOrigin(0.5, 1).setScale(scale);
+            const shadowOffset = name.startsWith('Bush') ? 7 : 10;
+            this.add.ellipse(x, y - shadowOffset * scale, image.displayWidth * 0.75, 10 * scale, 0x536b7d, 0.12).setDepth(0);
+            image.setDepth(Math.max(this.shopBuilding.depth, this.cafeBuilding.depth) + 0.001);
+            return image;
+        });
     }
 
     createSnow() {

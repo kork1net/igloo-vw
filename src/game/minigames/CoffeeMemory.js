@@ -45,9 +45,7 @@ export function createCoffeeGameEntry(scene, position) {
     for (const event of ['pointerover', 'pointerout']) {
         hit.on(event, (...args) => cup.emit(event, ...args));
     }
-    const badge = createMinigameBadge(scene, container).setVisible(true); badge.y = -78;
-    const float = scene.tweens.add({ targets: badge, y: -84, duration: 1100, ease: 'Sine.easeInOut', yoyo: true, repeat: -1 });
-    badge.once('destroy', () => float.stop());
+    createMinigameBadge(scene, container, 'in-minigame-symbol', { bottomY: -78 }).setVisible(true);
     addButtonHover(scene, hit, [cup, outline]);
     hit.on('pointerdown', (pointer, x, y, event) => {
         event.stopPropagation(); scene.sound.play('wood-tap-ui'); openCoffeeMemory(scene);

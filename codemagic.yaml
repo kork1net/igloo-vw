@@ -1,0 +1,23 @@
+workflows:
+  ios-personal-preview:
+    name: Igloo - unsigned iPhone preview
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      node: 22
+      xcode: latest
+      vars:
+        VITE_SERVER_URL: https://igloo-world.co.il
+    # Manual runs only. No App Store publishing or paid signing integration.
+    scripts:
+      - name: Install dependencies
+        script: npm ci
+      - name: Build the bundled app (website output stays separate)
+        script: npm run build-native
+      - name: Sync the iOS project
+        script: npx cap sync ios
+      - name: Build an unsigned device IPA for personal testing
+        script: bash scripts/build-ios-preview.sh
+    artifacts:
+      - build/artifacts/Igloo-preview-unsigned.ipa
+      - build/ios/Build/Products/Release-iphoneos/*.dSYM
