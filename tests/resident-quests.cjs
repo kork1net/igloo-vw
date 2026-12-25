@@ -43,9 +43,9 @@ try {
     assert.throws(() => store.claimQuest(user, 'leo-welcome', 'first-purchase', catalog, true));
     level(100); assert.equal(Object.keys(snapshot().quests).length, 2);
     assert.equal(snapshot().quests[chains[0].id].unread, true, 'New rank unlocks an unread chain');
-    level(260); assert.equal(Object.keys(snapshot().quests).length, 3);
-    level(520); assert.equal(Object.keys(snapshot().quests).length, 5);
-    level(940); assert.equal(Object.keys(snapshot().quests).length, 5);
+    level(260); assert.equal(Object.keys(snapshot().quests).length, 4);
+    level(520); assert.equal(Object.keys(snapshot().quests).length, 6);
+    level(940); assert.equal(Object.keys(snapshot().quests).length, 6);
     for (const chain of chains) {
         assert.ok(chain.steps.length >= 2);
         assert.ok(!JSON.stringify(chain).includes('\u2013'));

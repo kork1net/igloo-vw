@@ -5,6 +5,7 @@ import { addHoverOutline } from '../ui/HoverOutline';
 import { setWorldDepth } from '../objects/WorldDepth';
 import { createShopDecor } from '../objects/ShopDecor';
 import { getShopInteriorColliders } from '../../../shared/collision';
+import { createCupSearch } from '../objects/CupSearch';
 
 export class Shop extends BaseRoom {
     constructor() {
@@ -121,6 +122,7 @@ export class Shop extends BaseRoom {
             y: height - 75
         };
         this.lastExitClickTime = -Infinity;
+        createCupSearch(this);
 
         this.exit.on('pointerdown', () => {
             const now = this.time.now;

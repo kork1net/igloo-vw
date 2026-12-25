@@ -27,6 +27,7 @@ export function openActiveQuests(scene) {
             const row = document.createElement('li');
             const card = document.createElement('article');
             card.className = 'quest-entry';
+            card.classList.toggle('is-ready', Boolean(step.ready));
             const title = document.createElement('strong');
             title.textContent = chain.title;
             const detail = document.createElement('p');

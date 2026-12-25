@@ -1,0 +1,10 @@
+{
+  "chainId": "mia-missing-cup",
+  "stepId": "find-cup",
+  "room": "Shop",
+  "spots": [
+    { "id": "shelves", "label": "ליד המדפים", "x": 230, "y": 320 },
+    { "id": "table", "label": "ליד השולחן", "x": 285, "y": 480 },
+    { "id": "rack", "label": "מאחורי המתלה", "x": 830, "y": 365 }
+  ]
+}

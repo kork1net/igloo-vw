@@ -1051,6 +1051,27 @@ body:has(#game-container:fullscreen) > .world-site-navigation { display: none; }
     background: none;
     filter: brightness(1.04);
 }
+.resident-dialogue .quest-entry.is-ready,
+.resident-dialogue .quest-entry.is-complete {
+    position: relative;
+    border: 4px solid transparent;
+    border-image: url('assets/ui/quest-ready-frame.svg') 4 fill / 4px / 0 stretch;
+    background: none;
+    color: #28583e;
+}
+.quest-entry.is-ready .quest-progress {
+    display: inline-block;
+    padding: 6px 10px;
+    background: #c8e9b9;
+    color: #245334;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.6;
+}
+.quest-entry.is-complete .quest-progress {
+    color: #397255;
+    font-weight: 700;
+}
 #game-container .snow-catch-canvas { border-radius: 0; }
 
 /* Keep the account frame in front of hovering controls, without an inner scrollbar. */

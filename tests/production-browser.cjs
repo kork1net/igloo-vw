@@ -173,6 +173,35 @@ const peers = [];
         await until('document.querySelector(".profile-completion-dialog .recovery-status").textContent.includes("מגיל 5")');
         await evaluate(`(() => {const f=document.querySelector('.profile-completion-dialog form'); f.elements.birthDate.value='2000-01-01'; f.elements.email.value=''; f.requestSubmit();})()`);
         await until('!!document.querySelector(".game-chat-input")?.phaser.scene.staffButton'); await sleep(550);
+        if (process.argv.includes('--cup-search')) {
+            await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.scene.start('Cafe')`);
+            await until(`document.querySelector('.game-chat-input')?.phaser.scene.sys.settings.key === 'Cafe' && document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.connected`);
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.multiplayer.requestInventory('quest:accept',{chainId:'mia-missing-cup'})`);
+            await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.scene.start('Shop')`);
+            await until(`document.querySelector('.game-chat-input')?.phaser.scene.sys.settings.key === 'Shop' && document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.connected`);
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.multiplayer.requestInventory('quest:claim',{chainId:'mia-missing-cup',stepId:'ask-rani'})`);
+            await sleep(100);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.children.list.filter(o=>o.getData('cupSearchSpot')&&o.visible).length`),3);
+            const far=await evaluate(`new Promise(resolve=>document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.emit('quest:search',{spotId:'rack'},resolve))`);
+            assert.equal(far.ok,false,'Server rejects searching remotely');
+            for(const [id,x,y] of [['shelves',230,320],['table',285,480],['rack',830,365]]) {
+                const ready=await evaluate(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').quests['mia-missing-cup'].steps[1].ready`);
+                if(ready)break;
+                await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                    const marker=s.children.list.find(o=>o.getData('cupSearchSpot')==='${id}');
+                    marker.emit('pointerdown',{},0,0,{stopPropagation(){}});})()`);
+                await until(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').quests['mia-missing-cup'].steps[1].checkedSpots.includes('${id}')`);
+            }
+            await until(`document.querySelector('.game-chat-input').phaser.scene.children.list.filter(o=>o.getData('cupSearchSpot')&&o.visible).length===0`);
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.multiplayer.requestInventory('quest:claim',{chainId:'mia-missing-cup',stepId:'find-cup'})`);
+            await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.scene.start('Cafe')`);
+            await until(`document.querySelector('.game-chat-input')?.phaser.scene.sys.settings.key === 'Cafe' && document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.connected`);
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.multiplayer.requestInventory('quest:claim',{chainId:'mia-missing-cup',stepId:'return-cup'})`);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').quests['mia-missing-cup'].completed`),true);
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: production cup quest, resident handoffs, search markers, real movement/proximity and completion');
+            await send('Browser.close').catch(()=>{});return;
+        }
         if (process.argv.includes('--player-blink')) {
             const result=await evaluate(`(() => {
                 const s=document.querySelector('.game-chat-input').phaser.scene,before=s.events.listenerCount('prerender');

@@ -697,6 +697,14 @@ io.on('connection', (socket) => {
     }
 
     const questGround = new QuestGround(roomColliders, resolveMovement);
+    socket.on('quest:search', (request, reply) => {
+        if (typeof reply !== 'function') return;
+        try {
+            const result = inventories.searchQuestSpot(user, request?.spotId, players.get(socket.id), getCatalog());
+            pushInventory(user);
+            reply({ ok: true, ...result });
+        } catch (error) { reply({ ok: false, error: error.message }); }
+    });
     for (const action of ['quest:ground', 'quest:collect']) {
         socket.on(action, (request, reply) => {
             if (typeof reply !== 'function') return;
@@ -761,6 +769,14 @@ io.on('connection', (socket) => {
     broadcastPlayer(players.get(socket.id), 'playerJoined', socket);
     staffLog.record('join', user, room);
 
+    const idlePresence = require('./idle-presence.cjs').createIdlePresence(active => {
+        const player = players.get(socket.id);
+        if (!player) return;
+        player.afk = active;
+        broadcastPlayer(player);
+    });
+    socket.on('player:activity', () => idlePresence.activity());
+
     socket.on('admin:afk', (request, reply) => {
         if (typeof reply !== 'function') return;
         if (!accounts.authenticate(token)?.isAdmin || typeof request?.active !== 'boolean') {
@@ -768,8 +784,7 @@ io.on('connection', (socket) => {
         }
         const player = players.get(socket.id);
         if (!player) { reply({ ok: false, error: '????? ???? ????? ????.' }); return; }
-        player.afk = request.active;
-        broadcastPlayer(player);
+        idlePresence.manual(request.active);
         reply({ ok: true, active: player.afk });
     });
 
@@ -940,6 +955,7 @@ io.on('connection', (socket) => {
     });
 
     const backgroundTimer = setInterval(() => {
+        idlePresence.tick();
         if (background?.target) advanceBackground();
     }, 50);
 

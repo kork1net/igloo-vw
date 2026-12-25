@@ -265,6 +265,20 @@ export default class Multiplayer {
             })
         });
 
+        // DOM listeners also cover HTML windows and minigames above the canvas.
+        this.lastActivitySent = -Infinity;
+        this.onActivity = () => {
+            if (!this.socket?.connected || document.hidden) return;
+            const now = performance.now();
+            if (!this.scene.player?.afk && now - this.lastActivitySent < 1000) return;
+            this.lastActivitySent = now;
+            this.socket.emit('player:activity');
+        };
+        this.activityEvents = ['pointermove', 'pointerdown', 'keydown', 'input', 'wheel'];
+        for (const event of this.activityEvents) {
+            document.addEventListener(event, this.onActivity, { capture: true, passive: true });
+        }
+
         this.socket.on('authRequired', () => this.leaveAccount());
         this.socket.on('accountReset', () => this.leaveAccount());
         this.socket.on('accessDenied', data => {
@@ -473,6 +487,7 @@ export default class Multiplayer {
     }
 
     disconnect() {
+        for (const event of this.activityEvents || []) document.removeEventListener(event, this.onActivity, true);
         document.removeEventListener('visibilitychange', this.onVisibilityChange);
         this.socket?.disconnect();
         this.socket = null;

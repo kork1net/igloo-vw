@@ -185,6 +185,7 @@ try {
         : name === './moderation.cjs' ? require('./helpers/moderation-memory.cjs')
         : ['./beta-whitelist.cjs', './staff-log.cjs', './coupons.cjs'].includes(name) ? require('./helpers/server-services-memory.cjs')
         : name === './client-ip.cjs' ? require('../server/client-ip.cjs')
+        : name === './idle-presence.cjs' ? require('../server/idle-presence.cjs')
         : name === '../shared/collision.js' ? require('../shared/collision.js')
         : name === '../shared/square.json' ? require('../shared/square.json')
         : name === './snow-game.cjs' ? require('../server/snow-game.cjs')

@@ -2,6 +2,7 @@ const chains = require('../shared/resident-quests.json');
 const legacySteps = require('../shared/resident-quest-legacy-steps.json');
 const { rankForPoints } = require('./ranks.cjs');
 const residentRooms = { leo: 'Game', rani: 'Shop', mia: 'Cafe' };
+const cupSearch = require('../shared/cup-search.json');
 
 function claimedIds(saved, chain) {
     const known = chain.steps.map(step => step.id);
@@ -34,7 +35,11 @@ function views(profile, user) {
             steps: chain.steps.map((step, i) => {
                 const value = step.rule === 'talk' ? 1 : step.rule === 'purchaseNew' && user.isAdmin
                     ? step.target : saved.progress?.[step.id] || 0;
-                return { ...step, ready: Boolean(saved.started && i === index && value >= step.target),
+                return { ...step,
+                    ...(step.rule === 'search' ? { checkedSpots: saved.search?.checked || [],
+                        completion: step.completion.replace('{location}', value >= step.target
+                            ? cupSearch.spots[saved.search?.target]?.label || 'בפינה ששכחתי' : 'שם') } : {}),
+                    ready: Boolean(saved.started && i === index && value >= step.target),
                     status: i < index ? 'claimed' : saved.started && i === index ? 'active' : 'locked',
                     progressText: step.rule === 'talk' ? 'דברו עם התושב כדי להמשיך.' : `${Math.min(value, step.target)} / ${step.target}` };
             }) }];

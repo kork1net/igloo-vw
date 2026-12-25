@@ -12,6 +12,8 @@ const { rankForPoints } = require('./ranks.cjs');
 const rooms = require('../shared/rooms.json');
 const { chain, questView, activeQuestStep } = require('./quests.cjs');
 const residentQuests = require('./resident-quests.cjs');
+const cupSearch = require('../shared/cup-search.json');
+const { randomInt } = require('node:crypto');
 
 class InventoryError extends Error {}
 
@@ -264,10 +266,35 @@ class Inventories {
                 rankingPoints: (profile.rankingPoints || 0) + step.rankingPoints,
                 ...(step.itemReward && !user.isAdmin ? this.addItem(profile, step.itemReward) : {}),
                 quests: { ...profile.quests, [chainId]: { ...profile.quests[chainId], claimed: view.claimedSteps + 1,
+                    ...(definition.steps[view.claimedSteps + 1]?.rule === 'search' ? {
+                        search: { target: randomInt(cupSearch.spots.length), checked: [] }
+                    } : {}),
                     claimedIds: [...view.claimedIds, step.id] } },
                 revision: (profile.revision || 0) + 1 });
         }
         return this.snapshot(user, catalog);
+    }
+
+    searchQuestSpot(user, spotId, player, catalog) {
+        const profile = this.load(user);
+        const definition = residentQuests.chains.find(entry => entry.id === cupSearch.chainId);
+        const step = definition && residentQuests.currentStage(profile, definition);
+        const saved = profile.quests?.[cupSearch.chainId];
+        const spot = cupSearch.spots.find(entry => entry.id === spotId);
+        if (!step || step.id !== cupSearch.stepId || !saved.search || !spot
+            || player?.room !== cupSearch.room || player.minigame
+            || Math.hypot(player.x - spot.x, player.y - spot.y) > 38) {
+            throw new InventoryError('התקרבו לנקודת חיפוש פעילה בחנות.');
+        }
+        if (saved.progress?.[step.id] >= step.target || saved.search.checked.includes(spotId)) {
+            throw new InventoryError('כבר בדקתם את המקום הזה.');
+        }
+        const found = cupSearch.spots[saved.search.target].id === spotId;
+        this.persist(user, { ...profile, quests: { ...profile.quests, [cupSearch.chainId]: {
+            ...saved, search: { ...saved.search, checked: [...saved.search.checked, spotId] },
+            progress: { ...saved.progress, [step.id]: found ? 1 : 0 }
+        } }, revision: (profile.revision || 0) + 1 });
+        return { inventory: this.snapshot(user, catalog), found };
     }
 
     questStages(user) {
