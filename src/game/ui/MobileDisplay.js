@@ -7,7 +7,6 @@ export function isPhone() {
             && Math.min(screen.width, screen.height) <= 600);
 }
 
-// The website is not playable on phones yet; the experimental installed app is.
 export const isPhoneBrowser = () => isPhone() && !isNativeApp();
 
 // Ratios work for both the world canvas and HTML minigame canvases.
@@ -65,7 +64,7 @@ export function fitMobileWindow(scene, panel, overlay) {
 }
 
 export function anchorMobileHud(scene, objects, { x, y, right = false, bottom = false, offsetY = 0 }) {
-    if (!isNativeApp()) return;
+    if (!isPhone()) return;
     // Containers draw in insertion order, ignoring each child's scene depth.
     // Preserve the original layer order when anchoring text and its background.
     const group = scene.add.container(0, 0, [...objects].sort((a, b) => a.depth - b.depth))

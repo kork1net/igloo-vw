@@ -92,9 +92,9 @@ export function closeWindow(scene, panel, animate = true) {
 }
 
 export function openHtmlWindow(overlay) {
-    // Native dialogs use real screen pixels, outside the scaled/cropped map.
+    // Phone dialogs use real screen pixels, outside the scaled/cropped map.
     // Otherwise viewport-based minigame sizes are scaled down a second time.
-    if (document.body.classList.contains('native-app') && document.body.classList.contains('mobile-world')) {
+    if (document.body.classList.contains('phone-site') && document.body.classList.contains('mobile-world')) {
         document.body.append(overlay);
         if (!isolatedWindows.has(overlay)) enableTouchButtons(overlay);
     }

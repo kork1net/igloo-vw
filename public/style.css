@@ -1051,7 +1051,6 @@ body:has(#game-container:fullscreen) > .world-site-navigation { display: none; }
     background: none;
     filter: brightness(1.04);
 }
-.resident-dialogue .quest-entry.is-ready,
 .resident-dialogue .quest-entry.is-complete {
     position: relative;
     border: 4px solid transparent;
@@ -1062,8 +1061,8 @@ body:has(#game-container:fullscreen) > .world-site-navigation { display: none; }
 .quest-entry.is-ready .quest-progress {
     display: inline-block;
     padding: 6px 10px;
-    background: #c8e9b9;
-    color: #245334;
+    background: #ffffff;
+    color: #17324d;
     font-size: 15px;
     font-weight: 700;
     line-height: 1.6;
@@ -1505,7 +1504,7 @@ body:has(#game-container:fullscreen) > .world-site-navigation { display: none; }
 .phone-site.mobile-world #app { height: 100dvh; overflow: hidden; }
 .phone-site.mobile-world #game-container { overflow: visible; }
 .phone-site.mobile-world #game-container canvas { touch-action: none; }
-.native-app.mobile-world .game-screen-frame { display: none; }
+.phone-site.mobile-world .game-screen-frame { display: none; }
 .phone-site.mobile-world .resident-screen { width: 100%; height: 100%; }
 .phone-site.mobile-world .resident-dialogue { max-height: 100%; }
 .phone-site.mobile-world .world-site-navigation { z-index: 16; }
@@ -1575,89 +1574,89 @@ body:has(#game-container:fullscreen) > .world-site-navigation { display: none; }
 .mobile-play-updates .mobile-play-social a { width: 42px; height: 42px; }
 .account-panel[data-mode="mobile"] > .site-social-links { display: none; }
 .phone-site .account-screen:has(.mobile-navigation-open) .site-page-content { padding-top: 96px; }
-.native-app.mobile-world .mobile-navigation-drawer {
+.phone-site.mobile-world .mobile-navigation-drawer {
     left: calc(var(--mobile-view-left, 0px) - var(--mobile-view-inset, 0px));
     top: calc(var(--mobile-view-top, 0px) - var(--mobile-view-inset, 0px));
     width: calc(var(--mobile-view-width, 1280px) + var(--mobile-view-inset, 0px) * 2);
 }
 
 /* Installed phone app: dialogs occupy screen pixels, independently of map zoom. */
-.native-app.mobile-world > .resident-screen {
+.phone-site.mobile-world > .resident-screen {
     position: fixed; inset: 0; width: 100%; height: 100%;
     padding: 14px 22px; touch-action: pan-y;
 }
-.native-app.mobile-world > .resident-screen > .resident-dialogue {
+.phone-site.mobile-world > .resident-screen > .resident-dialogue {
     width: 960px; max-width: 100%; max-height: 100%; padding: 16px 20px;
 }
-.native-app.mobile-world > .resident-screen .resident-close {
+.phone-site.mobile-world > .resident-screen .resident-close {
     width: 48px; top: -10px; left: -14px;
 }
-.native-app.mobile-world > .resident-screen .resident-content {
+.phone-site.mobile-world > .resident-screen .resident-content {
     grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 0;
 }
-.native-app.mobile-world > .resident-screen .resident-portrait { height: 108px; margin-bottom: 8px; }
-.native-app.mobile-world > .resident-screen .resident-greeting { font-size: 16px; margin-bottom: 8px; }
-.native-app.mobile-world > .resident-screen .resident-quests { padding: 12px; }
-.native-app.mobile-world > .resident-screen .resident-quest-list { max-height: none; }
-.native-app.mobile-world > .resident-screen .window-content { overscroll-behavior: contain; }
-.native-app.mobile-world > .resident-screen button { touch-action: manipulation; }
-.native-app.mobile-world > .resident-screen button > * { pointer-events: none; }
+.phone-site.mobile-world > .resident-screen .resident-portrait { height: 108px; margin-bottom: 8px; }
+.phone-site.mobile-world > .resident-screen .resident-greeting { font-size: 16px; margin-bottom: 8px; }
+.phone-site.mobile-world > .resident-screen .resident-quests { padding: 12px; }
+.phone-site.mobile-world > .resident-screen .resident-quest-list { max-height: none; }
+.phone-site.mobile-world > .resident-screen .window-content { overscroll-behavior: contain; }
+.phone-site.mobile-world > .resident-screen button { touch-action: manipulation; }
+.phone-site.mobile-world > .resident-screen button > * { pointer-events: none; }
 @media (hover: none) {
-    .native-app.mobile-world > .resident-screen button:hover { scale: 1; }
+    .phone-site.mobile-world > .resident-screen button:hover { scale: 1; }
 }
 
-.native-app.mobile-world > .snow-catch-screen > .snow-catch-dialogue {
+.phone-site.mobile-world > .snow-catch-screen > .snow-catch-dialogue {
     width: calc((100dvh - 60px) * 1.52 + 24px); padding: 10px;
 }
-.native-app.mobile-world > .snow-catch-screen .snow-stage { width: 100%; }
-.native-app.mobile-world > .snow-catch-screen .snow-catch-canvas {
+.phone-site.mobile-world > .snow-catch-screen .snow-stage { width: 100%; }
+.phone-site.mobile-world > .snow-catch-screen .snow-catch-canvas {
     display: block; width: 100%; height: auto; aspect-ratio: 760 / 500;
     touch-action: none; image-rendering: pixelated; outline: none;
 }
-.native-app.mobile-world > .snow-catch-screen .window-content { overflow: visible; }
-.native-app.mobile-world > .snow-catch-screen .snow-message { padding: 6px; }
-.native-app.mobile-world > .snow-catch-screen .snow-message-card { padding: 10px 14px; }
-.native-app.mobile-world > .snow-catch-screen .snow-rule-icon { width: 36px; height: 36px; background-size: 108px 36px; }
-.native-app.mobile-world > .snow-catch-screen .snow-rule-gold { background-position: -36px 0; }
-.native-app.mobile-world > .snow-catch-screen .snow-rule-ice { background-position: -72px 0; }
-.native-app.mobile-world > .snow-catch-screen .snow-help { margin: 6px 0; }
-.native-app.mobile-world > .snow-catch-screen .snow-start img { width: 132px; }
+.phone-site.mobile-world > .snow-catch-screen .window-content { overflow: visible; }
+.phone-site.mobile-world > .snow-catch-screen .snow-message { padding: 6px; }
+.phone-site.mobile-world > .snow-catch-screen .snow-message-card { padding: 10px 14px; }
+.phone-site.mobile-world > .snow-catch-screen .snow-rule-icon { width: 36px; height: 36px; background-size: 108px 36px; }
+.phone-site.mobile-world > .snow-catch-screen .snow-rule-gold { background-position: -36px 0; }
+.phone-site.mobile-world > .snow-catch-screen .snow-rule-ice { background-position: -72px 0; }
+.phone-site.mobile-world > .snow-catch-screen .snow-help { margin: 6px 0; }
+.phone-site.mobile-world > .snow-catch-screen .snow-start img { width: 132px; }
 
-.native-app.mobile-world > .coffee-game-screen > .coffee-game-dialogue {
+.phone-site.mobile-world > .coffee-game-screen > .coffee-game-dialogue {
     width: 100%; height: 100%; padding: 8px;
 }
-.native-app.mobile-world > .coffee-game-screen .window-content { height: 100%; overflow: hidden; }
-.native-app.mobile-world > .coffee-game-screen .coffee-stage {
+.phone-site.mobile-world > .coffee-game-screen .window-content { height: 100%; overflow: hidden; }
+.phone-site.mobile-world > .coffee-game-screen .coffee-stage {
     width: 100%; height: 100%; aspect-ratio: auto; touch-action: manipulation;
 }
-.native-app.mobile-world > .coffee-game-screen .coffee-board {
+.phone-site.mobile-world > .coffee-game-screen .coffee-board {
     grid-template-areas: 'hud tickets' 'counter tickets' 'ingredients tickets';
     grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
     grid-template-rows: 38px minmax(0, 1fr) 104px;
     padding: 10px; gap: 6px 14px;
 }
-.native-app.mobile-world > .coffee-game-screen .coffee-tickets {
+.phone-site.mobile-world > .coffee-game-screen .coffee-tickets {
     grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr));
     gap: 10px; margin: 6px 0 0;
 }
-.native-app.mobile-world > .coffee-game-screen .coffee-prompt { display: none; }
-.native-app.mobile-world > .coffee-game-screen .coffee-metric { min-width: 0; height: 36px; padding: 2px 6px; gap: 5px; }
-.native-app.mobile-world > .coffee-game-screen .coffee-metric-caption { font-size: 13px; }
-.native-app.mobile-world > .coffee-game-screen .coffee-metric canvas { height: 24px; max-width: 90px; }
-.native-app.mobile-world > .coffee-game-screen .coffee-counter { align-self: center; padding-bottom: 36px; margin-bottom: 0; }
-.native-app.mobile-world > .coffee-game-screen .coffee-counter > .coffee-cup { width: 136px; max-width: 65%; }
-.native-app.mobile-world > .coffee-game-screen .coffee-steam { height: 38px; }
-.native-app.mobile-world > .coffee-game-screen .coffee-ingredients { gap: 6px; height: 100%; }
-.native-app.mobile-world > .coffee-game-screen .coffee-ingredients button {
+.phone-site.mobile-world > .coffee-game-screen .coffee-prompt { display: none; }
+.phone-site.mobile-world > .coffee-game-screen .coffee-metric { min-width: 0; height: 36px; padding: 2px 6px; gap: 5px; }
+.phone-site.mobile-world > .coffee-game-screen .coffee-metric-caption { font-size: 13px; }
+.phone-site.mobile-world > .coffee-game-screen .coffee-metric canvas { height: 24px; max-width: 90px; }
+.phone-site.mobile-world > .coffee-game-screen .coffee-counter { align-self: center; padding-bottom: 36px; margin-bottom: 0; }
+.phone-site.mobile-world > .coffee-game-screen .coffee-counter > .coffee-cup { width: 136px; max-width: 65%; }
+.phone-site.mobile-world > .coffee-game-screen .coffee-steam { height: 38px; }
+.phone-site.mobile-world > .coffee-game-screen .coffee-ingredients { gap: 6px; height: 100%; }
+.phone-site.mobile-world > .coffee-game-screen .coffee-ingredients button {
     min-height: 44px; font-size: 16px; padding: 2px 6px; gap: 6px; touch-action: manipulation;
 }
-.native-app.mobile-world > .coffee-game-screen .coffee-ingredient-icon { width: 38px; height: 38px; }
-.native-app.mobile-world > .coffee-game-screen .coffee-ticket { padding: 4px; border-width: 6px; }
-.native-app.mobile-world > .coffee-game-screen .coffee-ticket > strong { font-size: 12px; }
-.native-app.mobile-world > .coffee-game-screen .coffee-ticket .coffee-ticket-cup { width: 52px; margin: 2px auto; }
-.native-app.mobile-world > .coffee-game-screen .coffee-ticket-recipe { font-size: 12px; line-height: 1.25; gap: 0 4px; }
-.native-app.mobile-world > .coffee-game-screen .coffee-ticket-time { height: 6px; margin-top: 3px; }
-.native-app.mobile-world > .coffee-game-screen .coffee-message-card { padding: 10px 16px; }
-.native-app.mobile-world > .coffee-game-screen .coffee-message-card h3 { margin: 0 0 8px; font-size: 22px; }
-.native-app.mobile-world > .coffee-game-screen .coffee-intro p { margin: 6px 0; font-size: 15px; line-height: 1.5; }
-.native-app.mobile-world > .coffee-game-screen .coffee-play img { width: 132px; }
+.phone-site.mobile-world > .coffee-game-screen .coffee-ingredient-icon { width: 38px; height: 38px; }
+.phone-site.mobile-world > .coffee-game-screen .coffee-ticket { padding: 4px; border-width: 6px; }
+.phone-site.mobile-world > .coffee-game-screen .coffee-ticket > strong { font-size: 12px; }
+.phone-site.mobile-world > .coffee-game-screen .coffee-ticket .coffee-ticket-cup { width: 52px; margin: 2px auto; }
+.phone-site.mobile-world > .coffee-game-screen .coffee-ticket-recipe { font-size: 12px; line-height: 1.25; gap: 0 4px; }
+.phone-site.mobile-world > .coffee-game-screen .coffee-ticket-time { height: 6px; margin-top: 3px; }
+.phone-site.mobile-world > .coffee-game-screen .coffee-message-card { padding: 10px 16px; }
+.phone-site.mobile-world > .coffee-game-screen .coffee-message-card h3 { margin: 0 0 8px; font-size: 22px; }
+.phone-site.mobile-world > .coffee-game-screen .coffee-intro p { margin: 6px 0; font-size: 15px; line-height: 1.5; }
+.phone-site.mobile-world > .coffee-game-screen .coffee-play img { width: 132px; }

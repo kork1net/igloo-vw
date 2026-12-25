@@ -4,9 +4,10 @@ const { Accounts } = require('../server/accounts.cjs');
 
 (async () => {
     const accounts = Object.create(Accounts.prototype);
-    for (const username of ['Abc', 'Abcdefghijklm', '6666666666666', '1234', 'aaaa', 'aAaA', 'אאאא', 'bad-name', '用户名称', 'Fuck123', 'Fuuuck', 'Sh1t123', 'מניאק123', 'NiceBitch', 'חרא123']) {
+    for (const username of ['Abc', 'Abcdefghijklm', '6666666666666', '1234', 'aaaa', 'aAaA', 'אאאא', 'bad-name', '用户名称', 'Fuck123', 'Fuuuck', 'Sh1t123', 'מניאק123', 'NiceBitch', 'חרא123', 'הומו', 'הומו123', 'הווומוו', 'Homo123', 'h0mo', 'Faggot12']) {
         assert.ok(registrationNameError(username), username);
         await assert.rejects(accounts.register({ birthDate: '2000-01-01', username, password: 'test-password' }));
+        assert.throws(() => accounts.checkName({ username }));
     }
     for (const username of ['Koko', 'אבגד', 'Abcdefghijkl', 'Player123', 'a111', 'Assaf', 'קוזין', 'Shira']) {
         assert.equal(registrationNameError(username), '', username);

@@ -1,5 +1,3 @@
-import { isNativeApp } from '../platform';
-
 export function createSiteNavigation(onNavigate) {
     const navigation = document.createElement('nav');
     navigation.className = 'site-navigation'; navigation.dir = 'rtl';
@@ -37,7 +35,7 @@ export function createSiteNavigation(onNavigate) {
         navigation.addEventListener('click', event => {
             if (event.target.closest('[data-view]')) setExpanded(false);
         });
-        navigation.append(toggle); setExpanded(!isNativeApp());
+        navigation.append(toggle); setExpanded(!document.body.classList.contains('mobile-world'));
         const drawer = document.createElement('div');
         drawer.className = 'mobile-navigation-drawer';
         drawer.append(navigation);

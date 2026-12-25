@@ -108,9 +108,9 @@ const peers = [];
         await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
         await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     }
-    if (process.argv.includes('--native-preview')) {
+    if (process.argv.includes('--native-preview') || process.argv.includes('--phone-browser')) {
         // Simulate only Capacitor's platform marker, not actual iOS execution.
-        await send('Page.addScriptToEvaluateOnNewDocument', { source: "window.CapacitorCustomPlatform={name:'ios'};" });
+        if (process.argv.includes('--native-preview')) await send('Page.addScriptToEvaluateOnNewDocument', { source: "window.CapacitorCustomPlatform={name:'ios'};" });
         await send('Page.addScriptToEvaluateOnNewDocument', { source: `
             const nativeTestFetch=window.fetch.bind(window);
             window.fetch=(resource,options)=>{
@@ -119,50 +119,32 @@ const peers = [];
                 return nativeTestFetch(resource,options);
             };` });
         await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_6 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148' });
-        await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
+        await send('Emulation.setDeviceMetricsOverride', { width: process.argv.includes('--phone-browser') ? 390 : 844, height: process.argv.includes('--phone-browser') ? 844 : 390, deviceScaleFactor: 2, mobile: true });
         await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     }
     await send('Page.navigate', { url: origin });
     await until('!!document.querySelector(".account-panel")');
     if (process.argv.includes('--mobile-display')) {
-        assert.equal(await evaluate('document.body.classList.contains("phone-site")'), true);
-        assert.equal(await evaluate('document.body.classList.contains("mobile-world")'), false);
-        assert.match(await evaluate('document.querySelector("meta[name=viewport]").content'), /user-scalable=no/);
-        assert.equal(await evaluate('document.querySelector(".mobile-navigation-toggle").getAttribute("aria-expanded")'), 'true');
-        await evaluate('document.querySelector(".mobile-navigation-toggle").click()');
-        assert.equal(await evaluate('document.querySelector(".mobile-navigation-toggle").getAttribute("aria-expanded")'), 'false');
-        await evaluate('document.querySelector(".mobile-navigation-toggle").click()');
-        assert.equal(await evaluate('document.querySelector(".mobile-navigation-toggle").getAttribute("aria-expanded")'), 'true');
-        assert.equal(await evaluate('document.querySelector("#game-container").style.transform'), '');
-        const clickView=async view=>{await evaluate(`document.querySelector('[data-view="${view}"]').click()`);
-            await until(`document.querySelector('.account-panel').dataset.mode==='${view==='play'?'mobile':view}'`);};
-        await clickView('play');
-        assert.equal(await evaluate('document.querySelector(".mobile-play-coming").hidden'),false);
-        await clickView('blog'); assert.equal(await evaluate('document.querySelector(".site-blog").hidden'),false);
-        await clickView('shop'); assert.equal(await evaluate('document.querySelector(".main-menu-shop").hidden'),false);
-        await clickView('play');
-        assert.equal(await evaluate('!!document.querySelector("[data-mobile-auth=login], .account-tabs [data-mode=login]")'),false);
-        const socialLinks=await evaluate('[...document.querySelectorAll(".mobile-play-social a")].map(a=>({href:a.href,target:a.target}))');
-        assert.equal(socialLinks.length,2);
-        assert.ok(socialLinks.some(a=>a.href.includes('youtube.com/channel/UCWXEeBFxbbOQM-_Rw0gKgfg')));
-        assert.ok(socialLinks.some(a=>a.href.includes('tiktok.com/@.iglooworld')));
-        assert.ok(socialLinks.every(a=>a.target==='_blank'));
-        assert.equal(await evaluate('!!document.querySelector("[data-mobile-auth], .account-tabs [data-mode]")'),false);
-        await evaluate(`(() => {const f=document.querySelector('.account-panel form');
-            f.elements.username.value='PhonePlayer';f.elements.password.value='phone-test-password';
-            f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
-            sessionStorage.setItem('vw.session','phone-saved-session');})()`);
-        await send('Page.reload'); await sleep(500);
-        await until('document.querySelector(".account-panel")?.dataset.mode === "mobile"');
-        assert.equal(await evaluate('sessionStorage.getItem("vw.session")'),'phone-saved-session','Do not resume saved phone sessions');
-        assert.equal(await evaluate('!!document.querySelector(".game-chat-input")'),false);
+        assert.equal(await evaluate('document.body.classList.contains("phone-site")'),true);
         assert.equal(await evaluate('document.body.classList.contains("mobile-world")'),false);
-        const phoneUsers=JSON.parse(fs.readFileSync(path.join(directory,'data','accounts.json'),'utf8')).users;
-        assert.equal(phoneUsers.some(user=>user.username==='PhonePlayer'),false);
-        await clickView('blog'); await clickView('shop'); await clickView('play');
+        assert.equal(await evaluate('document.querySelector(".account-panel").dataset.mode'),'login');
+        assert.equal(await evaluate('!!document.querySelector(".mobile-play-coming")'),false);
+        await evaluate('document.querySelector("[data-mode=register]").click()');
+        await until('document.querySelector(".account-panel").dataset.registrationStep === "1"');
+        assert.equal(await evaluate('!!document.querySelector(".mobile-landscape-notice")'),false);
+        await evaluate('document.querySelector(".registration-next").click()');
+        await until('document.querySelector(".account-panel").dataset.registrationStep === "2"');
+        await evaluate("(() => {const f=document.querySelector('.account-panel form'); f.elements.username.value='PhonePlayer';f.elements.password.value='phone-test-password';f.elements.confirm.value='phone-test-password';f.elements.birthDate.value='2000-01-01';document.querySelector('.registration-next').click();})()");
+        await until('document.querySelector(".account-panel").dataset.registrationStep === "3"');
+        await evaluate('document.querySelector(".account-panel form").requestSubmit()');
+        await until('!!document.querySelector(".game-chat-input")');
+        await until('document.body.classList.contains("mobile-world-needs-landscape")');
+        await send('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:2,mobile:true});
+        await until('document.body.classList.contains("mobile-world")&&!document.body.classList.contains("mobile-world-needs-landscape")');
+        assert.equal(await evaluate('document.body.classList.contains("native-app")'),false);
         assert.deepEqual(await evaluate('releaseErrors'),[]);
-        console.log('PASS: phone coming-soon/social links, no login/registration/resume, and working blog/shop navigation');
-        await send('Browser.close').catch(()=>{}); return;
+        console.log('PASS: phone browser portrait registration/login, landscape prompt and edge-to-edge game');
+        await send('Browser.close').catch(()=>{});return;
     }
     if (process.argv.includes('--account-management')) {
         await evaluate(`(() => {const f=document.querySelector('.account-panel form'); f.elements.username.value='ReleaseTest'; f.elements.password.value='release-test-password'; f.requestSubmit();})()`);
@@ -323,8 +305,14 @@ const peers = [];
             console.log('PASS: pixel-exact canopy, visible trunks/ground, aligned tree layers and cloud/player depth',trees);
             await send('Browser.close').catch(()=>{});return;
         }
-        if (process.argv.includes('--native-preview')) {
-            assert.equal(await evaluate('document.body.classList.contains("native-app")'),true);
+        if (process.argv.includes('--native-preview') || process.argv.includes('--phone-browser')) {
+            if (process.argv.includes('--phone-browser')) {
+                await until('document.body.classList.contains("mobile-world-needs-landscape")');
+                await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true });
+                await until('!document.body.classList.contains("mobile-world-needs-landscape")');
+                await sleep(300);
+            }
+            assert.equal(await evaluate('document.body.classList.contains("native-app")'),process.argv.includes('--native-preview'));
             assert.equal(await evaluate('document.body.classList.contains("mobile-world")'),true);
             assert.equal(await evaluate('!!document.querySelector(".mobile-play-coming")'),false);
             assert.equal(await evaluate('document.querySelector(".world-site-navigation .mobile-navigation-toggle").getAttribute("aria-expanded")'),'false');
@@ -492,11 +480,11 @@ const peers = [];
             await evaluate(`window.simulateNativeDeployment=true;window.dispatchEvent(new Event('focus'));`);
             await until('!!document.querySelector(".site-update-notice")');
             await until('!window.simulateNativeDeployment && !!document.querySelector(".game-chat-input")');
-            assert.equal(await evaluate('document.body.classList.contains("native-app")'),true);
+            assert.equal(await evaluate('document.body.classList.contains("native-app")'),process.argv.includes('--native-preview'));
             assert.equal(await evaluate('!!document.querySelector(".mobile-play-coming:not([hidden])")'),false);
             assert.equal(await evaluate('sessionStorage.getItem("vw.autoUpdateTarget")'),'native-hosted-deployment-test');
-            console.log('PASS: native corners, enlarged windows, full backdrops, touch-controlled snow, coffee order completion and phone game layouts');
-            console.log('PASS: hosted native client detects a deployment, reloads, retains login and preserves app-only UI');
+            console.log('PASS: phone corners, enlarged windows, full backdrops, touch-controlled snow, coffee order completion and phone game layouts');
+            console.log('PASS: hosted phone client detects a deployment, reloads, retains login and preserves phone UI');
             await send('Browser.close').catch(()=>{}); return;
         }
         const openEmailSettings = async () => {

@@ -1,13 +1,21 @@
 import { openQuestConversation } from './QuestConversation';
 const TEXT = { finished: '\u05d4\u05d5\u05e9\u05dc\u05dd' };
 
+function questPriority(chain) {
+    if (chain.completed) return 3;
+    if (!chain.started) return 2;
+    return chain.steps[chain.claimedSteps]?.ready ? 0 : 1;
+}
+
 export function renderResidentQuests(resident) {
     const overlay = resident.dialogue;
     if (!overlay || overlay.windowClosing) return;
     const list = overlay.querySelector('.resident-quest-list');
     const empty = overlay.querySelector('.resident-quests-empty');
     const quests = resident.scene.registry.get('inventory')?.quests || {};
-    const ids = Object.values(quests).filter(chain => chain.residentId === resident.id).map(chain => chain.id);
+    const ids = Object.values(quests).filter(chain => chain.residentId === resident.id)
+        .sort((a, b) => questPriority(a) - questPriority(b))
+        .map(chain => chain.id);
     list.replaceChildren();
     list.hidden = ids.length === 0;
     empty.hidden = ids.length > 0;

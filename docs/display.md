@@ -70,24 +70,39 @@ Check stack restoration with `node tests/modal-input.cjs`.
 
 ## Phones
 
-Phone gameplay, registration and login are temporarily unavailable. `MainMenu.js`
-uses `isPhone()` to show a styled coming-soon page on arrival and from Play.
-The page links to the game's TikTok and YouTube channels for updates. Login and
-registration tabs/actions are removed on phones, auth form submissions are ignored,
-and saved sessions do not resume. The blog and website shop remain available.
-Desktop registration, recovery, login and gameplay are unchanged. This is a product
-availability gate, not a server security boundary based on user-agent strings.
+Phone browsers and the installed app both support registration, login and saved
+sessions. Authentication stays upright in portrait; entering a room in portrait
+shows the landscape prompt. Once rotated, the world fills the visual viewport
+edge to edge using cover scaling. Only scenery is cropped, and the camera follows
+the player within room edges. Browser chrome reduces the available viewport;
+resize and visualViewport events refit the game as that available area changes.
 
-The experimental mobile world layout, crop/UI cameras, landscape prompt and
-keyboard composer are retained for future mobile work but are not mounted by
-normal phone entry. Desktop gameplay, sizing and F11 remain unchanged. Phone
-website navigation starts expanded on page load; its arrow tab hides/shows it.
+The app's phone adaptations also apply to browser gameplay: corner HUD anchors,
+larger chat/buttons, separate UI/world cameras, full-screen modal backdrops and
+screen-sized HTML dialogs/minigames with touch controls. The chat keyboard keeps
+the last unobstructed world geometry; tapping outside dismisses it. Phone page
+pinch zoom is disabled. Desktop gameplay, sizing and F11 remain unchanged.
+The site navigation starts expanded on the entry page and collapsed during
+gameplay; its arrow tab hides/shows it.
 
 Verification:
-- `node tests/production-browser.cjs --mobile-display`: Play coming-soon page,
-  no phone login/registration/resume, working social links and blog/shop
-  navigation, no account created from hidden forms and no runtime errors.
+- `node tests/production-browser.cjs --mobile-display`: portrait three-stage
+  registration, landscape prompt and browser gameplay without Capacitor.
+- `node tests/production-browser.cjs --account-management --phone-browser`:
+  phone browser login/profile completion, HUD, chat, modal sizes, both touch
+  minigames, multiple viewport sizes and automatic deployment refresh.
 - `node tests/production-browser.cjs --account-management`: desktop login,
   profile completion, settings and inventory/player management remain usable.
 - `node tests/mobile-display.cjs`: retained experimental mobile layout math.
 - `node tests/fullscreen.cjs`: desktop fullscreen behavior.
+
+### Local phone testing
+
+Connect the phone and development computer to the same local network. In two
+PowerShell terminals in the project directory, run `npm start` (game server, port
+3001) and `npm run dev-lan` (Vite, port 8080, LAN binding). Open
+`http://<computer-LAN-IPv4>:8080` in the phone browser, using the computer's IPv4
+from `ipconfig`, not localhost. The development client automatically connects to
+that same hostname on port 3001 unless `VITE_SERVER_URL` explicitly overrides it.
+If Windows prompts for Node network access, allow it on the private home network.
+Local testing uses local accounts and makes no deployment or production changes.
