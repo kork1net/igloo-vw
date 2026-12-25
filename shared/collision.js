@@ -13,11 +13,11 @@ export function getShopColliders(square) {
     const shop = square.shop;
     const left = square.width * shop.xRatio - shop.width * shop.scale / 2;
     const top = shop.y - shop.height * shop.scale * (1 - shop.depthRatio);
-    // Only the lower wall footprint is solid. Keep the doorway open.
-    return [[shop.wallLeft, shop.doorLeft], [shop.doorRight, shop.wallRight]]
-        .map(([start, end]) => ({ left: left + start * shop.scale,
-            right: left + end * shop.scale, top,
-            bottom: shop.y - (shop.height - (shop.floorY ?? shop.height)) * shop.scale }));
+    // The doorway is solid too. Entry happens by clicking the door and reaching
+    // its approach point outside the wall, never by walking through the artwork.
+    return [{ left: left + shop.wallLeft * shop.scale,
+        right: left + shop.wallRight * shop.scale, top,
+        bottom: shop.y - (shop.height - (shop.floorY ?? shop.height)) * shop.scale }];
 }
 
 export function getSquareColliders(square) {

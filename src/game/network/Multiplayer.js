@@ -15,6 +15,8 @@ import { receiveTradeState, closeTradeWindow } from '../ui/TradeWindow';
 import { receiveStaffAnnouncement, showNextStaffAnnouncement } from '../ui/StaffAnnouncement';
 import { isAllowedChatText, chatTextError } from '../../../shared/chat-text';
 import { queueRankUp, showNextRankUp } from '../ui/RankUp';
+import { raisePlayerName } from '../objects/PlayerNameLayer';
+import { createAfkEffect } from '../objects/AfkEffect';
 
 class RemotePlayer {
     constructor(scene, data) {
@@ -59,10 +61,11 @@ class RemotePlayer {
         this.moderatorBadge = createModeratorBadge(scene, this.container, this.isModerator, { showLabel: true });
         this.minigameBadge = createMinigameBadge(scene, this.container).setVisible(Boolean(data.minigame) && !data.trading);
         this.tradeBadge = createTradeBadge(scene, this.container).setVisible(data.trading === true);
-        this.afkBadge = createMinigameBadge(scene, this.container, 'afk-symbol').setVisible(data.afk === true);
+        this.afkBadge = createAfkEffect(scene, this.container).setVisible(data.afk === true);
         this.clothing = new ClothingLayers(scene, this.container, 0, 24, 1, this.body, this.gender);
         this.clothing.setEquipment(this.equipped);
         this.container.setDepth(10);
+        raisePlayerName(scene, this.container, this.nameText);
         this.body.setInteractive({ useHandCursor: true, pixelPerfect: true, alphaTolerance: 1 });
         this.body.on('pointerdown', (pointer, localX, localY, event) => {
             event.stopPropagation();

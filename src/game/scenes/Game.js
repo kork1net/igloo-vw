@@ -8,6 +8,7 @@ import { BaseRoom } from '../rooms/BaseRoom';
 import { residents } from '../residents/residents';
 import { Resident } from '../objects/Resident';
 import { setWorldDepth } from '../objects/WorldDepth';
+import { createSquareTrees } from '../objects/SquareTrees';
 
 export class Game extends BaseRoom {
     constructor() {
@@ -17,6 +18,8 @@ export class Game extends BaseRoom {
     preload() {
         super.preload();
         this.load.image('igloo-square', 'assets/enviroment/igloo-square.png');
+        this.load.image('square-distant-igloo', 'assets/enviroment/hiddenIgloo.png');
+        this.load.image('square-background-trees', 'assets/enviroment/treesSquare.png');
         this.load.image('square-fountain', 'assets/enviroment/fountaint.png');
         this.load.image('snow-game-snowman', 'assets/enviroment/snowman.png');
         this.load.image('shop-building', 'assets/enviroment/shop-building1.png');
@@ -56,6 +59,10 @@ export class Game extends BaseRoom {
 
         this.add.image(width / 2, height / 2, 'igloo-square')
             .setDisplaySize(width, height).setDepth(-1);
+        // Cool atmospheric haze suggests distance.
+        this.distantIgloo = this.add.image(width / 2, height / 2, 'square-distant-igloo')
+            .setDisplaySize(width, height).setTint(0xe8f4ff).setAlpha(0.9).setDepth(-0.9);
+        this.squareTrees = createSquareTrees(this, width / 2 - 8, height / 2 - 36, width, height);
         this.clouds = createClouds(this);
         this.createSnow();
 
@@ -79,6 +86,8 @@ export class Game extends BaseRoom {
         setWorldDepth(this.cafeBuilding, this.cafeDepthLine, height);
         setWorldDepth(this.cafeEntrance, this.cafeDepthLine, height);
         this.cafeDoorOutline = addHoverOutline(this, this.cafeEntrance);
+        // Foliage stays above characters standing under it, below both buildings.
+        this.squareTrees.canopy.setDepth(Math.min(this.shopBuilding.depth, this.cafeBuilding.depth) - 0.001);
         // Prioritize clicks on visible door pixels over avatars without raising the artwork.
         const cafeDoor = this.cafeEntrance;
         this.cafeEntranceHitArea = this.add.zone(cafeDoor.x, cafeDoor.y, cafeDoor.width, cafeDoor.height)

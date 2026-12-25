@@ -39,6 +39,19 @@ it starts an isolated multiplayer server and does not modify player accounts.
 
 ## Window input
 
+Player usernames use a separate world layer (depth 85), above scenery and weather
+but below controls/windows. Local and remote labels follow their avatar positions
+and visibility/alpha, including VANISH; destroying the avatar removes its label
+and follow listener. They do not intercept pointer input.
+
+`PlayerBlink.js` adds short, independently timed eye blinks (140ms every 3-6s)
+through `ClothingLayers`, for local/remote characters and live Phaser previews.
+It caches transparent eye-patch sheets from the supplied 5x7 eye pixels, follows
+the current body direction/walk frame/flip/tint, and leaves body texture keys
+unchanged so clothing animation still matches. Patches stay below hair/glasses;
+female eyelashes hide briefly during closure. The listener is removed with its
+sprite. Verify with `node tests/production-browser.cjs --account-management --player-blink`.
+
 `openHtmlWindow` isolates pointer, compatibility mouse/touch, wheel and keyboard
 events inside HTML game windows, including their closing animation. Native form
 controls retain their normal behavior. Nonmodal trade requests only intercept

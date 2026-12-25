@@ -6,6 +6,8 @@ import { createModeratorBadge } from './ModeratorBadge';
 import { adminStyle, stylePlayerName } from '../ui/AdminStyle';
 import { createMinigameBadge, createTradeBadge } from './MinigameBadge';
 import { resolveMovement } from '../../../shared/collision';
+import { raisePlayerName } from './PlayerNameLayer';
+import { createAfkEffect } from './AfkEffect';
 
 // Keep movement math stable if another script replaces the global function.
 // The server independently enforces travel speed; this is only client stability.
@@ -67,8 +69,9 @@ export class Player {
             scene.registry.get('auth')?.user?.isModerator, { showLabel: true });
         this.minigameBadge = createMinigameBadge(scene, this.container);
         this.tradeBadge = createTradeBadge(scene, this.container);
-        this.afkBadge = createMinigameBadge(scene, this.container, 'afk-symbol');
+        this.afkBadge = createAfkEffect(scene, this.container);
         this.container.setDepth(10);
+        raisePlayerName(scene, this.container, name);
 
         // Keep the shared input-reset interface; world movement is mouse-only.
         this.cursors = {};

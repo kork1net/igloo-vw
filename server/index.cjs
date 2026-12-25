@@ -263,6 +263,13 @@ io.on('connection', (socket) => {
         if (!staff(actor)) throw Error('הפעולה זמינה לצוות בלבד.');
         return { usernames: accounts.recentRegistrations() };
     }));
+    socket.on('admin:onlinePlayers', staffRequest(actor => {
+        if (!actor?.isAdmin) throw Error('הפעולה זמינה למנהלים בלבד.');
+        const online = new Map([...players.values()].map(player => [player.userId, {
+            username: player.username, room: player.room, vanished: player.vanished === true
+        }]));
+        return { players: [...online.values()].sort((a, b) => a.username.localeCompare(b.username, 'he')) };
+    }));
     socket.on('staff:resolve', staffRequest((actor, request) => {
         moderation.resolve(actor, request?.id); notifyStaff(); return {};
     }));

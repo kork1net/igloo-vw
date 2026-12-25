@@ -62,6 +62,12 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     const action = { username: 'TargetTest', action: 'mute', minutes: 5, reason: 'flood' };
     assert.equal((await request(reporter, 'staff:inbox', {})).ok, false);
     assert.equal((await request(reporter, 'staff:recentRegistrations', {})).ok, false);
+    assert.equal((await request(reporter, 'admin:onlinePlayers', {})).ok, false);
+    const online = await request(admin, 'admin:onlinePlayers', {});
+    assert.equal(online.ok, true);
+    assert.deepEqual(online.players.map(player => player.username).sort(), ['Koko','ModTest','ReporterTest','TargetTest']);
+    assert.equal(online.players.find(player => player.username === 'Koko').vanished, true);
+    for (const player of online.players) assert.deepEqual(Object.keys(player).sort(), ['room','username','vanished']);
     assert.deepEqual(await request(admin, 'staff:recentRegistrations', {}), {
         ok: true, usernames: ['TargetTest', 'ReporterTest', 'ModTest', 'Koko']
     });
@@ -89,6 +95,12 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     mod = client({ token: modAuth.token, room: 'Game' });
     const modPlayers = await event(mod, 'currentPlayers');
     assert.equal(modPlayers[mod.id].isModerator, true);
+    assert.equal((await request(mod, 'admin:onlinePlayers', {})).ok, false, 'Moderators cannot query the online list');
+    const visitorAuth = await register('VisitorTest');
+    const visitor = client({ token: visitorAuth.token, room: 'Cafe' }); await event(visitor, 'currentPlayers');
+    assert.equal((await request(admin, 'admin:onlinePlayers', {})).players.find(player => player.username === 'VisitorTest').room, 'Cafe');
+    visitor.disconnect(); await sleep(100);
+    assert.equal((await request(admin, 'admin:onlinePlayers', {})).players.some(player => player.username === 'VisitorTest'), false);
     for (const [name, data] of [
         ['admin:grant', { id: 'forged-grant', username: 'ModTest', kind: 'currency', amount: 10 }],
         ['admin:items', {}], ['admin:vanish', { active: true }],

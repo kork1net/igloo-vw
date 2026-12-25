@@ -53,7 +53,7 @@ export function createClouds(scene) {
         { x: width * 0.48, y: 1, speed: 5 },
         { x: width * 0.84, y: -4, speed: 9 }
     ].map(({ x, y, speed }, index) => scene.add.image(x, y, cloudTexture(scene, profiles[index], index))
-        .setOrigin(0.5, 0).setAlpha(0.92).setDepth(0).setData('driftSpeed', speed));
+        .setOrigin(0.5, 0).setAlpha(0.92).setDepth(-0.75).setData('driftSpeed', speed));
 
     const drift = (time, delta) => {
         for (const cloud of clouds) {

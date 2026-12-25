@@ -133,13 +133,14 @@ for (const room of ['Shop', 'Cafe']) {
 }
 const walls = require('../shared/collision.js').getShopColliders(require('../shared/square.json'));
 const wallX = (walls[0].left + walls[0].right) / 2;
-const doorX = (walls[0].right + walls[1].left) / 2;
-for (const [x, blocked] of [[wallX, true], [doorX, false]]) {
+const layout = require('../shared/square.json');
+const doorX = layout.width * layout.shop.xRatio - layout.shop.width * layout.shop.scale / 2
+    + (layout.shop.doorLeft + layout.shop.doorRight) / 2 * layout.shop.scale;
+for (const x of [wallX, doorX]) {
     start('Game', x, 430);
     handlers.playerBackground({ hidden: true, state: { ...state, x, y: 430, isRunning: true }, target: { x, y: 240 } });
     now += 1000; tick();
-    if (blocked) assert.ok(lastState().y >= 360 && lastState().y < 430);
-    else assert.ok(Math.abs(lastState().y - 240) < 0.001);
+    assert.ok(lastState().y >= 360 && lastState().y < 430);
     handlers.disconnect();
 }
 start('Game', 1145, 200);

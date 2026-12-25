@@ -173,6 +173,127 @@ const peers = [];
         await until('document.querySelector(".profile-completion-dialog .recovery-status").textContent.includes("מגיל 5")');
         await evaluate(`(() => {const f=document.querySelector('.profile-completion-dialog form'); f.elements.birthDate.value='2000-01-01'; f.elements.email.value=''; f.requestSubmit();})()`);
         await until('!!document.querySelector(".game-chat-input")?.phaser.scene.staffButton'); await sleep(550);
+        if (process.argv.includes('--player-blink')) {
+            const result=await evaluate(`(() => {
+                const s=document.querySelector('.game-chat-input').phaser.scene,before=s.events.listenerCount('prerender');
+                s.multiplayer.addRemotePlayer('blink-test',{username:'BlinkTest',gender:'female',x:650,y:470,equipped:{bodyColor:'body-color/blue'}});
+                const p=s.multiplayer.remotePlayers.get('blink-test'),originalTime=s.time.now;
+                s.time.now=originalTime+7000;s.events.emit('prerender');
+                const patch=p.clothing.blink;
+                if(!patch.visible||p.clothing.eyelashes.visible)throw Error('Female eye layers did not close');
+                const expected=[70,0,70,70,0,0,35];let checked=0;
+                const directions=[[0,false],[1,false],[2,false],[3,false],[4,false],[5,false],[6,false],[6,true]];
+                for(const key of ['player','player-walk-1','player-walk-2'])for(const [frame,flip] of directions){
+                    p.body.setTexture(key,frame).setFlipX(flip);p.body.x=frame===6?(flip?-6:6):0;
+                    p.clothing.update(frame,p.body.flipX,p.body.x,key);s.events.emit('prerender');
+                    if(p.body.texture.key!==key||patch.frame.name!==p.body.frame.name)throw Error('Blink changed body/walk frame');
+                    if(patch.x!==p.body.x||patch.flipX!==p.body.flipX||patch.tintTopLeft!==p.body.tintTopLeft)throw Error('Blink alignment/tint mismatch');
+                    const f=patch.frame,c=s.textures.get(patch.texture.key).getSourceImage().getContext('2d');
+                    const data=c.getImageData(f.cutX,f.cutY,64,78).data;let opaque=0;
+                    for(let i=3;i<data.length;i+=4)if(data[i])opaque++;
+                    if(opaque!==expected[frame])throw Error(key+' frame '+frame+': wrong eye patch area '+opaque);
+                    checked++;
+                }
+                const c=s.textures.get('player:closed-eyes').getSourceImage().getContext('2d');
+                const skin=[...c.getImageData(20,26,1,1).data],closed=[...c.getImageData(20,30,1,1).data];
+                if(skin[0]<200||closed[0]>100)throw Error('Eye cover/closed line colors incorrect');
+                s.time.now=originalTime+7200;s.events.emit('prerender');
+                if(patch.visible||!p.clothing.eyelashes.visible)throw Error('Eyes did not reopen');
+                p.container.destroy();s.multiplayer.remotePlayers.delete('blink-test');s.time.now=originalTime;
+                return {checked,clean:s.events.listenerCount('prerender')===before,local:!!s.player.clothing.blink};
+            })()`);
+            assert.deepEqual(result,{checked:24,clean:true,local:true});
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: local/remote blinking, all 24 direction/walk frames, skin tint, female lashes, reopening and cleanup');
+            await send('Browser.close').catch(()=>{});return;
+        }
+        if (process.argv.includes('--world-access')) {
+            const names=await evaluate(`(() => {
+                const s=document.querySelector('.game-chat-input').phaser.scene;
+                const before=s.events.listenerCount('prerender');
+                s.multiplayer.addRemotePlayer('name-layer-test',{username:'NameLayerTest',x:650,y:470,afk:true});
+                const remote=s.multiplayer.remotePlayers.get('name-layer-test');
+                remote.container.setAlpha(0.5);window.nameLayerTest=remote;
+                return {before,localDetached:s.player.nameText.parentContainer===null,
+                    localDepth:s.player.nameText.depth,canopy:s.squareTrees.canopy.depth};
+            })()`);
+            assert.equal(names.localDetached,true);assert.ok(names.localDepth>80 && names.localDepth<90 && names.localDepth>names.canopy);
+            await sleep(100);
+            const followed=await evaluate(`({x:nameLayerTest.nameText.x,y:nameLayerTest.nameText.y,
+                depth:nameLayerTest.nameText.depth,alpha:nameLayerTest.nameText.alpha,detached:nameLayerTest.nameText.parentContainer===null,
+                interactive:!!nameLayerTest.nameText.input})`);
+            assert.deepEqual(followed,{x:650,y:507,depth:85,alpha:0.5,detached:true,interactive:false});
+            const afk=await evaluate(`({shown:nameLayerTest.afkBadge.visible,letters:nameLayerTest.afkBadge.list.map(o=>o.texture.key),
+                y:nameLayerTest.afkBadge.list[0].y,alpha:nameLayerTest.afkBadge.list[0].alpha})`);
+            assert.equal(afk.shown,true);assert.deepEqual(afk.letters,['afk-pixel-z','afk-pixel-z','afk-pixel-z']);assert.ok(afk.alpha>0);
+            await sleep(150);
+            assert.ok(await evaluate('nameLayerTest.afkBadge.list[0].y')<afk.y,'Sleeping letters rise above the player');
+            const activeUpdates=await evaluate('nameLayerTest.scene.events.listenerCount("update")');
+            await evaluate('void nameLayerTest.afkBadge.setVisible(false)');
+            assert.equal(await evaluate('nameLayerTest.afkBadge.visible'),false);
+            assert.equal(await evaluate('nameLayerTest.scene.events.listenerCount("update")'),activeUpdates-1);
+            const cleanup=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                const name=nameLayerTest.nameText;nameLayerTest.container.destroy();s.multiplayer.remotePlayers.delete('name-layer-test');
+                return {destroyed:!name.scene,listeners:s.events.listenerCount('prerender')};})()`);
+            assert.equal(cleanup.destroyed,true);assert.equal(cleanup.listeners,names.before);
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.shopEntrance.emit('pointerdown',{},0,0,{stopPropagation(){}})`);
+            await until('document.querySelector(".game-chat-input")?.phaser.scene.sys.settings.key==="Shop"');
+            await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.scene.start('Game',{fromRoom:'Shop'})`);
+            await until('document.querySelector(".game-chat-input")?.phaser.scene.sys.settings.key==="Game"');
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.cafeEntranceHitArea.emit('pointerdown',{},0,0,{stopPropagation(){}})`);
+            await until('document.querySelector(".game-chat-input")?.phaser.scene.sys.settings.key==="Cafe"');
+            await until('document.querySelector(".game-chat-input")?.phaser.scene.multiplayer.socket.connected');
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.staffButton.emit('pointerdown',{},0,0,{stopPropagation(){}})`);
+            await until(`!![...document.querySelectorAll('.moderation-button')].find(b=>b.textContent==='שחקנים מחוברים')`);
+            await evaluate(`[...document.querySelectorAll('.moderation-button')].find(b=>b.textContent==='שחקנים מחוברים').click()`);
+            await until(`!!document.querySelector('[data-moderation-owner="onlinePlayersModal"] li')`);
+            const online=await evaluate(`document.querySelector('[data-moderation-owner="onlinePlayersModal"]').textContent`);
+            assert.ok(online.includes('ReleaseTest')&&online.includes('בית הקפה')&&online.includes('מחוברים כעת: 1'),online);
+            assert.equal(online.includes('ManagedTest'),false,'Offline accounts must not appear');
+            await evaluate(`document.querySelector('[data-moderation-owner="onlinePlayersModal"] .resident-close').click()`);
+            await until(`!document.querySelector('[data-moderation-owner="onlinePlayersModal"]')`);
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: foreground names, follow/vanish alpha and cleanup, both clickable solid doors, admin online-list UI');
+            await send('Browser.close').catch(()=>{});return;
+        }
+        if (process.argv.includes('--square-trees')) {
+            const trees=await evaluate(`(() => {
+                const s=document.querySelector('.game-chat-input').phaser.scene,t=s.squareTrees;
+                const source=s.textures.get('square-background-trees').getSourceImage();
+                const canvas=document.createElement('canvas');canvas.width=source.width;canvas.height=source.height;
+                const ctx=canvas.getContext('2d');ctx.drawImage(source,0,0);
+                const original=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+                const canopy=s.textures.get(t.canopy.texture.key).getSourceImage().getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+                let green=0,snow=0,ground=0,trunks=0,lowestLeaf=0;
+                for(let p=0;p<original.length;p+=4){
+                    if(!original[p+3])continue;
+                    if(original[p+1]>original[p]&&original[p+1]>original[p+2]){
+                        if(canopy[p+3]!==original[p+3])throw Error('Lost foliage pixel at '+p/4);green++;
+                        lowestLeaf=Math.max(lowestLeaf,Math.floor(p/4/canvas.width));
+                    }
+                    if(original[p]>original[p+1]){
+                        if(canopy[p+3])throw Error('Trunk drawn over players at '+p/4);trunks++;
+                    }else if(original[p]===original[p+1]||original[p+2]>original[p+1]){
+                        if(canopy[p+3])snow++;else ground++;
+                    }
+                    if(canopy[p+3]&&(canopy[p]!==original[p]||canopy[p+1]!==original[p+1]||canopy[p+2]!==original[p+2]))
+                        throw Error('Changed foliage color at '+p/4);
+                }
+                return {green,snow,ground,trunks,behind:s.clouds.every(c=>c.depth<t.background.depth),
+                    depth:t.background.depth<s.player.container.depth&&t.canopy.depth>
+                        10+(t.canopy.y-t.canopy.displayHeight/2+lowestLeaf*t.canopy.scaleY+s.player.body.displayHeight)/s.scale.height,
+                    behindBuildings:t.canopy.depth<s.shopBuilding.depth&&t.canopy.depth<s.cafeBuilding.depth,
+                    aligned:t.background.x===t.canopy.x&&t.background.y===t.canopy.y&&t.background.scaleX===t.canopy.scaleX};
+            })()`);
+            assert.ok(trees.green>0&&trees.snow>0&&trees.ground>0&&trees.trunks>0,JSON.stringify(trees));
+            assert.equal(trees.behind,true);assert.equal(trees.depth,true);assert.equal(trees.aligned,true);
+            assert.equal(trees.behindBuildings,true);
+            const capture=await send('Page.captureScreenshot');
+            fs.writeFileSync(path.join(os.tmpdir(),'igloo-square-tree-layers.png'),Buffer.from(capture.data,'base64'));
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: pixel-exact canopy, visible trunks/ground, aligned tree layers and cloud/player depth',trees);
+            await send('Browser.close').catch(()=>{});return;
+        }
         if (process.argv.includes('--native-preview')) {
             assert.equal(await evaluate('document.body.classList.contains("native-app")'),true);
             assert.equal(await evaluate('document.body.classList.contains("mobile-world")'),true);

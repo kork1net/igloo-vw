@@ -1,3 +1,8 @@
+function mixAuraColor(from, to, amount) {
+    const channel = shift => Math.round(((from >> shift) & 255) * (1 - amount) + ((to >> shift) & 255) * amount);
+    return (channel(16) << 16) | (channel(8) << 8) | channel(0);
+}
+
 export function addLevelBadgePulse(scene, badge) {
     addLevelBadgeAura(scene, badge);
     if (typeof window !== 'undefined'
@@ -21,7 +26,7 @@ function addLevelBadgeAura(scene, badge) {
     panel.addAt(root, panel.getIndex(badge));
     const halo = scene.add.graphics(), sparks = scene.add.graphics();
     root.add([halo, sparks]);
-    const colors = [0x7a6ff5, 0x47a9f7, 0xce59e7, 0xef5054, 0xf5ad2f, 0x5acf5e, 0x9d39ef];
+    const colors = [0x7a6ff5, 0x47a9f7, 0xce59e7, 0xef5054, 0xf5ad2f, 0x5acf5e, 0x9d39ef, 0xd1b8ff];
     const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     let disposed = false;
     const draw = time => {
@@ -31,25 +36,29 @@ function addLevelBadgeAura(scene, badge) {
         if (level < 4) return;
         halo.clear(); sparks.clear();
         const color = colors[level - 1] || colors.at(-1);
+        const accent = level === 8 ? 0x8edff2 : color;
         const extra = Math.max(0, level - 4);
-        const strength = Math.min(0.3, 0.10 + extra * 0.012);
+        const strength = level === 8 ? 0.28 : Math.min(0.3, 0.10 + extra * 0.012);
         const phase = reduced ? 0 : time / 1400;
-        const radius = Math.max(badge.displayWidth, badge.displayHeight) / 2 + 8 + Math.min(8, extra * 0.5);
+        const crystalColor = level === 8 ? mixAuraColor(color, accent, reduced ? 0.5 : (Math.sin(time / 1000) + 1) / 2) : color;
+        const radius = Math.max(badge.displayWidth, badge.displayHeight) / 2 + (level === 8 ? 3 : 8 + Math.min(8, extra * 0.5));
         for (let layer = 3; layer >= 1; layer--) {
             const size = radius + layer * 3;
-            halo.fillStyle(color, strength * (0.45 + (Math.sin(phase) + 1) * 0.12));
+            halo.fillStyle(level === 8 ? crystalColor : layer === 2 ? accent : color,
+                strength * (0.45 + (Math.sin(phase) + 1) * 0.12));
             for (let y = -size; y < size; y += 4) {
                 const half = Math.floor(Math.sqrt(Math.max(0, size * size - y * y)) / 4) * 4;
                 halo.fillRect(-half, Math.round(y / 4) * 4, half * 2, 4);
             }
         }
-        const count = Math.min(5, 2 + Math.floor(extra / 4));
+        const count = level === 8 ? 5 : Math.min(5, 2 + Math.floor(extra / 4));
         for (let i = 0; i < count; i++) {
             const angle = phase * 0.55 + i * Math.PI * 2 / count;
             const x = Math.round(Math.cos(angle) * radius / 2) * 2;
             const y = Math.round(Math.sin(angle) * radius / 2) * 2;
             const alpha = reduced ? 0.5 : (0.35 + Math.min(0.2, extra * 0.025)) * (0.6 + Math.sin(phase * 2 + i) * 0.4);
-            sparks.fillStyle(i % 2 ? color : 0xffffff, alpha);
+            sparks.fillStyle(level === 8 ? [0xffffff, color, accent][i % 3] : i % 2 ? color : 0xffffff,
+                Math.min(0.95, alpha * (level === 8 ? 1.5 : 1)));
             sparks.fillRect(x - 4, y - 1, 8, 2); sparks.fillRect(x - 1, y - 4, 2, 8);
         }
     };

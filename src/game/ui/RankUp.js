@@ -3,9 +3,9 @@ import { createQuestButton } from './QuestButton';
 import { hasOpenMinigame } from './NotificationGate';
 import settings from '../../../shared/rank-settings.json';
 
-// Match the seven frames in levels-symbols.png, from indigo through violet.
+// Match the eight frames in levels-symbols.png, ending with the ice crystal.
 const rankColors = ['122, 111, 245', '71, 169, 247', '206, 89, 231',
-    '239, 80, 84', '245, 173, 47', '90, 207, 94', '157, 57, 239'];
+    '239, 80, 84', '245, 173, 47', '90, 207, 94', '157, 57, 239', '209, 184, 255'];
 
 export function queueRankUp(scene, previous, inventory) {
     if (!Number.isInteger(previous?.level) || !Number.isInteger(inventory?.level)
@@ -29,6 +29,10 @@ export function showNextRankUp(scene) {
     const overlay = document.createElement('div');
     overlay.className = 'resident-screen rank-up-screen'; overlay.dir = 'rtl';
     overlay.style.setProperty('--rank-rgb', rankColors[entry.to - 1] || rankColors[0]);
+    if (entry.to === 8) {
+        overlay.style.setProperty('--rank-accent-rgb', '142, 223, 242');
+        overlay.classList.add('rank-up-crystal');
+    }
     overlay.innerHTML = `<section class="resident-dialogue rank-up-dialogue" role="dialog" aria-modal="true" aria-labelledby="rank-up-title">
         <h2 id="rank-up-title">עליתם דרגה!</h2>
         <div class="rank-up-stage"><div class="rank-up-rays" aria-hidden="true"></div><div class="rank-up-aura"></div><div class="rank-up-sparks" aria-hidden="true"></div></div>

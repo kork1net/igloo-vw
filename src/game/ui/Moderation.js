@@ -134,6 +134,7 @@ export function openStaffInbox(scene) {
         announcementSection.append(announcement);
         if (scene.registry.get('auth')?.user?.isAdmin) {
             const inventories = section('חשבונות ותיקי שחקנים');
+            inventories.append(button('שחקנים מחוברים', () => openOnlinePlayers(scene)));
             inventories.append(button('פתיחת כרטיס ועריכת תיק', () => openAdminInventory(scene)), button('איפוס או מחיקת שחקן', () => openAdminReset(scene)));
             const beta = section('ניהול הבטא');
             const couponSection = section('קודים ופרסים');
@@ -187,6 +188,22 @@ export function openStaffInbox(scene) {
             : `${action.actor} - ${action.action === 'deleteReport' ? 'מחיקת דיווח' : names[action.action]} - ${action.target}: ${action.reason}`));
         logs.append(history);
     };
+    refresh();
+}
+
+function openOnlinePlayers(scene) {
+    if (!scene.registry.get('auth')?.user?.isAdmin || scene.onlinePlayersModal) return;
+    const view = panel(scene, 'שחקנים מחוברים', 'onlinePlayersModal');
+    const count = text('p', '');
+    const entries = document.createElement('ul'); entries.className = 'staff-chatlog-entries';
+    const rooms = { Game: 'הכיכר הראשית', Shop: 'החנות', Cafe: 'בית הקפה' };
+    const refresh = () => view.request('admin:onlinePlayers', {}, result => {
+        count.textContent = `מחוברים כעת: ${result.players.length}`;
+        entries.replaceChildren(...result.players.map(player => text('li',
+            `${player.username} - ${rooms[player.room] || player.room}${player.vanished ? ' (בלתי נראה)' : ''}`)));
+        if (!result.players.length) entries.append(text('li', 'אין כרגע שחקנים מחוברים.'));
+    });
+    view.body.append(count, button('רענון', refresh), entries);
     refresh();
 }
 

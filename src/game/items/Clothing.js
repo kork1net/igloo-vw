@@ -1,4 +1,5 @@
 import catalog from './catalog.generated.json';
+import { createPlayerBlink } from '../objects/PlayerBlink';
 
 export const clothingItems = catalog.items;
 export const clothingSlots = catalog.slots;
@@ -172,6 +173,7 @@ export class ClothingLayers {
                 .setOrigin(0.5, 1).setScale(scale);
             container.add(this.eyelashes);
         }
+        this.blink = createPlayerBlink(scene, container, body, this.eyelashes);
     }
 
     setEquipment(equipped) {
