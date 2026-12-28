@@ -4,6 +4,7 @@ import { openHtmlWindow, closeHtmlWindow } from './WindowTransition';
 import { createQuestButton } from './QuestButton';
 import { createTradeAvatar, createTradeItemImage } from './TradeImages';
 import { clothingItems, getClothingItem, inventoryCategories } from '../items/Clothing';
+import { chatDirection } from '../objects/ChatBubble';
 
 export function receiveTradeState(scene, state) {
     if (scene.tradeModal && !scene.tradeWindow) {
@@ -42,6 +43,7 @@ export function receiveTradeState(scene, state) {
             const bubble = avatar.querySelector('.trade-speech');
             const text = bubbles.get(avatar.dataset.tradeSpeaker);
             bubble.textContent = text || ''; bubble.hidden = !text;
+            bubble.dir = chatDirection(text || '');
         }
     };
     const showBubble = (name, text) => {
@@ -71,10 +73,11 @@ export function receiveTradeState(scene, state) {
     const cancel = () => send('cancel');
     if (state.phase !== 'pending') {
         const chat = document.createElement('section'); chat.className = 'trade-chat';
-        chat.innerHTML = `<form class="trade-chat-form"><input type="text" maxlength="70" placeholder="כתבו הודעה..." aria-label="הודעה בצ׳אט" autocomplete="off" />
+        chat.innerHTML = `<form class="trade-chat-form"><input type="text" maxlength="70" placeholder="כתוב הודעה..." aria-label="הודעה בצ׳אט" autocomplete="off" />
             <button type="submit">שליחה</button></form>`;
         overlay.querySelector('.trade-dialogue').append(chat);
         const input = chat.querySelector('input');
+        input.dir = 'auto';
         const receive = data => {
             if (typeof data?.message !== 'string') return;
             const player = scene.multiplayer.remotePlayers.get(data.id);
@@ -184,6 +187,7 @@ export function receiveTradeState(scene, state) {
             const avatar = document.createElement('div'); avatar.className = 'trade-avatar-wrap';
             avatar.dataset.tradeSpeaker = player.username;
             const bubble = document.createElement('div'); bubble.className = 'trade-speech';
+            bubble.classList.toggle('is-moderator', player.isModerator === true);
             bubble.setAttribute('role', 'status'); bubble.setAttribute('aria-live', 'polite'); bubble.hidden = true;
             avatar.append(bubble, createTradeAvatar(scene, player));
             body.append(avatar, slots);

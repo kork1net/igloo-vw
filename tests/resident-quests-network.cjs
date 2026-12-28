@@ -1,3 +1,4 @@
+const acceptedRegistrationConsent = require('./helpers/registration-consent.cjs');
 // Existing feature fixtures run with open entry; beta access has its own tests.
 process.env.VW_WHITELIST_DEFAULT_ENABLED = 'false';
 const assert = require('node:assert/strict');
@@ -45,9 +46,9 @@ async function room(token, room) {
 }
 (async () => {
     const account = client({ account: true }); await event(account, 'connect');
-    const registered = await request(account, 'auth:register', { birthDate: '2000-01-01', username: 'QuestNetwork', password: 'test-password-123' });
+    const registered = await request(account, 'auth:register', { legalConsent: acceptedRegistrationConsent, birthDate: '2000-01-01', username: 'QuestNetwork', password: 'test-password-123' });
     assert.equal(registered.inventory.quests['leo-welcome'].unread, true);
-    const admin = await request(account, 'auth:register', { birthDate: '2000-01-01', username: 'Koko', password: 'test-password-123' });
+    const admin = await request(account, 'auth:register', { legalConsent: acceptedRegistrationConsent, birthDate: '2000-01-01', username: 'Koko', password: 'test-password-123' });
     let manager = await room(admin.token, 'Game');
     let square = await room(registered.token, 'Game');
     const read = await request(square, 'quest:read', { chainId: 'leo-welcome' });
@@ -73,7 +74,7 @@ async function room(token, room) {
     await request(manager, 'quest:accept', { chainId: 'lost-delivery' });
     const automatic = await request(manager, 'quest:adminComplete', { chainId: 'lost-delivery', stepId: 'parcels' });
     assert.equal(automatic.ok, true);
-    assert.equal(automatic.questReward.coins, 25);
+    assert.equal(automatic.questReward.coins, 9);
     assert.equal(automatic.inventory.quests['lost-delivery'].residentId, 'rani');
     assert.equal((await request(manager, 'quest:adminComplete', { chainId: 'lost-delivery', stepId: 'parcels' })).ok, false);
     await request(manager, 'quest:accept', { chainId: 'leo-welcome' });

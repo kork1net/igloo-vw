@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const grades = ['C', 'B', 'A', 'S'];
+const defaults = require('../shared/item-rarity-defaults.json');
 
 class Rarities {
     constructor(filename = path.join(__dirname, 'data/item-rarities.json')) {
@@ -9,7 +10,7 @@ class Rarities {
     }
 
     snapshot() {
-        return Object.fromEntries(Object.entries(this.values).filter(([, grade]) => grades.includes(grade)));
+        return Object.fromEntries(Object.entries({ ...defaults, ...this.values }).filter(([, grade]) => grades.includes(grade)));
     }
 
     set(itemId, grade, catalog) {

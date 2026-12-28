@@ -1,3 +1,4 @@
+const acceptedRegistrationConsent = require('./helpers/registration-consent.cjs');
 // Existing feature fixtures run with open entry; beta access has its own tests.
 process.env.VW_WHITELIST_DEFAULT_ENABLED = 'false';
 const assert = require('node:assert/strict');
@@ -42,17 +43,17 @@ function request(socket, name, data) {
 (async () => {
     const account = await client({ account: true });
     await event(account, 'connect');
-    const registered = await request(account, 'auth:register', { birthDate: '2000-01-01', username: 'Alice', password });
+    const registered = await request(account, 'auth:register', { legalConsent: acceptedRegistrationConsent, birthDate: '2000-01-01', username: 'Alice', password });
     assert.equal(registered.ok, true);
     assert.equal(registered.user.username, 'Alice');
     assert.equal(registered.token.length, 64);
     assert.deepEqual(registered.inventory.items, ['body-color/white']);
     assert.equal(registered.inventory.equipped.bodyColor, 'body-color/white');
-    assert.deepEqual(Object.keys(registered.user).sort(), ['canActivateAdmin', 'gender', 'id', 'isAdmin', 'isModerator', 'needsProfile', 'role', 'starterColor', 'username']);
+    assert.deepEqual(Object.keys(registered.user).sort(), ['canActivateAdmin', 'createdAt', 'gender', 'id', 'isAdmin', 'isModerator', 'needsProfile', 'role', 'starterColor', 'username']);
     assert.equal(registered.user.gender, 'male');
-    assert.equal((await request(account, 'auth:register', { birthDate: '2000-01-01', username: 'BadGender', password, gender: 'invalid' })).ok, false);
+    assert.equal((await request(account, 'auth:register', { legalConsent: acceptedRegistrationConsent, birthDate: '2000-01-01', username: 'BadGender', password, gender: 'invalid' })).ok, false);
     assert.equal(registered.user.isAdmin, false);
-    const duplicate = await request(account, 'auth:register', { birthDate: '2000-01-01', username: ' alice ', password });
+    const duplicate = await request(account, 'auth:register', { legalConsent: acceptedRegistrationConsent, birthDate: '2000-01-01', username: ' alice ', password });
     assert.equal(duplicate.ok, false);
     const wrong = await request(account, 'auth:login', { username: 'Alice', password: 'wrong-password' });
     assert.equal(wrong.ok, false);
@@ -60,14 +61,14 @@ function request(socket, name, data) {
     assert.equal(login.ok, true);
     const resumed = await request(account, 'auth:resume', login.token);
     assert.equal(resumed.user.username, 'Alice');
-    const invalid = await request(account, 'auth:register', { birthDate: '2000-01-01', username: '<bad>', password });
+    const invalid = await request(account, 'auth:register', { legalConsent: acceptedRegistrationConsent, birthDate: '2000-01-01', username: '<bad>', password });
     assert.equal(invalid.ok, false);
-    assert.equal((await request(account, 'auth:register', { birthDate: '2000-01-01',
+    assert.equal((await request(account, 'auth:register', { legalConsent: acceptedRegistrationConsent, birthDate: '2000-01-01',
         username: 'InvalidColor', password, starterColor: 'body-color/purple'
     })).ok, false);
     const concurrent = await Promise.all([
-        request(account, 'auth:register', { birthDate: '2000-01-01', username: 'Concurrent', password }),
-        request(account, 'auth:register', { birthDate: '2000-01-01', username: 'concurrent', password })
+        request(account, 'auth:register', { legalConsent: acceptedRegistrationConsent, birthDate: '2000-01-01', username: 'Concurrent', password }),
+        request(account, 'auth:register', { legalConsent: acceptedRegistrationConsent, birthDate: '2000-01-01', username: 'concurrent', password })
     ]);
     assert.equal(concurrent.filter(result => result.ok).length, 1);
 
@@ -86,7 +87,7 @@ function request(socket, name, data) {
     assert.equal(players[game.id].username, 'Alice');
     assert.equal(players[game.id].isAdmin, false);
     assert.equal(players[game.id].level, 1);
-    const admin = await request(account, 'auth:register', { birthDate: '2000-01-01', username: 'Koko', password });
+    const admin = await request(account, 'auth:register', { legalConsent: acceptedRegistrationConsent, birthDate: '2000-01-01', username: 'Koko', password });
     assert.equal(admin.user.isAdmin, true);
     assert.equal(admin.inventory.level, 8);
     assert.equal(admin.inventory.rankingPoints, 0);
@@ -103,7 +104,8 @@ function request(socket, name, data) {
     assert.equal((await request(game, 'admin:setItemRarity', { itemId: 'body-color/blue', rarity: 'S' })).ok, false);
     const adminItems = await request(adminSocket, 'admin:items', {});
     assert.equal(adminItems.ok, true);
-    assert.ok(adminItems.items.every(item => item.rarity === 'C'));
+    const defaultRarities = require('../shared/item-rarity-defaults.json');
+    assert.ok(adminItems.items.every(item => item.rarity === (defaultRarities[item.id] || 'C')));
     assert.equal((await request(adminSocket, 'admin:setItemRarity', { itemId: 'missing', rarity: 'S' })).ok, false);
     assert.equal((await request(adminSocket, 'admin:setItemRarity', { itemId: 'body-color/blue', rarity: 'X' })).ok, false);
     const rarityUpdate = event(observer, 'itemRaritiesUpdated');
@@ -125,7 +127,7 @@ function request(socket, name, data) {
     const cafePlayers = await event(cafe, 'currentPlayers');
     assert.equal(cafePlayers[cafe.id].room, 'Cafe');
     assert.ok(!cafePlayers[game.id] && !cafePlayers[shop.id]);
-    const bob = await request(account, 'auth:register', { birthDate: '2000-01-01',
+    const bob = await request(account, 'auth:register', { legalConsent: acceptedRegistrationConsent, birthDate: '2000-01-01',
         username: 'OtherPlayer', password, starterColor: 'body-color/pink', gender: 'female'
     });
     const cafeGuest = await client({ token: bob.token, room: 'Cafe' });
@@ -222,13 +224,13 @@ function request(socket, name, data) {
     assert.equal(acknowledgeGift.inventory.adminGifts.length, 0);
     assert.equal(acknowledgeGift.inventory.currency, giftedInventory.currency);
     game = await client({ token: login.token, room: 'Game' }); await event(game, 'currentPlayers');
-    const offline = await request(account, 'auth:register', { birthDate: '2000-01-01', username: 'OfflineGift', password });
+    const offline = await request(account, 'auth:register', { legalConsent: acceptedRegistrationConsent, birthDate: '2000-01-01', username: 'OfflineGift', password });
     assert.equal((await request(adminSocket, 'admin:grant', { id: 'grant-offline-001', username: offline.user.username, kind: 'rankingPoints', amount: 260 })).ok, true);
     const offlineLogin = await request(account, 'auth:resume', offline.token);
     assert.equal(offlineLogin.inventory.rankingPoints, 260);
     assert.equal(offlineLogin.inventory.level, 3);
     assert.equal(offlineLogin.inventory.adminGifts.length, 1);
-    const shopOnly = await request(account, 'auth:register', { birthDate: '2000-01-01', username: 'ShopOnly', password });
+    const shopOnly = await request(account, 'auth:register', { legalConsent: acceptedRegistrationConsent, birthDate: '2000-01-01', username: 'ShopOnly', password });
     const shopOnlySocket = await client({ token: shopOnly.token, room: 'Shop' });
     await event(shopOnlySocket, 'currentPlayers');
     const roomGift = { id: 'grant-room-001', scope: 'room', room: 'Cafe', username: 'MissingPlayer', kind: 'both', amount: 13, rankingAmount: 11 };

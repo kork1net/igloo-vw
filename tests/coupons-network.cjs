@@ -1,3 +1,4 @@
+const acceptedRegistrationConsent = require('./helpers/registration-consent.cjs');
 process.env.VW_WHITELIST_DEFAULT_ENABLED = 'false';
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
@@ -15,7 +16,7 @@ const request = (socket, name, data) => new Promise((resolve, reject) => socket.
     (error, result) => error ? reject(error) : resolve(result)));
 (async () => {
     const account = await client({ account: true });
-    const register = username => request(account, 'auth:register', { birthDate: '2000-01-01', username, password: 'coupon-test-password' });
+    const register = username => request(account, 'auth:register', { legalConsent: acceptedRegistrationConsent, birthDate: '2000-01-01', username, password: 'coupon-test-password' });
     const owner = await register('Koko'), first = await register('CouponUser'), second = await register('CouponTwo'), moderator = await register('Moderator');
     const admin = await client({ token: owner.token, room: 'Game' });
     const a = await client({ token: first.token, room: 'Shop' }), b = await client({ token: second.token, room: 'Cafe' });

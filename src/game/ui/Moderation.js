@@ -113,7 +113,7 @@ export function openStaffInbox(scene) {
         const management = document.createElement('form'); management.className = 'moderation-form';
         management.innerHTML = `<label>ניהול שחקן לפי שם<input name="username" required maxlength="20" /></label><button class="moderation-button" type="submit">פתיחת פעולות</button>`;
         management.addEventListener('submit', event => { event.preventDefault(); openSanctions(scene, management.elements.username.value.trim()); });
-        managementSection.append(management);
+        managementSection.append(management, button('שחקנים מחוברים', () => openOnlinePlayers(scene)));
         const announcementSection = section('הודעות לשחקנים');
         const announcement = document.createElement('form'); announcement.className = 'moderation-form staff-announcement-form';
         announcement.innerHTML = `<label>למי לשלוח?<select name="scope"><option value="room">לכל השחקנים בחדר הנוכחי</option><option value="all">לכל השחקנים במשחק</option></select></label>
@@ -134,9 +134,13 @@ export function openStaffInbox(scene) {
         announcementSection.append(announcement);
         if (scene.registry.get('auth')?.user?.isAdmin) {
             const inventories = section('חשבונות ותיקי שחקנים');
-            inventories.append(button('שחקנים מחוברים', () => openOnlinePlayers(scene)));
             inventories.append(button('פתיחת כרטיס ועריכת תיק', () => openAdminInventory(scene)), button('איפוס או מחיקת שחקן', () => openAdminReset(scene)));
             const beta = section('ניהול הבטא');
+            beta.append(text('p', current.updateMode ? 'מצב עדכון פעיל - הכניסה למנהלים בלבד.' : 'מצב עדכון כבוי.'),
+                button(current.updateMode ? 'סיום עדכון - אישור כניסה למשחק' : 'הפעלת מצב עדכון', () =>
+                    view.request('admin:updateWhitelist', { action: 'setMaintenance', enabled: !current.updateMode }, result => {
+                        current.updateMode = result.maintenance; render();
+                    })));
             const couponSection = section('קודים ופרסים');
             couponSection.append(button('ניהול קודים', () => openCouponAdmin(scene)));
             beta.append(text('p', 'בקשות הצטרפות ורשימת החשבונות המאושרים.'), button('ניהול רשימת הבטא', () => openBetaWhitelist(scene)));
@@ -180,7 +184,7 @@ export function openStaffInbox(scene) {
         reportsSection.append(reports);
         const logs = section('יומנים ופעילות', true);
         logs.append(button('יומן צ׳אט וכניסות', () => openStaffChatlog(scene)));
-        logs.append(button('20 הנרשמים האחרונים', () => openRecentRegistrations(scene)));
+        logs.append(button('40 הנרשמים האחרונים', () => openRecentRegistrations(scene)));
         const history = document.createElement('details'); history.append(text('summary', 'פעולות צוות אחרונות'));
         const names = { mute: 'השתקה', unmute: 'ביטול השתקה', ban: 'הרחקה', unban: 'ביטול הרחקה', ipban: 'BAN-IP', ipunban: 'ביטול BAN-IP' };
         for (const action of current.actions) history.append(text('p', action.action === 'announcement'
@@ -192,11 +196,12 @@ export function openStaffInbox(scene) {
 }
 
 function openOnlinePlayers(scene) {
-    if (!scene.registry.get('auth')?.user?.isAdmin || scene.onlinePlayersModal) return;
+    const user = scene.registry.get('auth')?.user;
+    if (!(user?.isAdmin || user?.isModerator) || scene.onlinePlayersModal) return;
     const view = panel(scene, 'שחקנים מחוברים', 'onlinePlayersModal');
     const count = text('p', '');
     const entries = document.createElement('ul'); entries.className = 'staff-chatlog-entries';
-    const rooms = { Game: 'הכיכר הראשית', Shop: 'החנות', Cafe: 'בית הקפה' };
+    const rooms = { Game: 'הכיכר הראשית', Shop: 'החנות', Cafe: 'בית הקפה', IglooCenter: 'לב האי', IglooInterior: 'בתוך האיגלו' };
     const refresh = () => view.request('admin:onlinePlayers', {}, result => {
         count.textContent = `מחוברים כעת: ${result.players.length}`;
         entries.replaceChildren(...result.players.map(player => text('li',
@@ -209,7 +214,7 @@ function openOnlinePlayers(scene) {
 
 function openRecentRegistrations(scene) {
     if (scene.recentRegistrationsModal) return;
-    const view = panel(scene, '20 הנרשמים האחרונים', 'recentRegistrationsModal');
+    const view = panel(scene, '40 הנרשמים האחרונים', 'recentRegistrationsModal');
     const entries = document.createElement('ol'); entries.className = 'staff-chatlog-entries';
     const refresh = () => view.request('staff:recentRegistrations', {}, result => {
         entries.replaceChildren(...result.usernames.map(username => text('li', username)));
@@ -224,7 +229,7 @@ export function openStaffChatlog(scene) {
     const view = panel(scene, 'יומן צ׳אט וכניסות', 'staffChatlogModal');
     const toolbar = document.createElement('div'); toolbar.className = 'staff-chatlog-toolbar';
     const entries = document.createElement('div'); entries.className = 'staff-chatlog-entries';
-    const rooms = { Game: 'הכיכר', Shop: 'החנות', Cafe: 'בית הקפה' };
+    const rooms = { Game: 'הכיכר', Shop: 'החנות', Cafe: 'בית הקפה', IglooCenter: 'לב האי', IglooInterior: 'בתוך האיגלו' };
     let oldest;
     const load = (older = false) => view.request('staff:chatlog', older ? { before: oldest } : {}, result => {
         if (!older) { entries.replaceChildren(); entries.scrollTop = 0; }

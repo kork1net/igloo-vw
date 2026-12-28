@@ -1,5 +1,9 @@
 import catalog from './catalog.generated.json';
 import { createPlayerBlink } from '../objects/PlayerBlink';
+import { getHandheldTexture, hasRaisedDiagonalGrip } from './ExpandedHandSheet';
+import { createHandheldGlow } from './HandheldGlow';
+import { createDarkEyeGlow } from './DarkEyeGlow';
+import { createCrystalSweaterGlow, hasCrystalEffect } from './CrystalSweaterGlow';
 
 export const clothingItems = catalog.items;
 export const clothingSlots = catalog.slots;
@@ -27,6 +31,13 @@ export function loadClothing(scene) {
     const queued = new Set();
     for (const item of clothingItems) {
         if (item.slot === 'bodyColor') continue;
+        if (item.handheld) {
+            if (!queued.has(item.texture) && !scene.textures.exists(item.texture)) {
+                queued.add(item.texture);
+                scene.load.image(item.texture, item.path);
+            }
+            continue;
+        }
         for (const sheet of [item, ...Object.values(item.walkTextures || {})]) {
             if (!queued.has(sheet.texture) && !scene.textures.exists(sheet.texture)) {
                 queued.add(sheet.texture);
@@ -39,7 +50,8 @@ export function loadClothing(scene) {
 }
 
 export function getClothingTexture(scene, item, bodyTexture = 'player') {
-    let texture = item.walkTextures?.[bodyTexture]?.texture || item.texture;
+    let texture = item.handheld ? getHandheldTexture(scene, item, bodyTexture)
+        : item.walkTextures?.[bodyTexture]?.texture || item.texture;
     if (item.palette) {
         const key = `${texture}:palette:${JSON.stringify(item.palette)}`;
         if (!scene.textures.exists(key)) {
@@ -168,12 +180,28 @@ export class ClothingLayers {
         this.body = body;
         this.sprites = new Map();
         this.equipped = normalizeEquipment({});
+        this.gender = gender === 'female' ? 'female' : 'male';
         if (gender === 'female') {
             this.eyelashes = scene.add.sprite(x, y, 'eyelashes', 0)
                 .setOrigin(0.5, 1).setScale(scale);
             container.add(this.eyelashes);
         }
         this.blink = createPlayerBlink(scene, container, body, this.eyelashes);
+    }
+
+    setGender(gender) {
+        const next = gender === 'female' ? 'female' : 'male';
+        if (next === this.gender) return;
+        this.gender = next;
+        this.blink?.destroy();
+        this.eyelashes?.destroy(); this.eyelashes = undefined;
+        if (next === 'female') {
+            this.eyelashes = this.scene.add.sprite(this.x, this.y, 'eyelashes', 0)
+                .setOrigin(0.5, 1).setScale(this.scale);
+            this.container.add(this.eyelashes);
+        }
+        this.blink = createPlayerBlink(this.scene, this.container, this.body, this.eyelashes);
+        this.setEquipment(this.equipped);
     }
 
     setEquipment(equipped) {
@@ -194,6 +222,18 @@ export class ClothingLayers {
             if (sprite.texture.key !== texture) sprite.setTexture(texture, 0);
             applyClothingColor(this.scene, sprite, item);
             sprite.setVisible(true);
+            if (hasCrystalEffect(item) && !sprite.crystalGlow) {
+                sprite.crystalGlow = createCrystalSweaterGlow(this.scene, this.container, sprite,
+                    () => getClothingItem(this.equipped[slot]));
+            }
+            if (item.id === 'accessory/red-eyes--dark' && !sprite.eyeGlow) {
+                sprite.eyeGlow = createDarkEyeGlow(this.scene, this.container, sprite,
+                    () => getClothingItem(this.equipped[slot]));
+            }
+            if (slot === 'hands' && item.handEffect && !sprite.handGlow) {
+                sprite.handGlow = createHandheldGlow(this.scene,this.container,sprite,
+                    () => getClothingItem(this.equipped.hands));
+            }
             if (slot === 'hat') {
                 sprite.hanukiaItem = item.id;
                 if ((item.sourceItem || item.id) === 'hat/hanukia-bow' && !this.hanukiaFlames) {
@@ -202,8 +242,14 @@ export class ClothingLayers {
             }
         }
         // Restore layer order even when items were equipped in a different order.
-        const layerOrder = slot => /necklace\.png$/i.test(getClothingItem(this.equipped[slot])?.path || '')
-            ? clothingSlots.indexOf('hair') - 0.5 : clothingSlots.indexOf(slot);
+        const layerOrder = slot => {
+            const item = getClothingItem(this.equipped[slot]);
+            if ((item?.sourceItem || item?.id) === 'hands/winter-gloves') {
+                return clothingSlots.indexOf('shirt') - 0.5;
+            }
+            return /necklace\.png$/i.test(item?.path || '')
+                ? clothingSlots.indexOf('hair') - 0.5 : clothingSlots.indexOf(slot);
+        };
         const drawOrder = [...clothingSlots].sort((a, b) => layerOrder(a) - layerOrder(b));
         for (const slot of drawOrder) {
             const sprite = this.sprites.get(slot);
@@ -229,7 +275,18 @@ export class ClothingLayers {
             sprite.setFlipX(facingLeft);
             sprite.x = this.x + offsetX * this.scale;
             sprite.y = this.y;
+            const raisedDiagonal = hasRaisedDiagonalGrip(item) && [2, 3].includes(direction);
+            if (item.handheld && direction === 2 && !raisedDiagonal) {
+                sprite.x += 3 * this.scale;
+            } else if (item.handheld && [3, 4, 5].includes(direction) && !raisedDiagonal) {
+                sprite.x += ([2, 5].includes(direction) ? 6 : -6) * this.scale;
+                sprite.y += ([2, 3].includes(direction) ? 6 : -6) * this.scale;
+            }
             sprite.setScale(this.scale);
+            if (item.handheld && this.body) {
+                if ([1, 4, 5].includes(direction)) this.container.moveBelow(sprite, this.body);
+                else this.container.bringToTop(sprite);
+            }
         }
     }
 }

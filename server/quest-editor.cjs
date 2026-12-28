@@ -13,6 +13,10 @@ function restoreText(base, saved) {
     for (const key of fields.chain) if (typeof saved?.[key] === 'string') result[key] = saved[key];
     for (const step of result.steps) {
         const previous = saved?.steps?.find(entry => entry.id === step.id);
+        // A changed objective must not inherit an old description that promises
+        // cumulative progress. Other stages retain their edited dialogue.
+        if (step.progressVersion && previous?.progressVersion !== step.progressVersion) continue;
+        if (step.textVersion && previous?.textVersion !== step.textVersion) continue;
         for (const key of fields.step) if (typeof previous?.[key] === 'string') step[key] = previous[key];
     }
     return result;
@@ -44,7 +48,7 @@ class QuestEditor {
     }
 
     list(residentId) {
-        if (!['leo', 'mia', 'rani'].includes(residentId)) throw Error('תושב לא קיים.');
+        if (!['leo', 'mia', 'rani', 'cryo', 'limit'].includes(residentId)) throw Error('תושב לא קיים.');
         return this.documents.flatMap(document => {
             const { value, revision } = this.read(document);
             this.publish(document, value);

@@ -1,3 +1,4 @@
+const acceptedRegistrationConsent = require('./helpers/registration-consent.cjs');
 // Existing feature fixtures run with open entry; beta access has its own tests.
 process.env.VW_WHITELIST_DEFAULT_ENABLED = 'false';
 const assert = require('node:assert/strict');
@@ -22,7 +23,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     const account = client({ account: true }); await event(account, 'connect');
     const players = [];
     for (const [username, room] of [['Koko', 'Game'], ['Dummy', 'Game'], ['SquarePlayer', 'Game'], ['ShopPlayer', 'Shop'], ['CafePlayer', 'Cafe']]) {
-        const auth = await request(account, 'auth:register', { birthDate: '2000-01-01', username, password: 'announcement-test-password' });
+        const auth = await request(account, 'auth:register', { legalConsent: acceptedRegistrationConsent, birthDate: '2000-01-01', username, password: 'announcement-test-password' });
         assert.equal(auth.ok, true);
         const socket = client({ token: auth.token, room }); await event(socket, 'currentPlayers');
         const received = []; socket.on('staff:announcement', message => received.push(message));

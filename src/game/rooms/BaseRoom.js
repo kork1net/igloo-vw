@@ -1,7 +1,7 @@
 import rankSettings from '../../../shared/rank-settings.json';
+import { characterAgeLabel } from '../../../shared/character-age';
 import { openSettings } from '../ui/Settings';
 import { addSuperCoinEffect } from '../ui/SuperCoinEffect';
-import { openSuperCoinShop } from '../ui/SuperCoinShop';
 import { openActiveQuests } from '../ui/ActiveQuests';
 import { addHoverOutline } from '../ui/HoverOutline';
 import { getClothingItem, normalizeEquipment, loadClothing, ClothingLayers, getClothingTexture, applyClothingColor, inventoryCategories } from '../items/Clothing';
@@ -30,6 +30,11 @@ import { openAdminGrants } from '../ui/AdminGrants';
 import { createEmojiMenu } from '../ui/EmojiMenu';
 import { openPurchaseConfirmation } from '../ui/PurchaseConfirmation';
 import { createQuestGround } from '../objects/QuestGround';
+import { createQuestFind } from '../objects/QuestFind';
+import { createDarkEyeGlow } from '../items/DarkEyeGlow';
+import { createCrystalSweaterGlow, hasCrystalEffect } from '../items/CrystalSweaterGlow';
+import { catalogAllowedInRoom } from '../../../shared/shop-access';
+import { openWorldMap, preloadWorldMap } from '../ui/WorldMap';
 
 export class BaseRoom extends Scene {
     constructor(key) {
@@ -65,6 +70,7 @@ export class BaseRoom extends Scene {
         mountMobileWorld(this);
         mountWorldSiteNavigation(this);
         createQuestGround(this);
+        createQuestFind(this);
 
         this.player.setEquipment(inventory.equipped);
         this.pendingTransition = null;
@@ -140,24 +146,6 @@ export class BaseRoom extends Scene {
                 .setInteractive({ useHandCursor: true });
             const vanishFrame = styleStaffButton(this, this.vanishButton, { large: isPhone(), compact: isPhone() });
             anchorMobileHud(this, [this.vanishButton, vanishFrame], { x: this.vanishButton.x, y: this.vanishButton.y, bottom: true, offsetY: -52 });
-            this.afkButton = this.add.text(16, this.scale.height - (isPhone() ? 140 : 88), 'AFK', {
-                fontFamily: 'Rubik, Arial, sans-serif', fontSize: '12px', fontStyle: 'bold',
-                color: '#173f80', backgroundColor: '#d8efff', padding: { x: 6, y: 4 }
-            }).setOrigin(0, 1).setDepth(100).setScrollFactor(0)
-                .setInteractive({ useHandCursor: true });
-            const afkFrame = styleStaffButton(this, this.afkButton, { large: isPhone(), compact: isPhone() });
-            anchorMobileHud(this, [this.afkButton, afkFrame], { x: this.afkButton.x, y: this.afkButton.y, bottom: true, offsetY: -104 });
-            this.afkButton.on('pointerdown', async (pointer, localX, localY, event) => {
-                event.stopPropagation();
-                if (this.afkPending) return;
-                this.afkPending = true;
-                try {
-                    const result = await this.multiplayer.requestInventory('admin:afk', { active: !this.player.afk });
-                    if (this.sys.isActive()) this.player.setAfk(result.active);
-                } catch (error) {
-                    if (this.sys.isActive()) { this.sound.play('hurt-sfx'); this.showItemNotice(error.message); }
-                } finally { this.afkPending = false; }
-            });
             this.vanishButton.on('pointerdown', async (pointer, localX, localY, event) => {
                 event.stopPropagation();
                 if (this.vanishPending) return;
@@ -301,7 +289,9 @@ export class BaseRoom extends Scene {
 
     preload() {
         this.load.spritesheet('eyelashes', 'assets/characters/eyelashes.png', { frameWidth: 64, frameHeight: 78 });
-        showLoadingScreen(this, this.sys.settings.key === 'Cafe' ? 'נכנסים לבית הקפה…'
+        showLoadingScreen(this, this.sys.settings.key === 'IglooInterior' ? 'נכנסים לאיגלו…'
+            : this.sys.settings.key === 'IglooCenter' ? 'נכנסים ללב האי…'
+            : this.sys.settings.key === 'Cafe' ? 'נכנסים לבית הקפה…'
             : this.sys.settings.key === 'Shop' ? 'נכנסים לחנות…' : 'נכנסים לעולם…');
         this.load.spritesheet(
             'player',
@@ -345,6 +335,8 @@ export class BaseRoom extends Scene {
         this.load.image('x-button', 'assets/ui/x-button.png');
         this.load.image('page-arrow-left', 'assets/ui/arrowLeft-button.png');
         this.load.image('settings-button', 'assets/ui/settings-button.png');
+        this.load.image('map-symbol', 'assets/ui/map-symbol.png');
+        preloadWorldMap(this);
         this.load.image('quest-button', 'assets/ui/quest-button.png');
         this.load.image('trade-symbol', 'assets/ui/trade-symbol.png');
         this.load.image('afk-symbol', 'assets/ui/afk-symbol.png');
@@ -386,8 +378,11 @@ export class BaseRoom extends Scene {
         if (!this.cache.audio.exists('sfx-buy')) {
             this.load.audio('sfx-buy', 'sfx/sfx-buy.mp3');
         }
-        for (const key of ['coin-sfx', 'hurt-sfx', 'snowball-sfx', 'levelup-sfx']) {
+        for (const key of ['coin-sfx', 'hurt-sfx', 'snowball-sfx', 'levelup-sfx', 'achievement-sfx']) {
             if (!this.cache.audio.exists(key)) this.load.audio(key, `sfx/${key}.mp3`);
+        }
+        for (const [key, file] of [['collect', 'collect.mp3'], ['collect-special', 'collect-special-sfx.mp3']]) {
+            if (!this.cache.audio.exists(key)) this.load.audio(key, `sfx/${file}`);
         }
         loadClothing(this);
     }
@@ -411,6 +406,7 @@ export class BaseRoom extends Scene {
         const input = document.createElement('input');
         input.className = 'game-chat-input';
         input.type = 'text';
+        input.dir = 'auto';
         input.placeholder = 'כתוב הודעה...';
         input.maxLength = 70;
 
@@ -422,7 +418,6 @@ export class BaseRoom extends Scene {
             fontSize: phone ? '24px' : '16px',
             fontFamily: 'Rubik, Arial, sans-serif',
             outline: 'none',
-            direction: 'rtl',
             color: '#17324d'
         });
 
@@ -540,6 +535,23 @@ export class BaseRoom extends Scene {
         this.addButtonHover(this.emojiButton);
         this.emojiMenu = createEmojiMenu(this, this.emojiButton, controlsX - buttonSpacing * 1.5, panelY - (phone ? 150 : 124));
 
+        const mapHeight = phone ? 102 : 80;
+        const mapY = Math.min(panelY, height - Math.ceil(mapHeight * 0.55) - 4);
+        const mapSource = this.textures.get('map-symbol').getSourceImage();
+        const mapWidth = mapHeight * mapSource.width / mapSource.height;
+        this.mapButton = this.add.image(controlsX + controlsWidth / 2 + 16 + mapWidth / 2, mapY, 'map-symbol')
+            .setScale(mapHeight / mapSource.height).setDepth(101).setScrollFactor(0)
+            .setInteractive({ useHandCursor: true });
+        this.addButtonHover(this.mapButton);
+        this.mapButton.on('pointerdown', (pointer, localX, localY, event) => {
+            event.stopPropagation(); this.sound.play('wood-tap-ui'); openWorldMap(this);
+        });
+        if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            const mapFloat = this.tweens.add({ targets: this.mapButton, y: mapY - 6,
+                duration: 1200, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
+            this.mapButton.once('destroy', () => mapFloat.stop());
+        }
+
         const sendMessage = async () => {
             if (input.disabled) return;
             const message = input.value.trim();
@@ -630,6 +642,18 @@ export class BaseRoom extends Scene {
             shadow: { offsetX: 2, offsetY: 2, color: '#68acd1', blur: 0, fill: true, stroke: false },
             align: 'center', wordWrap: { width: 290, useAdvancedWrap: true }
         }).setOrigin(0.5));
+        const age = add(this.add.text(centerX, centerY - 122, characterAgeLabel(remotePlayer.createdAt, true), {
+            fontFamily: 'Rubik, Arial, sans-serif', resolution: 2, fontSize: '15px', color: '#526f88'
+        }).setOrigin(0.5));
+        // Keep the number visually before the Hebrew unit, including on reused
+        // high-resolution canvases whose inherited direction may be RTL.
+        const syncAgeStyle = age.style.syncStyle;
+        age.canvas.dir = 'ltr';
+        age.style.syncStyle = function (canvas, context) {
+            syncAgeStyle.call(this, canvas, context);
+            context.direction = 'ltr'; context.textAlign = 'left';
+        };
+        age.updateText();
         add(this.add.nineslice(centerX, centerY + 15, 'quest-entry-frame',
             undefined, 250, 250, 4, 4, 4, 4));
         const previewBody = add(this.add.sprite(centerX, centerY + 115, 'player', 0)
@@ -682,7 +706,7 @@ export class BaseRoom extends Scene {
             this.sound.play('wood-tap-ui'); this.closePlayerCard(false);
             openReport(this, remotePlayer.username);
         });
-        this.playerCard = { panel, remotePlayer, name, clothing, levelBadge, adminBadge, moderatorBadge };
+        this.playerCard = { panel, remotePlayer, name, age, clothing, levelBadge, adminBadge, moderatorBadge };
         // Phaser DOM inputs otherwise stay above the canvas modal.
         this.chatInput?.setVisible(false);
         this.refreshPlayerCard();
@@ -691,16 +715,18 @@ export class BaseRoom extends Scene {
 
     refreshPlayerCard() {
         if (!this.playerCard) return;
-        const { remotePlayer, name, clothing, levelBadge, adminBadge, moderatorBadge } = this.playerCard;
+        const { remotePlayer, name, age, clothing, levelBadge, adminBadge, moderatorBadge } = this.playerCard;
         if (![...this.multiplayer.remotePlayers.values()].includes(remotePlayer)) {
             this.closePlayerCard();
             return;
         }
         name.setText(remotePlayer.username);
+        age.setText(characterAgeLabel(remotePlayer.createdAt, true));
         adminBadge.setVisible(remotePlayer.adminBadge?.visible === true);
         moderatorBadge.setVisible(remotePlayer.isModerator && !remotePlayer.isAdmin);
         const level = Math.max(1, Math.min(rankSettings.maxLevel, remotePlayer.level || 1));
         levelBadge.setFrame(level - 1);
+        clothing.setGender(remotePlayer.gender);
         clothing.setEquipment(remotePlayer.equipped);
     }
 
@@ -746,6 +772,7 @@ export class BaseRoom extends Scene {
         const windowFrame = add(this.add.nineslice(centerX, panelY, this.catalogOpen ? 'window-frame' : 'inventory-window-frame',
             undefined, 860, panelHeight, 16, 16, 16, 16));
         const exclusiveCatalog = this.catalogOpen && this.activeCatalogId === 'exclusive';
+        if (this.catalogOpen && this.activeCatalogId === 'wizard') windowFrame.setTint(0xc4b0ef);
         if (exclusiveCatalog) {
             windowFrame.setTint(0xffdc8b);
             const backdrop = add(this.add.graphics());
@@ -871,19 +898,6 @@ export class BaseRoom extends Scene {
             exclusiveCatalog ? 'super-coin-symbol' : 'coin-symbol'));
         currencyIcon.setScale((exclusiveCatalog ? 42 : 40) / currencyIcon.height);
         if (exclusiveCatalog) addSuperCoinEffect(this, panel, currencyIcon);
-        if (exclusiveCatalog && import.meta.env.DEV) {
-            const openPackages = (pointer, localX, localY, event) => {
-                event.stopPropagation();
-                this.sound.play('wood-tap-ui');
-                openSuperCoinShop(this);
-            };
-            currencyIcon.setInteractive({ useHandCursor: true }).on('pointerdown', openPackages);
-            balance.setInteractive({ useHandCursor: true }).on('pointerdown', openPackages);
-            const packages = text(previewX, centerY - 213, 'חבילות סופר קוינס - הדמיה', 13)
-                .setColor('#875526').setInteractive({ useHandCursor: true });
-            packages.on('pointerdown', openPackages);
-            this.addButtonHover(packages);
-        }
         const level = Math.max(1, Math.min(rankSettings.maxLevel, inventory.level || 1));
         if (!this.catalogOpen) addRankingEffect(this, panel, previewX, centerY, level);
         const levelBadge = add(this.add.image(previewX - 84, centerY + 224, 'levels-symbols', level - 1)
@@ -928,6 +942,12 @@ export class BaseRoom extends Scene {
                 icon.setData('itemIconId', item.id);
                 layoutItemIcon(icon, item.slot);
                 applyClothingColor(this, icon, item);
+                if (hasCrystalEffect(item)) {
+                    icon.crystalGlow = createCrystalSweaterGlow(this, panel, icon, () => item);
+                }
+                if (item.id === 'accessory/red-eyes--dark') {
+                    icon.eyeGlow = createDarkEyeGlow(this, panel, icon, () => item);
+                }
                 const unlimited = inventory.unlimitedItems || this.registry.get('auth')?.user?.isAdmin;
                 if ((!this.catalogOpen || owned) && (unlimited || (inventory.quantities?.[item.id] || 1) > 1)) {
                     const quantity = text(x + 50, y + 42, unlimited ? '∞' : `×${inventory.quantities?.[item.id] || 1}`, 18)
@@ -1043,7 +1063,7 @@ export class BaseRoom extends Scene {
     }
 
     async openShopCatalog(catalogId = 'main') {
-        if ((this.sys.settings.key !== 'Shop' && catalogId !== 'exclusive') || this.catalogLoading) return;
+        if (!catalogAllowedInRoom(this.sys.settings.key, catalogId) || this.catalogLoading) return;
         this.catalogLoading = true;
         try {
             const result = await this.multiplayer.requestInventory('shop:catalog', { catalogId });
@@ -1098,7 +1118,7 @@ export class BaseRoom extends Scene {
 
     updateRoom(delta) {
         if (!this.player) return;
-        if (this.snowGame || this.coffeeGame || this.activeResident || this.adminModal || this.tradeModal) { this.multiplayer?.update(delta); return; }
+        if (this.snowGame || this.coffeeGame || this.magicGame || this.escapeGame || this.mapModal || this.activeResident || this.adminModal || this.tradeModal) { this.multiplayer?.update(delta); return; }
         if (this.multiplayer?.backgroundControlled) return;
 
         // Update player movement first

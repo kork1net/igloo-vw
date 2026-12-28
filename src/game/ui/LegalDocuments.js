@@ -42,7 +42,7 @@ export function openLegalDocument(scene, kind, trigger) {
     closeButton.append(icon); header.append(title, closeButton);
     const notice = document.createElement('p');
     notice.className = 'legal-document-notice';
-    notice.textContent = 'טיוטה - פרטי המפעיל והקשר טרם הושלמו.';
+    notice.textContent = 'טיוטה - פרטי המפעיל והמדיניות עדיין בהשלמה.';
     const article = document.createElement('article');
     article.tabIndex = 0; article.setAttribute('aria-label', entry.title);
     let list = null;

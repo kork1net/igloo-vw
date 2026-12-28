@@ -26,7 +26,12 @@ export function showQuestRewards(scene, parent, earned, onDone) {
     card('', earned.rankingPoints, '').querySelector('.quest-prize-symbol').replaceWith(createRankingIcon(56));
     if (earned.itemId) {
         const item = getClothingItem(earned.itemId);
-        const element = card('✦', '', item?.name || 'פריט חדש');
+        const element = card('✦', '', item?.name || earned.itemName || 'פריט חדש');
+        if (earned.pendingItem) {
+            const note = document.createElement('small');
+            note.textContent = 'הפריט בהכנה. הזכאות נשמרה והוא יתווסף לתיק כשיגיע למשחק.';
+            element.append(note);
+        }
         if (item && scene.textures.exists(item.texture)) {
             const frame = scene.textures.getFrame(item.texture, 0);
             const source = frame.source.image;

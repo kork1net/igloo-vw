@@ -3,6 +3,8 @@ import { Boot } from './scenes/Boot';
 import { Game as MainGame } from './scenes/Game';
 import { Shop } from './scenes/Shop';
 import { Cafe } from './scenes/Cafe';
+import { IglooCenter } from './scenes/IglooCenter';
+import { IglooInterior } from './scenes/IglooInterior';
 import { GameOver } from './scenes/GameOver';
 import { MainMenu } from './scenes/MainMenu';
 import { Preloader } from './scenes/Preloader';
@@ -39,6 +41,8 @@ const config = {
         MainGame,
         Shop,
         Cafe,
+        IglooCenter,
+        IglooInterior,
         GameOver
     ]
 };

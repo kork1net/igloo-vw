@@ -3,7 +3,11 @@ import config from '../../../shared/emojis.json';
 export function registerEmojiFrames(scene) {
     const texture = scene.textures.get('emojis');
     config.frames.forEach((frame, index) => {
-        if (!texture.has(String(index))) texture.add(String(index), 0, frame.x, 0, frame.width, 32);
+        const name = String(index), existing = texture.has(name) ? texture.get(name) : null;
+        if (existing && existing.cutX === frame.x && existing.cutY === 0
+            && existing.cutWidth === frame.width && existing.cutHeight === 32) return;
+        if (existing) texture.remove(name);
+        texture.add(name, 0, frame.x, 0, frame.width, 32);
     });
 }
 

@@ -1,3 +1,4 @@
+const acceptedRegistrationConsent = require('./helpers/registration-consent.cjs');
 // Existing feature fixtures run with open entry; beta access has its own tests.
 process.env.VW_WHITELIST_DEFAULT_ENABLED = 'false';
 const assert = require('node:assert/strict');
@@ -63,11 +64,11 @@ now = 3600000;
 assert.equal(round.snapshot().phase, 'finished', 'Background time still expires orders');
 assert.equal(round.lives, 0); assert.equal(round.score, 40);
 assert.deepEqual(coffeeRewards(0, 0), { coins: 0, rankingPoints: 0 });
-assert.deepEqual(coffeeRewards(300, 8), { coins: 4, rankingPoints: 4 });
-assert.deepEqual(coffeeRewards(300, 8, 60000), { coins: 6, rankingPoints: 6 });
-assert.deepEqual(coffeeRewards(300, 8, 120000), { coins: 8, rankingPoints: 8 });
-assert.deepEqual(coffeeRewards(300, 8, 240000), { coins: 12, rankingPoints: 12 });
-assert.deepEqual(coffeeRewards(300, 8, 3600000), { coins: 12, rankingPoints: 12 });
+assert.deepEqual(coffeeRewards(300, 8), { coins: 5, rankingPoints: 5 });
+assert.deepEqual(coffeeRewards(300, 8, 60000), { coins: 8, rankingPoints: 8 });
+assert.deepEqual(coffeeRewards(300, 8, 120000), { coins: 10, rankingPoints: 10 });
+assert.deepEqual(coffeeRewards(300, 8, 240000), { coins: 16, rankingPoints: 16 });
+assert.deepEqual(coffeeRewards(300, 8, 3600000), { coins: 16, rankingPoints: 16 });
 assert.deepEqual(coffeeRewards(0, 0, 120000), { coins: 0, rankingPoints: 0 });
 assert.ok(round.finishedAt < now, 'A background tab stops earning survival time at the actual loss');
 const lostAt = round.finishedAt;
@@ -169,7 +170,7 @@ const request = (socket, name, data) => new Promise((resolve, reject) =>
     assert.equal(new Inventories(store.directory).snapshot(user, catalog).rankingPoints, reward.rankingPoints);
     assert.throws(() => store.rewardCoffee(user, new CoffeeRound('owner')));
     const account = client({ account: true }); await event(account, 'connect');
-    const registered = await request(account, 'auth:register', { birthDate: '2000-01-01', username: 'CoffeeTest', password: 'test-password-123' });
+    const registered = await request(account, 'auth:register', { legalConsent: acceptedRegistrationConsent, birthDate: '2000-01-01', username: 'CoffeeTest', password: 'test-password-123' });
     const wrongRoom = client({ token: registered.token, room: 'Game' }); await event(wrongRoom, 'currentPlayers');
     assert.equal((await request(wrongRoom, 'coffee:start', {})).ok, false);
     assert.equal((await request(wrongRoom, 'cafe:secretCup', {})).ok, false);

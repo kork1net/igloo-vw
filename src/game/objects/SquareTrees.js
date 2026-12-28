@@ -42,5 +42,9 @@ export function createSquareTrees(scene, x, y, width, height) {
     const background = scene.add.image(x, y, source).setDisplaySize(width, height).setDepth(-0.5);
     // Game places the canopy below its buildings once their sorting lines exist.
     const canopy = scene.add.image(x, y, canopyTexture(scene, source)).setDisplaySize(width, height).setDepth(12);
+    // The right-hand tree has been replaced by the island-heart sign. Crop both
+    // aligned layers together; the source artwork and left-hand trees stay intact.
+    background.setCrop(0, 0, 740, background.height);
+    canopy.setCrop(0, 0, 740, canopy.height);
     return { background, canopy };
 }

@@ -1,3 +1,4 @@
+const acceptedRegistrationConsent = require('./helpers/registration-consent.cjs');
 process.env.VW_WHITELIST_DEFAULT_ENABLED = 'false';
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
@@ -22,7 +23,7 @@ const request = (socket, event, data) => new Promise((resolve, reject) => socket
     Object.assign(process.env, { NODE_ENV: 'test', VW_ACCOUNTS_FILE: filename, VW_PORT: '0' });
     const seed = new Accounts(filename);
     for (const username of ['Koko', 'TargetPlayer', 'Moderator', 'LegacyPlayer', ...Array.from({ length: 20 }, (_, i) => `Filler${i}`)]) {
-        await seed.register({ username, password, birthDate: '2000-01-01' });
+        await seed.register({ legalConsent: acceptedRegistrationConsent, username, password, birthDate: '2000-01-01' });
     }
     const legacy = { ...seed.users.get('legacyplayer') }; delete legacy.profileDetailsVersion; delete legacy.birthDate;
     seed.persistUser(legacy); seed.persistUser({ ...seed.users.get('moderator'), moderator: true });
@@ -75,7 +76,7 @@ const request = (socket, event, data) => new Promise((resolve, reject) => socket
     assert.equal((await request(admin, 'admin:deletePlayer', deletion)).ok, true); await removed;
     assert.equal((await request(account, 'auth:resume', targetAuth.token)).ok, false);
     assert.ok(!fs.existsSync(path.join(filename + '.players', targetAuth.user.id + '.json')));
-    const recreated = await request(account, 'auth:register', { username: 'TargetPlayer', password, birthDate: '2000-01-01' });
+    const recreated = await request(account, 'auth:register', { legalConsent: acceptedRegistrationConsent, username: 'TargetPlayer', password, birthDate: '2000-01-01' });
     assert.notEqual(recreated.user.id, targetAuth.user.id);
     assert.equal((await request(admin, 'admin:deletePlayer', deletion)).ok, false);
     const fillers = [];

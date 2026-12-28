@@ -1,3 +1,4 @@
+const acceptedRegistrationConsent = require('./helpers/registration-consent.cjs');
 process.env.VW_WHITELIST_DEFAULT_ENABLED = 'false';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -23,14 +24,14 @@ const request = (socket, event, payload) => new Promise((resolve, reject) => {
         const socket = connect(origin, { auth, transports: ['websocket'], reconnection: false }); sockets.push(socket); return socket;
     };
     const account = client({ account: true }); await once(account, 'connect');
-    const payload = { username: 'RecoveryNet', password: 'network-old-password', birthDate: '2000-01-01', email: 'network@example.com' };
-    const missingDate = await request(account, 'auth:register', { ...payload, birthDate: undefined });
+    const payload = { legalConsent: acceptedRegistrationConsent, username: 'RecoveryNet', password: 'network-old-password', birthDate: '2000-01-01', email: 'network@example.com' };
+    const missingDate = await request(account, 'auth:register', { legalConsent: acceptedRegistrationConsent, ...payload, birthDate: undefined });
     assert.equal(missingDate.ok, false);
     const auth = await request(account, 'auth:register', payload); assert.equal(auth.ok, true);
     assert.equal((await request(account, 'auth:checkName', { username: 'recoverynet' })).available, false);
     assert.equal((await request(account, 'auth:checkName', { username: 'FreeName' })).available, true);
     assert.equal((await request(account, 'auth:checkName', { username: 'Fuck123' })).ok, false);
-    assert.equal((await request(account, 'auth:register', { ...payload, username: 'Fuuuck' })).ok, false);
+    assert.equal((await request(account, 'auth:register', { legalConsent: acceptedRegistrationConsent, ...payload, username: 'Fuuuck' })).ok, false);
     assert.ok(!('birthDate' in auth.user) && !('email' in auth.user));
     const world = client({ token: auth.token, room: 'Shop' }); await once(world, 'currentPlayers');
     const reset = await request(account, 'auth:recoveryRequest', { username: payload.username, email: payload.email });

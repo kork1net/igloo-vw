@@ -1,0 +1,323 @@
+{
+  "leo-evening-route": {
+    "stage-3": {
+      "itemReward": "hands/flashlight",
+      "itemRewardName": "פנס הסיור של ליאו"
+    }
+  },
+  "mia-first-shift": {
+    "first-cups": {
+      "rewardOverride": {
+        "coins": 65,
+        "rankingPoints": 65
+      }
+    }
+  },
+  "square-winter": {
+    "winter-snow": {
+      "rewardOverride": {
+        "coins": 65,
+        "rankingPoints": 65
+      }
+    }
+  },
+  "limit-quiet-light": {
+    "stage-1": {
+      "rewardOverride": {
+        "coins": 24,
+        "rankingPoints": 24
+      }
+    }
+  },
+  "cryo-warm-letter": {
+    "stage-3": {
+      "itemReward": "accessory/binoculars-glasses",
+      "itemRewardName": "משקפת חוקר הקרח"
+    },
+    "stage-2": {
+      "rewardOverride": {
+        "coins": 65,
+        "rankingPoints": 65
+      }
+    }
+  },
+  "mia-missing-cup": {
+    "find-cup": {
+      "textVersion": 3,
+      "story": "בדרך כלל אני יודע איפה כל דבר נמצא כאן. בדרך כלל. אני זוכר שחשבתי שהוא יהיה בטוח במקום שלא מזיזים כל בוקר. תחפשו קצת בחנות. ואם תמצאו אותו, תביאו לי קודם, אני רוצה לוודא שהוא שלם לפני שמיה מתחילה לחקור אותי.",
+      "description": "מצאו בחנות את הספל של מיה וחזרו לרני."
+    }
+  },
+  "rani-blue-label": {
+    "stage-1": {
+      "textVersion": 3,
+      "title": "כתם כחול קטן",
+      "story": "היא קטנה וכחולה. סידרתי את החנות מאז שראיתי אותה, וכנראה שכמה דברים נשארו נמוך יותר ממה שהתכוונתי. תסתכלו בנחת, היא לא יכולה להיות רחוקה.",
+      "description": "מצאו את התווית הכחולה וחזרו לרני."
+    },
+    "stage-2": {
+      "textVersion": 3,
+      "title": "לא כל ביקור נגמר בחנות",
+      "story": "זאת התווית של מיה, לא שלי. הייתי אצלה לקפה באותו בוקר. אולי החלפתי ביניהן כשלא הסתכלתי. מכירים את זה שחוזרים מביקור עם משהו שלא שייך לכם?",
+      "description": "מצאו את התווית השנייה וחזרו לרני."
+    },
+    "stage-3": {
+      "textVersion": 3,
+      "title": "מה שנשאר לרוח",
+      "story": "הקצה החסר כנראה יצא איתי לכיכר. הייתי עסוק בלסגור את המעיל ולא שמתי לב. פיסת נייר כחולה לא אמורה להיראות כמו שלג, אבל היא קטנה מאוד.",
+      "description": "מצאו את פיסת התווית האחרונה וחזרו לרני."
+    }
+  },
+  "rani-runaway-spool": {
+    "stage-1": {
+      "textVersion": 3,
+      "title": "מה שנפל ולא נשמע",
+      "rewardOverride": {
+        "coins": 8,
+        "rankingPoints": 8
+      },
+      "story": "הגליל היה בחנות כשפתחתי את הקופסה. שמעתי משהו קטן נופל, אבל הוא לא התגלגל הרבה. כנראה שהיה משהו בדרך שעצר אותו. זה בערך כל מה שאני זוכר.",
+      "description": "מצאו את מכסה הגליל וחזרו לרני."
+    },
+    "stage-2": {
+      "textVersion": 3,
+      "title": "חוט ברוח",
+      "rewardOverride": {
+        "coins": 8,
+        "rankingPoints": 8
+      },
+      "story": "קריו ראה משהו סגול בלב האי. הוא אמר שהרוח חלפה שם בלי להזיז אותו כמעט. אם היה לי חוט ביד, הייתי מתחיל לבדוק איפה הוא יכול להיתפס.",
+      "description": "מצאו את החוט הסגול וחזרו לרני.",
+      "completion": "זה הקצה של החוט! עכשיו נותר למצוא למה הוא היה מחובר. לפי האבק שעליו, הוא כבר לא נשאר בחוץ."
+    },
+    "stage-3": {
+      "textVersion": 3,
+      "title": "השאלה בלי קבלה",
+      "rewardOverride": {
+        "coins": 14,
+        "rankingPoints": 14
+      },
+      "story": "לימיט טוען שהוא לא לקח ציוד תפירה. מצד שני, הוא סיפר שתיקן כריכה של ספר. אולי כדאי לבדוק אצלו לפני שאני מתחיל להתווכח איתו על ההגדרה של תפירה.",
+      "description": "מצאו את הגליל השלם וחזרו לרני."
+    }
+  },
+  "limit-star-pages": {
+    "stage-1": {
+      "textVersion": 3,
+      "title": "סימן שלא שייך לרצפה",
+      "story": "החותם נראה כמו כוכב קטן וסגול. כשהוא מאבד את הדרך הוא נצמד לדברים דוממים. תחפשו בפנים. לא צריך לפתוח שום ספר בשביל למצוא אותו.",
+      "description": "מצאו את חותם הכוכב הראשון וחזרו ללימיט."
+    },
+    "stage-2": {
+      "textVersion": 3,
+      "title": "מה שקריו ראה",
+      "story": "קריו ראה הבזק סגול בחוץ וחשב שגילה חומר חדש. תגידו לו לא לתת לזה שם עדיין. החותם הזה אוהב מקומות שקטים יותר מאנשים סקרנים.",
+      "description": "מצאו את חותם הכוכב השני וחזרו ללימיט.",
+      "completion": "כן, הוא אוסף אור. נשאר חותם נוסף בכיכר. הוא יצא מהספר לפני שהספקתי לסגור אותו."
+    },
+    "stage-3": {
+      "textVersion": 3,
+      "title": "כוכב במקום הלא נכון",
+      "story": "החותם האחרון הגיע לכיכר. הוא מחפש שמיים, אבל תמיד מתחיל נמוך מדי. תסתכלו על מה שלא ממש שייך לצבעים שמסביבו.",
+      "description": "מצאו את חותם הכוכב האחרון וחזרו ללימיט."
+    },
+    "stage-4": {
+      "textVersion": 2,
+      "target": 4100,
+      "story": "ארבעת אלפים ומאה נקודות בסיבוב חדש אחד. זה מספיק אור כדי להחזיר סימן למקום שממנו בא.",
+      "description": "השיגו 4,100 נקודות בקסמים של לימיט בסיבוב חדש אחד. חזרו אל לימיט.",
+      "itemReward": "hands/atlas",
+      "itemRewardName": "אטלס הכוכבים"
+    }
+  },
+  "cryo-full-survey": {
+    "stage-1": {
+      "textVersion": 1,
+      "target": 360,
+      "story": "שלוש מאות ושישים גבישים חדשים באייס אסקייפ, במצטבר. זאת לא תחרות לסיים היום. אני רוצה לבדוק יותר נתיבים הפעם, ואני שומר כל סימון עד שתחזרו.",
+      "description": "אספו 360 גבישים באייס אסקייפ בסיבובים חדשים, במצטבר. חזרו אל קריו.",
+      "completion": "עכשיו המפה מלאה בנתיבים שבדקתם בעצמכם. נשאר להרכיב את ערכת המדידה, ואז אפשר יהיה לקפל הכול.",
+      "rewardOverride": {
+        "coins": 650,
+        "rankingPoints": 650
+      }
+    },
+    "stage-3": {
+      "textVersion": 1,
+      "target": 50,
+      "story": "אספו חמישים חלקי מצפן מהרצפה. אני משלים מהם את ערכת המדידה, ואז סוף סוף נוכל לקפל הכול.",
+      "description": "אספו 50 חלקי מצפן מהרצפה וחזרו אל קריו.",
+      "rewardOverride": {
+        "coins": 40,
+        "rankingPoints": 40
+      },
+      "itemReward": "shirt/expedition-coat",
+      "itemRewardName": "מעיל המשלחת"
+    }
+  },
+  "limit-prism-test": {
+    "stage-1": {
+      "textVersion": 1,
+      "target": 100000,
+      "title": "מאה אלף סיבות להתרכז",
+      "story": "מאה אלף נקודות חדשות בקסמים, במצטבר. תחזרו כשיש לכם ראש לזה. אין טעם לשבת מול מראות כשכבר לא רואים אותן.",
+      "description": "צברו 100,000 נקודות חדשות בקסמים של לימיט, במצטבר. חזרו אל לימיט.",
+      "rewardOverride": {
+        "coins": 420,
+        "rankingPoints": 420
+      }
+    },
+    "stage-2": {
+      "textVersion": 1,
+      "target": 5100,
+      "story": "חמשת אלפים ומאה נקודות בסיבוב חדש אחד. אני לא אעזור לסובב מראות. אני כן אחכה כאן כשתסיימו.",
+      "description": "השיגו 5,100 נקודות בקסמים של לימיט בסיבוב חדש אחד. חזרו אל לימיט.",
+      "rewardOverride": {
+        "coins": 450,
+        "rankingPoints": 450
+      }
+    },
+    "stage-3": {
+      "itemReward": "hat/minsara-crown",
+      "itemRewardName": "כתר המנסרה"
+    }
+  },
+  "leo-snow-markers": {
+    "stage-2": {
+      "textVersion": 1,
+      "target": 800,
+      "story": "שמונה מאות נקודות בסיבוב חדש אחד בתופסים שלג. אני צריך לדעת שאתם מצליחים להבחין בין שלג לקרח גם כשהקצב עולה.",
+      "description": "השיגו 800 נקודות בתופסים שלג בסיבוב חדש אחד. חזרו אל ליאו."
+    },
+    "stage-1": {
+      "rewardOverride": {
+        "coins": 40,
+        "rankingPoints": 40
+      }
+    }
+  },
+  "cryo-edge-route": {
+    "stage-2": {
+      "textVersion": 2,
+      "target": 1350,
+      "title": "שלושים גבישים בדרך אחת",
+      "story": "הפעם אני רוצה שלושים גבישים בסיבוב אחד, בלי ליפול בדרך. אל תרוצו לכל ברק שאתם רואים. תבחרו מסלול שאפשר גם לצאת ממנו.",
+      "description": "אספו 30 גבישים באייס אסקייפ בסיבוב חדש אחד (1,350 נקודות) וחזרו לקריו.",
+      "completion": "שלושים גבישים בלי ליפול! עכשיו תספרו לליאו איך עברתם, לפני שאני אצייר את זה לא נכון מהתרגשות.",
+      "rewardOverride": {
+        "coins": 245,
+        "rankingPoints": 245
+      }
+    },
+    "stage-1": {
+      "textVersion": 1,
+      "target": 250,
+      "story": "מאתיים וחמישים גבישים חדשים באייס אסקייפ, במצטבר. תנסו נתיבים שלא ניסיתם, אבל תשאירו לעצמכם יציאה. אני שומר את הסימונים בין הסיבובים.",
+      "description": "אספו 250 גבישים באייס אסקייפ בסיבובים חדשים, במצטבר. חזרו אל קריו.",
+      "rewardOverride": {
+        "coins": 180,
+        "rankingPoints": 180
+      }
+    }
+  },
+  "limit-resonance": {
+    "stage-2": {
+      "textVersion": 1,
+      "target": 3500,
+      "itemReward": "accessory/amethyst-necklace",
+      "itemRewardName": "שרשרת גביש אמטיסט",
+      "story": "השיגו שלושת אלפים וחמש מאות נקודות בסיבוב חדש אחד. אני אשווה את הכיוון שלכם לזה של הגביש שלי.",
+      "description": "השיגו 3,500 נקודות בקסמים של לימיט בסיבוב חדש אחד. חזרו אל לימיט."
+    },
+    "stage-1": {
+      "rewardOverride": {
+        "coins": 30,
+        "rankingPoints": 30
+      }
+    }
+  },
+  "cryo-cartographer": {
+    "stage-1": {
+      "rewardOverride": {
+        "coins": 50,
+        "rankingPoints": 50
+      }
+    },
+    "stage-2": {
+      "rewardOverride": {
+        "coins": 20,
+        "rankingPoints": 20
+      }
+    },
+    "stage-3": {
+      "itemReward": "hands/compass",
+      "itemRewardName": "מצפן ההרפתקנים"
+    }
+  },
+  "cryo-long-expedition": {
+    "stage-1": {
+      "rewardOverride": {
+        "coins": 100,
+        "rankingPoints": 100
+      }
+    },
+    "stage-3": {
+      "itemReward": "hat/aurora-hat",
+      "itemRewardName": "כובע זוהר הקוטב",
+      "rewardOverride": {
+        "coins": 55,
+        "rankingPoints": 55
+      }
+    }
+  },
+  "limit-patience": {
+    "stage-1": {
+      "rewardOverride": {
+        "coins": 60,
+        "rankingPoints": 60
+      }
+    }
+  },
+  "mia-three-thermoses": {
+    "stage-1": {
+      "rewardOverride": {
+        "coins": 220,
+        "rankingPoints": 220
+      }
+    },
+    "stage-3": {
+      "rewardOverride": {
+        "coins": 55,
+        "rankingPoints": 55
+      }
+    }
+  },
+  "rani-careful-stock": {
+    "stage-1": {
+      "rewardOverride": {
+        "coins": 75,
+        "rankingPoints": 75
+      }
+    },
+    "stage-3": {
+      "rewardOverride": {
+        "coins": 50,
+        "rankingPoints": 50
+      }
+    }
+  },
+  "leo-night-supplies": {
+    "stage-1": {
+      "rewardOverride": {
+        "coins": 90,
+        "rankingPoints": 90
+      }
+    },
+    "stage-3": {
+      "rewardOverride": {
+        "coins": 75,
+        "rankingPoints": 75
+      }
+    }
+  }
+}

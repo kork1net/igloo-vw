@@ -41,8 +41,11 @@ class Trades {
         const catalog = this.getCatalog();
         const snapshots = trade.users.map(user => this.inventory.snapshot(user, catalog));
         return { id: trade.id, phase: trade.phase, me, revision: trade.revision, expiresAt: trade.expiresAt,
-            players: trade.users.map((user, index) => ({ username: user.username, gender: user.gender,
-                equipped: snapshots[index].equipped, offer: trade.offers[index], ready: trade.ready[index] })),
+            players: trade.users.map((user, index) => {
+                const role = this.findUser(user.username) || user;
+                return { username: user.username, gender: user.gender, isModerator: role.isModerator === true && role.isAdmin !== true,
+                    equipped: snapshots[index].equipped, offer: trade.offers[index], ready: trade.ready[index] };
+            }),
             quantities: snapshots[me].quantities, unlimitedItems: snapshots[me].unlimitedItems,
             available: snapshots[me].unlimitedItems ? catalog.items.map(item => item.id) : snapshots[me].items.filter(id => id !== 'body-color/white'
                 && id !== (trade.users[me].starterColor || 'body-color/white')) };

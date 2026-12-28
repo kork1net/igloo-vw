@@ -1,6 +1,7 @@
 import { mountModal } from './AdminGrants';
 import { audioSettings } from './AudioSettings';
 import { emailError } from '../../../shared/registration-profile';
+import { characterAgeLabel } from '../../../shared/character-age';
 
 export function restoreVolume(sound) {
     audioSettings(sound);
@@ -17,6 +18,16 @@ export function openSettings(scene) {
         <div class="settings-audio-buttons"></div>
     </section>`;
     const audio = audioSettings(scene.sound);
+    const age = document.createElement('p'); age.className = 'settings-character-age';
+    age.textContent = characterAgeLabel(scene.registry.get('auth')?.user?.createdAt);
+    const refreshAge = () => { age.textContent = characterAgeLabel(scene.registry.get('auth')?.user?.createdAt); };
+    const cleanupAge = () => {
+        scene.registry.events.off('changedata-auth', refreshAge);
+        scene.events.off('shutdown', cleanupAge);
+    };
+    scene.registry.events.on('changedata-auth', refreshAge);
+    scene.events.once('shutdown', cleanupAge);
+    overlay.querySelector('#settings-title').after(age);
     for (const [category, label, icon] of [
         ['music', 'מוזיקת רקע', '<path d="M9 18V6l11-3v12M9 9l11-3"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="17" cy="15" rx="3" ry="2"/>'],
         ['effects', 'אפקטים קוליים', '<path d="M4 9h4l5-4v14l-5-4H4zM17 8q5 4 0 8M20 5q7 7 0 14"/>']
@@ -37,6 +48,35 @@ export function openSettings(scene) {
     let close;
     let activating = false;
     let savingEmail = false;
+    let savingGender = false;
+    const genderSection = document.createElement('div'); genderSection.className = 'settings-gender';
+    genderSection.innerHTML = `<h3 id="settings-gender-title">מגדר הדמות</h3>
+        <div class="settings-gender-options" role="group" aria-labelledby="settings-gender-title">
+            <button type="button" data-gender="male">זכר</button><button type="button" data-gender="female">נקבה</button>
+        </div><p class="settings-gender-status" role="status" aria-live="polite"></p>`;
+    const genderButtons = [...genderSection.querySelectorAll('button')];
+    const genderStatus = genderSection.querySelector('[role=status]');
+    const renderGender = () => {
+        const current = scene.registry.get('auth')?.user?.gender === 'female' ? 'female' : 'male';
+        for (const button of genderButtons) {
+            button.setAttribute('aria-pressed', String(button.dataset.gender === current));
+            button.disabled = savingGender;
+        }
+    };
+    for (const button of genderButtons) button.addEventListener('click', async () => {
+        if (savingGender || button.getAttribute('aria-pressed') === 'true') return;
+        savingGender = true; renderGender(); genderStatus.textContent = 'שומר שינוי...';
+        try {
+            const result = await scene.multiplayer.requestInventory('account:setGender', { gender: button.dataset.gender });
+            if (!scene.sys.isActive()) return;
+            scene.registry.set('auth', { ...scene.registry.get('auth'), user: result.user });
+            scene.multiplayer.applyGender(result.user.gender);
+            if (overlay.isConnected) { genderStatus.textContent = 'השינוי נשמר.'; scene.sound.play('wood-tap-ui'); }
+        } catch (error) {
+            if (overlay.isConnected) { genderStatus.textContent = error.message; scene.sound.play('hurt-sfx'); }
+        } finally { savingGender = false; if (overlay.isConnected) renderGender(); }
+    });
+    renderGender(); overlay.querySelector('section').append(genderSection);
     const emailForm = document.createElement('form'); emailForm.className = 'settings-recovery-email';
     emailForm.innerHTML = `<h3>אימייל לשחזור החשבון</h3>
         <label>כתובת אימייל<input type="email" name="email" maxlength="254" required autocomplete="email" dir="ltr" disabled /></label>
@@ -93,11 +133,12 @@ export function openSettings(scene) {
         scene.events.once('shutdown', () => { secret.value = ''; });
     }
     const dismiss = () => {
-        if (activating || savingEmail) return;
+        if (activating || savingEmail || savingGender) return;
         scene.sound.play('ui-close');
         close();
     };
-    close = mountModal(scene, overlay, dismiss, 'settingsModal');
+    const closeModal = mountModal(scene, overlay, dismiss, 'settingsModal');
+    close = (...args) => { cleanupAge(); closeModal(...args); };
     scene.multiplayer.requestInventory('account:recoveryEmail', {}).then(result => {
         if (overlay.isConnected) showEmail(result);
     }).catch(error => { if (overlay.isConnected) emailStatus.textContent = error.message; });

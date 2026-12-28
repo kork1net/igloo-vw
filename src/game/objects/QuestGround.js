@@ -4,7 +4,7 @@ export function createQuestGround(scene) {
     const objects = new Map();
     let previous, pending = false, target = null, retryAt = 0, stopped = false, nextPoll = 0;
     const blocked = () => !scene.input.enabled || scene.activeResident || scene.inventoryWindow
-        || scene.playerCard || scene.adminModal || scene.tradeModal || scene.snowGame || scene.coffeeGame;
+        || scene.playerCard || scene.adminModal || scene.tradeModal || scene.snowGame || scene.coffeeGame || scene.magicGame || scene.escapeGame;
     const render = items => {
         const ids = new Set(items.map(item => item.id));
         for (const [id, object] of objects) if (!ids.has(id)) { object.destroy(); objects.delete(id); }
@@ -21,6 +21,19 @@ export function createQuestGround(scene) {
                 art.fillStyle(0x69406e).fillRect(-12, -11, 10, 11).fillRect(2, -11, 10, 11);
                 art.fillStyle(0xc994cf).fillRect(-9, -8, 6, 5).fillRect(3, -8, 6, 5);
                 art.fillStyle(0x9868ac).fillRect(-3, -8, 6, 12);
+            } else if (item.kind === 'crystal') {
+                art.fillStyle(0x397caa).fillRect(-7, -15, 14, 17);
+                art.fillStyle(0x85dcf4).fillRect(-5, -13, 10, 14);
+                art.fillStyle(0xe6fbff).fillRect(-3, -12, 3, 10);
+            } else if (item.kind === 'page') {
+                art.fillStyle(0x66587c).fillRect(-9, -15, 18, 21);
+                art.fillStyle(0xeee4ff).fillRect(-7, -13, 14, 17);
+                for (let y = -10; y < 0; y += 4) art.fillStyle(0x9a80b6).fillRect(-4, y, 8, 1);
+            } else if (item.kind === 'compass') {
+                art.fillStyle(0x795d31).fillRect(-9, -10, 18, 14);
+                art.fillStyle(0xe4c575).fillRect(-7, -8, 14, 10);
+                art.fillStyle(0x73508c).fillRect(-1, -10, 2, 15);
+                art.fillStyle(0xffedb4).fillRect(-4, -6, 3, 3);
             } else {
                 art.fillStyle(0x9b9d98).fillRect(-11, -12, 22, 16);
                 art.fillStyle(0xfff5da).fillRect(-9, -10, 18, 12);

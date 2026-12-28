@@ -2,6 +2,7 @@ import { mountModal } from './AdminGrants';
 import { createQuestButton } from './QuestButton';
 import { hasOpenMinigame } from './NotificationGate';
 import settings from '../../../shared/rank-settings.json';
+import { createCoinIcon } from './CoinIcon';
 
 // Match the eight frames in levels-symbols.png, ending with the ice crystal.
 const rankColors = ['122, 111, 245', '71, 169, 247', '206, 89, 231',
@@ -19,7 +20,16 @@ export function queueRankUp(scene, previous, inventory) {
 
 export function showNextRankUp(scene) {
     const userId = scene.registry.get('auth')?.user?.id;
-    const queue = scene.registry.get('rankUpQueue') || [];
+    if (scene.rankUpModal) return;
+    const inventory = scene.registry.get('inventory');
+    const storedQueue = scene.registry.get('rankUpQueue') || [];
+    let queue = storedQueue.filter(entry => entry.to <= inventory?.level);
+    if (queue.length !== storedQueue.length) scene.registry.set('rankUpQueue', queue);
+    const reward = inventory?.rankRewardNotices?.[0];
+    if (reward && userId) {
+        const to = reward.retroactive ? inventory.level : reward.to;
+        queue = [{ ...reward, to, userId }, ...queue.filter(entry => entry.userId === userId && entry.to > reward.to)];
+    }
     if (!queue.length) return;
     if (queue[0].userId !== userId) { scene.registry.set('rankUpQueue', []); return; }
     if (!scene.sys.isActive() || !scene.multiplayer?.socket?.connected || !scene.input.enabled
@@ -39,7 +49,12 @@ export function showNextRankUp(scene) {
         <p class="rank-up-caption"></p><div class="rank-up-actions"></div>
     </section>`;
     const stage = overlay.querySelector('.rank-up-stage');
-    for (const [level, name] of [[entry.from, 'old'], [entry.to, 'new']]) {
+    if (entry.retroactive) {
+        overlay.querySelector('h2').textContent = `ברכות על היותכם בדרגה ${entry.to}!`;
+        overlay.classList.add('rank-reward-retroactive');
+    }
+    const badges = entry.retroactive ? [[entry.to, 'new']] : [[entry.from, 'old'], [entry.to, 'new']];
+    for (const [level, name] of badges) {
         const frame = scene.textures.getFrame('levels-symbols', level - 1);
         const canvas = document.createElement('canvas');
         canvas.width = frame.cutWidth; canvas.height = frame.cutHeight;
@@ -49,16 +64,30 @@ export function showNextRankUp(scene) {
             frame.cutWidth, frame.cutHeight, 0, 0, frame.cutWidth, frame.cutHeight);
         stage.append(canvas);
     }
-    overlay.querySelector('.rank-up-caption').textContent = `מדרגה ${entry.from} לדרגה ${entry.to}`;
+    overlay.querySelector('.rank-up-caption').textContent = entry.retroactive
+        ? 'כל פרסי הדרגות שהגעתם אליהן מחכים לכם!' : `מדרגה ${entry.from} לדרגה ${entry.to}`;
+    if (entry.coins) {
+        const prize = document.createElement('p'); prize.className = 'rank-reward-coins';
+        prize.append(createCoinIcon(48), document.createTextNode(`${entry.coins.toLocaleString('he-IL')} מטבעות נוספו לחשבונכם`));
+        overlay.querySelector('.rank-up-caption').after(prize);
+    }
     let closing = false;
-    const dismiss = () => {
+    const dismiss = async () => {
         if (closing) return;
         closing = true;
+        if (entry.id) {
+            try { await scene.multiplayer.requestInventory('rank:ackReward', { id: entry.id }); }
+            catch (error) {
+                closing = false;
+                overlay.querySelector('.rank-up-caption').textContent = error.message;
+                return;
+            }
+        }
         scene.sound.play('ui-close');
         close();
     };
     overlay.querySelector('.rank-up-actions').append(createQuestButton('rank-up-done', dismiss));
     scene.registry.set('rankUpQueue', queue.slice(1));
     const close = mountModal(scene, overlay, dismiss, 'rankUpModal');
-    scene.sound.play('levelup-sfx');
+    scene.sound.play(entry.retroactive ? 'achievement-sfx' : 'levelup-sfx');
 }

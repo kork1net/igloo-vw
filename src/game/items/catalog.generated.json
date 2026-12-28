@@ -14,6 +14,26 @@
   ],
   "items": [
     {
+      "id": "accessory/amethyst-necklace",
+      "slot": "necklace",
+      "name": "שרשרת גביש אמטיסט",
+      "texture": "clothing:accessory/amethyst-necklace",
+      "path": "assets/items/accessory/amethyst-necklace.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {}
+    },
+    {
+      "id": "accessory/binoculars-glasses",
+      "slot": "glasses",
+      "name": "משקפת חוקר הקרח",
+      "texture": "clothing:accessory/binoculars-glasses",
+      "path": "assets/items/accessory/binoculars-glasses.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {}
+    },
+    {
       "id": "accessory/black-sun-glasses",
       "slot": "glasses",
       "name": "black-sun-glasses",
@@ -148,6 +168,102 @@
       "hue": 0,
       "palette": {
         "#707070": "#e0e5eb"
+      }
+    },
+    {
+      "id": "accessory/red-eyes",
+      "slot": "accessory",
+      "name": "עיניים אדומות",
+      "sortGroup": "magic-eyes",
+      "texture": "clothing:accessory/red-eyes",
+      "path": "assets/items/accessory/red-eyes.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {}
+    },
+    {
+      "id": "accessory/red-eyes--blue",
+      "slot": "accessory",
+      "name": "עיניים כחולות",
+      "sortGroup": "magic-eyes",
+      "texture": "clothing:accessory/red-eyes",
+      "path": "assets/items/accessory/red-eyes.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "accessory/red-eyes",
+      "hue": 0,
+      "palette": {
+        "#c12625": "#267fc7",
+        "#df4342": "#52b2f9"
+      }
+    },
+    {
+      "id": "accessory/red-eyes--dark",
+      "slot": "accessory",
+      "name": "עיני מכשף אופל",
+      "sortGroup": "magic-eyes",
+      "texture": "clothing:accessory/red-eyes",
+      "path": "assets/items/accessory/red-eyes.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "accessory/red-eyes",
+      "hue": 0,
+      "palette": {
+        "#c12625": "#c12642",
+        "#df4342": "#ff4d68"
+      }
+    },
+    {
+      "id": "accessory/red-eyes--green",
+      "slot": "accessory",
+      "name": "עיניים ירוקות",
+      "sortGroup": "magic-eyes",
+      "texture": "clothing:accessory/red-eyes",
+      "path": "assets/items/accessory/red-eyes.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "accessory/red-eyes",
+      "hue": 0,
+      "palette": {
+        "#c12625": "#27bf57",
+        "#df4342": "#52f981"
+      }
+    },
+    {
+      "id": "accessory/red-eyes--purple",
+      "slot": "accessory",
+      "name": "עיניים סגולות",
+      "sortGroup": "magic-eyes",
+      "texture": "clothing:accessory/red-eyes",
+      "path": "assets/items/accessory/red-eyes.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "accessory/red-eyes",
+      "hue": 0,
+      "palette": {
+        "#c12625": "#9232d3",
+        "#df4342": "#b852f9"
+      }
+    },
+    {
+      "id": "accessory/red-eyes--yellow",
+      "slot": "accessory",
+      "name": "עיניים צהובות",
+      "sortGroup": "magic-eyes",
+      "texture": "clothing:accessory/red-eyes",
+      "path": "assets/items/accessory/red-eyes.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "accessory/red-eyes",
+      "hue": 0,
+      "palette": {
+        "#c12625": "#9f7600",
+        "#df4342": "#c89b10"
       }
     },
     {
@@ -759,6 +875,206 @@
       }
     },
     {
+      "id": "hands/atlas",
+      "slot": "hands",
+      "name": "אטלס הכוכבים",
+      "texture": "clothing:hands/atlas",
+      "path": "assets/items/hands/atlas.png",
+      "frameWidth": 104,
+      "frameHeight": 101,
+      "walkTextures": {},
+      "handheld": {
+        "layout": "expanded"
+      }
+    },
+    {
+      "id": "hands/BlueWand",
+      "slot": "hands",
+      "name": "שרביט כחול",
+      "texture": "clothing:hands/BlueWand",
+      "path": "assets/items/hands/BlueWand.png",
+      "frameWidth": 104,
+      "frameHeight": 101,
+      "walkTextures": {},
+      "handheld": {
+        "layout": "expanded"
+      },
+      "handEffect": {
+        "color": 6539775,
+        "colors": [
+          2181994,
+          5419769,
+          8440572,
+          13757950,
+          10804223
+        ]
+      }
+    },
+    {
+      "id": "hands/BlueWand--dark",
+      "slot": "hands",
+      "name": "שרביט מכשף אופל",
+      "texture": "clothing:hands/BlueWand",
+      "path": "assets/items/hands/BlueWand.png",
+      "frameWidth": 104,
+      "frameHeight": 101,
+      "walkTextures": {},
+      "handheld": {
+        "layout": "expanded"
+      },
+      "handEffect": {
+        "color": 16726881,
+        "colors": [
+          6033957,
+          15088473,
+          16744853,
+          16769767,
+          16758980
+        ]
+      },
+      "sourceItem": "hands/BlueWand",
+      "hue": 0,
+      "palette": {
+        "#214b6a": "#5c1225",
+        "#52b2f9": "#e63b59",
+        "#80cafc": "#ff8195",
+        "#d1edfe": "#ffe2e7",
+        "#a4dbff": "#ffb8c4",
+        "#4d2b1e": "#111018",
+        "#925b45": "#292735",
+        "#ae7760": "#494354",
+        "#cf9881": "#73687e"
+      }
+    },
+    {
+      "id": "hands/BlueWand--green",
+      "slot": "hands",
+      "name": "שרביט ירוק",
+      "texture": "clothing:hands/BlueWand",
+      "path": "assets/items/hands/BlueWand.png",
+      "frameWidth": 104,
+      "frameHeight": 101,
+      "walkTextures": {},
+      "handheld": {
+        "layout": "expanded"
+      },
+      "handEffect": {
+        "color": 6482330,
+        "colors": [
+          2189879,
+          5437825,
+          8453282,
+          13762269,
+          10813377
+        ]
+      },
+      "sourceItem": "hands/BlueWand",
+      "hue": 0,
+      "palette": {
+        "#214b6a": "#216a37",
+        "#52b2f9": "#52f981",
+        "#80cafc": "#80fca2",
+        "#d1edfe": "#d1fedd",
+        "#a4dbff": "#a4ffc1"
+      }
+    },
+    {
+      "id": "hands/BlueWand--purple",
+      "slot": "hands",
+      "name": "שרביט סגול",
+      "texture": "clothing:hands/BlueWand",
+      "path": "assets/items/hands/BlueWand.png",
+      "frameWidth": 104,
+      "frameHeight": 101,
+      "walkTextures": {},
+      "handheld": {
+        "layout": "expanded"
+      },
+      "handEffect": {
+        "color": 12943615,
+        "colors": [
+          5251434,
+          12079865,
+          13664508,
+          15585790,
+          14394623
+        ]
+      },
+      "sourceItem": "hands/BlueWand",
+      "hue": 0,
+      "palette": {
+        "#214b6a": "#50216a",
+        "#52b2f9": "#b852f9",
+        "#80cafc": "#d080fc",
+        "#d1edfe": "#edd1fe",
+        "#a4dbff": "#dba4ff"
+      }
+    },
+    {
+      "id": "hands/BlueWand--red",
+      "slot": "hands",
+      "name": "שרביט אדום",
+      "texture": "clothing:hands/BlueWand",
+      "path": "assets/items/hands/BlueWand.png",
+      "frameWidth": 104,
+      "frameHeight": 101,
+      "walkTextures": {},
+      "handheld": {
+        "layout": "expanded"
+      },
+      "handEffect": {
+        "color": 16740229,
+        "colors": [
+          6955307,
+          16339567,
+          16547987,
+          16699865,
+          16753845
+        ]
+      },
+      "sourceItem": "hands/BlueWand",
+      "hue": 0,
+      "palette": {
+        "#214b6a": "#6a212b",
+        "#52b2f9": "#f9526f",
+        "#80cafc": "#fc8093",
+        "#d1edfe": "#fed1d9",
+        "#a4dbff": "#ffa4b5"
+      }
+    },
+    {
+      "id": "hands/BlueWand--yellow",
+      "slot": "hands",
+      "name": "שרביט צהוב",
+      "texture": "clothing:hands/BlueWand",
+      "path": "assets/items/hands/BlueWand.png",
+      "frameWidth": 104,
+      "frameHeight": 101,
+      "walkTextures": {},
+      "handheld": {
+        "layout": "expanded"
+      },
+      "handEffect": {
+        "color": 16770688,
+        "colors": [
+          6970145,
+          16375634,
+          16575104,
+          16709585,
+          16773284
+        ]
+      },
+      "sourceItem": "hands/BlueWand",
+      "hue": 0,
+      "palette": {
+        "#214b6a": "#6a5b21",
+        "#52b2f9": "#f9df52",
+        "#80cafc": "#fcea80",
+        "#d1edfe": "#fef7d1",
+        "#a4dbff": "#fff0a4"
+      }
+    },
+    {
       "id": "hands/box-hold",
       "slot": "hands",
       "name": "box-hold",
@@ -779,6 +1095,45 @@
       "walkTextures": {}
     },
     {
+      "id": "hands/compass",
+      "slot": "hands",
+      "name": "מצפן ההרפתקנים",
+      "texture": "clothing:hands/compass",
+      "path": "assets/items/hands/compass.png",
+      "frameWidth": 104,
+      "frameHeight": 101,
+      "walkTextures": {},
+      "handheld": {
+        "layout": "expanded"
+      }
+    },
+    {
+      "id": "hands/flashlight",
+      "slot": "hands",
+      "name": "פנס הסיור של ליאו",
+      "texture": "clothing:hands/flashlight",
+      "path": "assets/items/hands/flashlight.png",
+      "frameWidth": 104,
+      "frameHeight": 101,
+      "walkTextures": {},
+      "handheld": {
+        "layout": "expanded"
+      }
+    },
+    {
+      "id": "hands/notebook",
+      "slot": "hands",
+      "name": "מחברת השטח של קריו",
+      "texture": "clothing:hands/notebook",
+      "path": "assets/items/hands/notebook.png",
+      "frameWidth": 104,
+      "frameHeight": 101,
+      "walkTextures": {},
+      "handheld": {
+        "layout": "expanded"
+      }
+    },
+    {
       "id": "hands/sofgania-choco",
       "slot": "hands",
       "name": "sofgania-choco",
@@ -794,6 +1149,121 @@
       "name": "sofgania-riba",
       "texture": "clothing:hands/sofgania-riba",
       "path": "assets/items/hands/sofgania-riba.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {}
+    },
+    {
+      "id": "hands/winter-gloves",
+      "slot": "hands",
+      "name": "כפפות חורף אדומות",
+      "texture": "clothing:hands/winter-gloves",
+      "path": "assets/items/hands/winter-gloves.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {}
+    },
+    {
+      "id": "hands/winter-gloves--black",
+      "slot": "hands",
+      "name": "כפפות חורף שחורות",
+      "texture": "clothing:hands/winter-gloves",
+      "path": "assets/items/hands/winter-gloves.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hands/winter-gloves",
+      "hue": 0,
+      "palette": {
+        "#d35151": "#343943",
+        "#e8b6b6": "#777d88",
+        "#7b1e1e": "#131720",
+        "#ffe0e0": "#aeb4bf",
+        "#b43e3e": "#242933"
+      }
+    },
+    {
+      "id": "hands/winter-gloves--blue",
+      "slot": "hands",
+      "name": "כפפות חורף כחולות",
+      "texture": "clothing:hands/winter-gloves",
+      "path": "assets/items/hands/winter-gloves.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hands/winter-gloves",
+      "hue": 0,
+      "palette": {
+        "#d35151": "#486bba",
+        "#e8b6b6": "#b6c6e8",
+        "#7b1e1e": "#001a54",
+        "#ffe0e0": "#e0eaff",
+        "#b43e3e": "#2f4c8e"
+      }
+    },
+    {
+      "id": "hands/winter-gloves--gray",
+      "slot": "hands",
+      "name": "כפפות חורף אפורות",
+      "texture": "clothing:hands/winter-gloves",
+      "path": "assets/items/hands/winter-gloves.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hands/winter-gloves",
+      "hue": 0,
+      "palette": {
+        "#d35151": "#9299a3",
+        "#e8b6b6": "#c6cbd2",
+        "#7b1e1e": "#454c58",
+        "#ffe0e0": "#edf0f4",
+        "#b43e3e": "#707884"
+      }
+    },
+    {
+      "id": "hands/winter-gloves--green",
+      "slot": "hands",
+      "name": "כפפות חורף ירוקות",
+      "texture": "clothing:hands/winter-gloves",
+      "path": "assets/items/hands/winter-gloves.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hands/winter-gloves",
+      "hue": 0,
+      "palette": {
+        "#d35151": "#2cb617",
+        "#e8b6b6": "#bce8b6",
+        "#7b1e1e": "#0f7700",
+        "#ffe0e0": "#e5ffe0",
+        "#b43e3e": "#149800"
+      }
+    },
+    {
+      "id": "hands/winter-gloves--purple",
+      "slot": "hands",
+      "name": "כפפות חורף סגולות",
+      "texture": "clothing:hands/winter-gloves",
+      "path": "assets/items/hands/winter-gloves.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hands/winter-gloves",
+      "hue": 0,
+      "palette": {
+        "#d35151": "#9d61c5",
+        "#e8b6b6": "#d6b6e8",
+        "#7b1e1e": "#4c216d",
+        "#ffe0e0": "#f2e0ff",
+        "#b43e3e": "#733994"
+      }
+    },
+    {
+      "id": "hat/aurora-hat",
+      "slot": "hat",
+      "name": "כובע זוהר הקוטב",
+      "texture": "clothing:hat/aurora-hat",
+      "path": "assets/items/hat/aurora-hat.png",
       "frameWidth": 64,
       "frameHeight": 78,
       "walkTextures": {}
@@ -984,6 +1454,16 @@
       }
     },
     {
+      "id": "hat/minsara-crown",
+      "slot": "hat",
+      "name": "כתר המנסרה",
+      "texture": "clothing:hat/minsara-crown",
+      "path": "assets/items/hat/minsara-crown.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {}
+    },
+    {
       "id": "hat/winter-beanie",
       "slot": "hat",
       "name": "כובע חורף ירוק",
@@ -1046,6 +1526,117 @@
         "#16a800": "#c34848",
         "#149800": "#b43e3e"
       }
+    },
+    {
+      "id": "hat/wizard-hat",
+      "slot": "hat",
+      "name": "כובע מכשף אדום",
+      "palette": {
+        "#ffa956": "#e68691",
+        "#ffdcbb": "#ffd6dc"
+      },
+      "sortGroup": "wizard-hat",
+      "texture": "clothing:hat/wizard-hat",
+      "path": "assets/items/hat/wizard-hat.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {}
+    },
+    {
+      "id": "hat/wizard-hat--blue",
+      "slot": "hat",
+      "name": "כובע מכשף כחול",
+      "palette": {
+        "#ffa956": "#91d5f5",
+        "#ffdcbb": "#e5f6ff",
+        "#903a46": "#428fc7",
+        "#54161e": "#214b6a"
+      },
+      "sortGroup": "wizard-hat",
+      "texture": "clothing:hat/wizard-hat",
+      "path": "assets/items/hat/wizard-hat.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hat/wizard-hat",
+      "hue": 0
+    },
+    {
+      "id": "hat/wizard-hat--dark",
+      "slot": "hat",
+      "name": "כובע מכשף אופל",
+      "palette": {
+        "#ffa956": "#d83b55",
+        "#ffdcbb": "#ff8b9f",
+        "#903a46": "#292735",
+        "#54161e": "#111018",
+        "#f5ff00": "#ff385b"
+      },
+      "sortGroup": "wizard-hat",
+      "texture": "clothing:hat/wizard-hat",
+      "path": "assets/items/hat/wizard-hat.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hat/wizard-hat",
+      "hue": 0
+    },
+    {
+      "id": "hat/wizard-hat--green",
+      "slot": "hat",
+      "name": "כובע מכשף ירוק",
+      "palette": {
+        "#ffa956": "#8de0ac",
+        "#ffdcbb": "#dcffe7",
+        "#903a46": "#3f9e5e",
+        "#54161e": "#216a37"
+      },
+      "sortGroup": "wizard-hat",
+      "texture": "clothing:hat/wizard-hat",
+      "path": "assets/items/hat/wizard-hat.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hat/wizard-hat",
+      "hue": 0
+    },
+    {
+      "id": "hat/wizard-hat--purple",
+      "slot": "hat",
+      "name": "כובע מכשף סגול",
+      "palette": {
+        "#ffa956": "#cba2eb",
+        "#ffdcbb": "#f1ddff",
+        "#903a46": "#9346c7",
+        "#54161e": "#50216a"
+      },
+      "sortGroup": "wizard-hat",
+      "texture": "clothing:hat/wizard-hat",
+      "path": "assets/items/hat/wizard-hat.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hat/wizard-hat",
+      "hue": 0
+    },
+    {
+      "id": "hat/wizard-hat--yellow",
+      "slot": "hat",
+      "name": "כובע מכשף צהוב",
+      "palette": {
+        "#ffa956": "#fff0a5",
+        "#ffdcbb": "#fffbe0",
+        "#903a46": "#f8df78",
+        "#54161e": "#9c8033"
+      },
+      "sortGroup": "wizard-hat",
+      "texture": "clothing:hat/wizard-hat",
+      "path": "assets/items/hat/wizard-hat.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hat/wizard-hat",
+      "hue": 0
     },
     {
       "id": "pants/baggy-gray-pants",
@@ -1429,6 +2020,16 @@
       "walkTextures": {}
     },
     {
+      "id": "shirt/expedition-coat",
+      "slot": "shirt",
+      "name": "מעיל המשלחת",
+      "texture": "clothing:shirt/expedition-coat",
+      "path": "assets/items/shirt/expedition-coat.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {}
+    },
+    {
       "id": "shirt/green-shirt",
       "slot": "shirt",
       "name": "green-shirt",
@@ -1775,6 +2376,149 @@
       }
     },
     {
+      "id": "shirt/winter-sweater--turquoise-pearl",
+      "slot": "shirt",
+      "name": "סוודר חורף טורקיז וסגול קריסטלי",
+      "texture": "clothing:shirt/winter-sweater",
+      "path": "assets/items/shirt/winter-sweater.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "shirt/winter-sweater",
+      "hue": 0,
+      "palette": {
+        "#3e398a": "#21848e",
+        "#040036": "#102b43",
+        "#a8a2ff": "#f4dfff",
+        "#322d78": "#1b697a",
+        "#28236d": "#185366",
+        "#6159d4": "#a27ae5",
+        "#847ed3": "#d8b8ff",
+        "#655ecb": "#7757bc"
+      }
+    },
+    {
+      "id": "shirt/wizard-torso",
+      "slot": "shirt",
+      "name": "חליפת מכשף אדומה",
+      "palette": {
+        "#ffa956": "#e68691",
+        "#ffdcbb": "#ffd6dc"
+      },
+      "sortGroup": "wizard-torso",
+      "texture": "clothing:shirt/wizard-torso",
+      "path": "assets/items/shirt/wizard-torso.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {}
+    },
+    {
+      "id": "shirt/wizard-torso--blue",
+      "slot": "shirt",
+      "name": "חליפת מכשף כחולה",
+      "palette": {
+        "#ffa956": "#91d5f5",
+        "#ffdcbb": "#e5f6ff",
+        "#903a46": "#428fc7",
+        "#54161e": "#214b6a",
+        "#46000a": "#002846",
+        "#68262f": "#2f5875"
+      },
+      "sortGroup": "wizard-torso",
+      "texture": "clothing:shirt/wizard-torso",
+      "path": "assets/items/shirt/wizard-torso.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "shirt/wizard-torso",
+      "hue": 0
+    },
+    {
+      "id": "shirt/wizard-torso--dark",
+      "slot": "shirt",
+      "name": "חליפת מכשף אופל",
+      "palette": {
+        "#ffa956": "#d83b55",
+        "#ffdcbb": "#ff8b9f",
+        "#903a46": "#292735",
+        "#54161e": "#111018",
+        "#46000a": "#191721",
+        "#68262f": "#3b3544",
+        "#f5ff00": "#ff385b"
+      },
+      "sortGroup": "wizard-torso",
+      "texture": "clothing:shirt/wizard-torso",
+      "path": "assets/items/shirt/wizard-torso.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "shirt/wizard-torso",
+      "hue": 0
+    },
+    {
+      "id": "shirt/wizard-torso--green",
+      "slot": "shirt",
+      "name": "חליפת מכשף ירוקה",
+      "palette": {
+        "#ffa956": "#8de0ac",
+        "#ffdcbb": "#dcffe7",
+        "#903a46": "#3f9e5e",
+        "#54161e": "#216a37",
+        "#46000a": "#004613",
+        "#68262f": "#2b6741"
+      },
+      "sortGroup": "wizard-torso",
+      "texture": "clothing:shirt/wizard-torso",
+      "path": "assets/items/shirt/wizard-torso.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "shirt/wizard-torso",
+      "hue": 0
+    },
+    {
+      "id": "shirt/wizard-torso--purple",
+      "slot": "shirt",
+      "name": "חליפת מכשף סגולה",
+      "palette": {
+        "#ffa956": "#cba2eb",
+        "#ffdcbb": "#f1ddff",
+        "#903a46": "#9346c7",
+        "#54161e": "#50216a",
+        "#46000a": "#31004d",
+        "#68262f": "#612f86"
+      },
+      "sortGroup": "wizard-torso",
+      "texture": "clothing:shirt/wizard-torso",
+      "path": "assets/items/shirt/wizard-torso.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "shirt/wizard-torso",
+      "hue": 0
+    },
+    {
+      "id": "shirt/wizard-torso--yellow",
+      "slot": "shirt",
+      "name": "חליפת מכשף צהובה",
+      "palette": {
+        "#ffa956": "#fff0a5",
+        "#ffdcbb": "#fffbe0",
+        "#903a46": "#f8df78",
+        "#54161e": "#9c8033",
+        "#46000a": "#6e5000",
+        "#68262f": "#baa14a"
+      },
+      "sortGroup": "wizard-torso",
+      "texture": "clothing:shirt/wizard-torso",
+      "path": "assets/items/shirt/wizard-torso.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "shirt/wizard-torso",
+      "hue": 0
+    },
+    {
       "id": "shoes/gray-shoes",
       "slot": "shoes",
       "name": "נעליים אפורות",
@@ -1954,6 +2698,32 @@
         "#551010": "#10551b",
         "#ac3232": "#32ac47",
         "#d76b6b": "#6bd77d"
+      }
+    },
+    {
+      "id": "shoes/red-sneakers--purple",
+      "slot": "shoes",
+      "name": "סניקרס סגולות",
+      "texture": "clothing:shoes/red-sneakers",
+      "path": "assets/items/shoes/red-sneakers.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {
+        "player-walk-1": {
+          "texture": "clothing:shoes/red-sneakers:walk-1",
+          "path": "assets/items/shoes/red-sneakers-walk-1.png"
+        },
+        "player-walk-2": {
+          "texture": "clothing:shoes/red-sneakers:walk-2",
+          "path": "assets/items/shoes/red-sneakers-walk-2.png"
+        }
+      },
+      "sourceItem": "shoes/red-sneakers",
+      "hue": 0,
+      "palette": {
+        "#551010": "#3d1b60",
+        "#ac3232": "#8650b5",
+        "#d76b6b": "#b888df"
       }
     }
   ]

@@ -22,6 +22,9 @@ try {
     assert.throws(() => trades.request('alice', 'alice'));
     assert.throws(() => trades.request('alice', 'elsewhere'));
     let id = trades.request('alice', 'bob');
+    users[0].isModerator=true;
+    assert.equal(trades.view(trades.sessions.get(id),0).players[0].isModerator,true,'Trade bubbles receive the trusted moderator role');
+    assert.equal(trades.view(trades.sessions.get(id),0).players[1].isModerator,false);
     assert.equal(presence.length, 0, 'A pending invitation does not display the trading badge');
     assert.throws(() => trades.request('eve', 'bob'));
     assert.throws(() => trades.respond('alice', { id, accept: true }));

@@ -1,4 +1,5 @@
 {
+  "cryo-full-survey": ["stage-1", "stage-2", "stage-3"],
   "lost-delivery": [
     "parcels",
     "rani-delivery",

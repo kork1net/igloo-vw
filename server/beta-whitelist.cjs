@@ -4,12 +4,17 @@ const path = require('node:path');
 const waitingMessage = 'החשבון שלכם נוצר! איגלו נמצא כרגע בבטא סגורה. הכניסה תתאפשר לאחר אישור הצוות.';
 
 class BetaWhitelist {
-    constructor(filename, { enabled = true, now = Date.now } = {}) {
+    constructor(filename, { enabled = true, maintenance = false, now = Date.now } = {}) {
         this.filename = filename; this.now = now;
         this.data = fs.existsSync(filename) ? JSON.parse(fs.readFileSync(filename, 'utf8'))
             : { enabled, users: [] };
         if (typeof this.data.enabled !== 'boolean' || !Array.isArray(this.data.users)) throw Error('Invalid beta whitelist');
         this.data.requests ||= [];
+        // Apply this release's update lock once, including existing installations.
+        // An administrator's choice survives subsequent restarts and deployments.
+        if (this.data.updateModeVersion !== 2) {
+            this.save({ ...this.data, updateModeVersion: 2, maintenance });
+        }
         if (!fs.existsSync(filename)) this.save(this.data);
     }
     save(next) {
@@ -19,6 +24,10 @@ class BetaWhitelist {
         this.data = next;
     }
     access(user) {
+        if (this.data.maintenance && !user?.isAdmin) return {
+            enabled: this.data.enabled, maintenance: true, allowed: false,
+            message: 'המשחק במצב עדכון - נסו שוב בדקות הקרובות.'
+        };
         const allowed = Boolean(user && (user.isAdmin || !this.data.enabled || this.data.users.some(entry => entry.id === user.id)));
         const request = this.data.requests.find(entry => entry.id === user?.id);
         const retryAt = request?.status === 'declined' ? request.reviewedAt + 86400000 : null;
@@ -29,6 +38,7 @@ class BetaWhitelist {
     requestEntry(user) {
         if (!user?.id) throw Error('יש להתחבר לחשבון כדי לשלוח בקשה.');
         const access = this.access(user);
+        if (access.maintenance) return access;
         if (access.allowed || access.requestStatus === 'pending') return access;
         if (access.retryAt > this.now()) throw Error('כבר נשלחה בקשה שנבדקה. ניתן לבקש שוב כעבור 24 שעות מההחלטה.');
         this.save({ ...this.data, requests: [...this.data.requests.filter(entry => entry.id !== user.id),
@@ -37,12 +47,14 @@ class BetaWhitelist {
     }
     list(actor) {
         if (!actor?.isAdmin) throw Error('ניהול רשימת הבטא זמין למנהלים בלבד.');
-        return { enabled: this.data.enabled, users: [...this.data.users].sort((a, b) => a.username.localeCompare(b.username, 'he')),
+        return { enabled: this.data.enabled, maintenance: this.data.maintenance, users: [...this.data.users].sort((a, b) => a.username.localeCompare(b.username, 'he')),
             requests: this.data.requests.filter(entry => entry.status === 'pending').sort((a, b) => a.requestedAt - b.requestedAt) };
     }
     update(actor, request, findUser) {
         this.list(actor);
-        if (request?.action === 'setEnabled' && typeof request.enabled === 'boolean') {
+        if (request?.action === 'setMaintenance' && typeof request.enabled === 'boolean') {
+            this.save({ ...this.data, maintenance: request.enabled });
+        } else if (request?.action === 'setEnabled' && typeof request.enabled === 'boolean') {
             this.save({ ...this.data, enabled: request.enabled });
         } else if (['add', 'remove', 'decline'].includes(request?.action)) {
             const target = findUser(request.username);

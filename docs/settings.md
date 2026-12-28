@@ -21,6 +21,14 @@ player snapshots. Endpoints `account:recoveryEmail` and
 The profile-completion endpoint also preserves an already saved email.
 Tests: `node tests/settings-email.cjs`.
 
+Players can change their character gender using the male/female buttons in
+settings. `account:setGender` validates the selection and derives the account
+from the authenticated socket token. The saved choice persists across logins.
+The local avatar, remote avatars and open player cards update without a reload;
+eyelashes and blinking are rebuilt together so switching back removes them.
+The update uses the existing presence broadcast and preserves admin vanish.
+Tests: `node tests/settings-gender.cjs`.
+
 `AudioSettings.js` installs once per sound manager and applies category mute before
 playback, preserving each sound's configured volume. Keys containing `music` belong
 to background music; other keys belong to effects. Tests: `node tests/audio-settings.cjs`.

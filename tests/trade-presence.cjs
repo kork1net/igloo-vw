@@ -1,3 +1,4 @@
+const acceptedRegistrationConsent = require('./helpers/registration-consent.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { io: connect } = require('socket.io-client');
@@ -19,7 +20,7 @@ const request = (socket, name, data) => new Promise((resolve, reject) => socket.
     };
     const { socket: account } = await client({ account: true });
     const register = async username => {
-        const result = await request(account, 'auth:register', { birthDate: '2000-01-01', username, password: 'trade-presence-password' });
+        const result = await request(account, 'auth:register', { legalConsent: acceptedRegistrationConsent, birthDate: '2000-01-01', username, password: 'trade-presence-password' });
         assert.equal(result.ok, true); return result.token;
     };
     const aToken = await register('TradeAlpha'), bToken = await register('TradeBravo'), cToken = await register('TradeWatcher');

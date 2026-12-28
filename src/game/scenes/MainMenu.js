@@ -3,6 +3,7 @@ import { requestAccount, savedToken, saveToken } from '../network/Auth';
 import registration from '../../../shared/registration.json';
 import { registrationNameError } from '../../../shared/registration-name';
 import rooms from '../../../shared/rooms.json';
+import { canEnterRoom } from '../../../shared/room-access';
 import { getClothingItem } from '../items/Clothing';
 import { createSnowOverlay } from '../ui/Snow';
 import { openLegalDocument } from '../ui/LegalDocuments';
@@ -32,7 +33,7 @@ export class MainMenu extends Scene {
                 <button type="button" role="tab" data-mode="register">הרשמה</button>
             </div>
             <ol class="registration-progress" hidden aria-label="שלבי הרשמה">
-                <li>הדמות שלכם</li><li>פרטי החשבון</li><li>אימייל לשחזור</li>
+                <li>הדמות שלכם</li><li>פרטי החשבון</li><li>אימייל ואישורים</li>
             </ol>
             <div class="account-layout"><form>
                 <div class="registration-intro" hidden><h2>מתחילים עם הדמות שלכם</h2></div>
@@ -49,6 +50,12 @@ export class MainMenu extends Scene {
                 <div class="registration-email" hidden>
                     <h2>כמעט סיימנו!</h2>
                     <label>אימייל לשחזור (לא חובה)<input name="email" type="email" autocomplete="email" maxlength="254" dir="ltr" placeholder="name@example.com" /></label>
+                </div>
+                <div class="registration-consent" role="group" aria-label="אישורים להרשמה" hidden>
+                    <div class="registration-consent-row"><input id="registration-documents" name="documentsAccepted" type="checkbox" />
+                        <label for="registration-documents">קראתי ואני מסכים/ה ל<button type="button" data-document="rules">כללי המשחק</button> ול<button type="button" data-document="privacy">מדיניות הפרטיות</button>.</label></div>
+                    <div class="registration-consent-row registration-guardian" hidden><input id="registration-guardian" name="guardianDeclared" type="checkbox" />
+                        <label for="registration-guardian">הורה או אפוטרופוס קרא את המסמכים ואישר את השתתפותי במשחק.</label></div>
                 </div>
                 <button type="button" class="account-forgot">שכחתי סיסמה</button>
                 <p class="account-hint"></p>
@@ -333,7 +340,7 @@ export class MainMenu extends Scene {
         });
         const updateBetaRequest = access => {
             const send = root.querySelector('.beta-request-send');
-            send.hidden = access.requestStatus === 'pending' || access.retryAt > Date.now();
+            send.hidden = access.maintenance || access.requestStatus === 'pending' || access.retryAt > Date.now();
             root.querySelector('.account-beta-request').hidden = send.hidden;
         };
         const enterGame = result => {
@@ -362,7 +369,8 @@ export class MainMenu extends Scene {
             }
             this.registry.set('auth', result);
             this.registry.set('inventory', result.inventory);
-            const room = rooms.includes(result.inventory?.lastRoom) ? result.inventory.lastRoom : 'Game';
+            const room = rooms.includes(result.inventory?.lastRoom) && canEnterRoom(result.user, result.inventory.lastRoom)
+                ? result.inventory.lastRoom : 'Game';
             this.scene.start(room, { fromRoom: 'MainMenu' });
         };
         root.querySelector('.beta-request-send').addEventListener('click', async () => {

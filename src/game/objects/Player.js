@@ -6,6 +6,7 @@ import { createModeratorBadge } from './ModeratorBadge';
 import { adminStyle, stylePlayerName } from '../ui/AdminStyle';
 import { createMinigameBadge, createTradeBadge } from './MinigameBadge';
 import { resolveMovement } from '../../../shared/collision';
+import { roomMovementMargin } from '../../../shared/room-access';
 import { raisePlayerName } from './PlayerNameLayer';
 import { createAfkEffect } from './AfkEffect';
 
@@ -18,7 +19,7 @@ export class Player {
         this.username = username;
         this.gender = scene.registry.get('auth')?.user?.gender === 'female' ? 'female' : 'male';
         this.scene = scene;
-        this.movementMargin = scene.sys?.settings.key === 'Game' ? 25 : 65;
+        this.movementMargin = roomMovementMargin(scene.sys?.settings.key);
         this.speed = 220;
         this.runSpeed = 380;
         this.isRunning = false;
@@ -105,7 +106,6 @@ export class Player {
     setAfk(active) {
         this.afk = active === true;
         this.afkBadge.setVisible(this.afk);
-        this.scene.afkButton?.setText(this.afk ? 'AFK ?' : 'AFK');
     }
 
     setTrading(active) {
@@ -140,6 +140,12 @@ export class Player {
         showChatMessage(this, message);
     }
 
+
+    setGender(gender) {
+        this.gender = gender === 'female' ? 'female' : 'male';
+        this.clothing.setGender(this.gender);
+        this.clothing.update(this.currentDirectionFrame, this.facingLeft, this.body.x, this.body.texture.key);
+    }
 
     setMoveTarget(x, y, run = false) {
         this.isRunning = run;

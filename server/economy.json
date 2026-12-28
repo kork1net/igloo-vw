@@ -4,6 +4,7 @@
   "hairPrice": 90,
   "colorPrice": 150,
   "exclusivePrice": 10,
+  "wizardPrices": { "hat": 500, "accessory": 500, "shirt": 500, "hands": 500 },
   "itemPrices": {
     "shirt/red-dress--white": 55,
     "shirt/red-dress--black": 55,
@@ -32,6 +33,12 @@
     "hat/winter-beanie": 35,
     "hat/winter-beanie--purple": 35,
     "hat/winter-beanie--red": 35,
-    "hat/winter-beanie--blue": 35
+    "hat/winter-beanie--blue": 35,
+    "hands/winter-gloves": 35,
+    "hands/winter-gloves--blue": 35,
+    "hands/winter-gloves--green": 35,
+    "hands/winter-gloves--purple": 35,
+    "hands/winter-gloves--black": 55,
+    "hands/winter-gloves--gray": 55
   }
 }

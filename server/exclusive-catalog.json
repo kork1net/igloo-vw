@@ -1,11 +1,20 @@
 [
   "hat/green-hat1--black",
-  "hat/green-hat1--white",
   "hat/green-hat1--gray",
+  "hat/green-hat1--white",
   "hair/boy-messy-hair-1",
   "hair/boy-messy-hair-1--black",
   "hair/boy-messy-hair-1--blonde",
   "hair/long-hair-with-bangs",
   "hair/long-hair-with-bangs--black",
-  "hair/long-hair-with-bangs--blonde"
+  "hair/long-hair-with-bangs--blonde",
+  "body-color/skin-light",
+  "body-color/skin",
+  "body-color/skin-tan",
+  "body-color/skin-dark",
+  "pants/baggy-gray-pants--black",
+  "pants/baggy-gray-pants",
+  "pants/baggy-gray-pants--white",
+  "shirt/winter-sweater--black-white",
+  "shirt/winter-sweater--turquoise-pearl"
 ]

@@ -1,0 +1,11 @@
+[
+  { "id": "label-shop", "room": "Shop", "x": 285, "y": 480, "art": "label" },
+  { "id": "label-cafe", "room": "Cafe", "x": 960, "y": 510, "art": "label" },
+  { "id": "label-square", "room": "Game", "x": 665, "y": 510, "art": "label" },
+  { "id": "spool-shop", "room": "Shop", "x": 1180, "y": 380, "art": "spool" },
+  { "id": "spool-heart", "room": "IglooCenter", "x": 1110, "y": 440, "art": "spool" },
+  { "id": "spool-igloo", "room": "IglooInterior", "x": 210, "y": 440, "art": "spool" },
+  { "id": "star-igloo", "room": "IglooInterior", "x": 1190, "y": 460, "art": "star" },
+  { "id": "star-heart", "room": "IglooCenter", "x": 950, "y": 515, "art": "star" },
+  { "id": "star-square", "room": "Game", "x": 450, "y": 555, "art": "star" }
+]

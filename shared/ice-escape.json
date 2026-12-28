@@ -1,0 +1,16 @@
+{
+  "width": 760,
+  "height": 500,
+  "columns": 11,
+  "rows": 7,
+  "tileSize": 56,
+  "left": 72,
+  "top": 88,
+  "playerSpeed": 155,
+  "freezeDuration": 1800,
+  "tileRespawnDelay": 6000,
+  "tileReformAnimation": 700,
+  "gemPoints": 45,
+  "speedMultiplier": 1.35,
+  "speedDuration": 5000
+}

@@ -1,12 +1,12 @@
-import { clothingSlots, getClothingItem, getClothingTexture } from '../items/Clothing';
+import { clothingSlots, getClothingItem, getClothingTexture, ClothingLayers } from '../items/Clothing';
 
 const caches = new WeakMap();
-function coloredFrame(scene, item, texture) {
-    const key = `${texture}:${item.tint ?? 0xffffff}:${item.hue || 0}`;
+function coloredFrame(scene, item, texture, frameIndex = 0) {
+    const key = `${texture}:${frameIndex}:${item.tint ?? 0xffffff}:${item.hue || 0}`;
     let cache = caches.get(scene.game);
     if (!cache) { cache = new Map(); caches.set(scene.game, cache); }
     if (cache.has(key)) return cache.get(key);
-    const frame = scene.textures.getFrame(texture, 0);
+    const frame = scene.textures.getFrame(texture, frameIndex);
     const canvas = document.createElement('canvas');
     canvas.width = frame.cutWidth; canvas.height = frame.cutHeight;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -65,4 +65,47 @@ export function createTradeAvatar(scene, player) {
     const glasses = getClothingItem(player.equipped.glasses);
     if (glasses) draw(coloredFrame(scene, glasses, getClothingTexture(scene, glasses)));
     return canvas;
+}
+
+// Compose native-size frames from the actual world clothing layers. Expanded
+// hand items keep their own frame bounds and pose offsets instead of being
+// squeezed into a fixed character-sized canvas.
+export function createMinigameAvatar(scene, player) {
+    const holder = scene.add.container(0, 0).setVisible(false);
+    const body = scene.add.sprite(0, 24, 'player', 0).setOrigin(.5, 1);
+    holder.add(body);
+    const layers = new ClothingLayers(scene, holder, 0, 24, 1, body, player.gender);
+    layers.setEquipment(player.equipped);
+    const frames = new Map();
+    const items = new Map([[body, getClothingItem(layers.equipped.bodyColor) || {}]]);
+    for (const [slot, sprite] of layers.sprites) items.set(sprite, getClothingItem(layers.equipped[slot]) || {});
+    const getFrame = (direction = 0, facingLeft = false, bodyTexture = 'player') => {
+        const key = `${direction}:${facingLeft}:${bodyTexture}`;
+        if (frames.has(key)) return frames.get(key);
+        const offsetX = direction === 6 ? (facingLeft ? -6 : 6) : 0;
+        body.setTexture(bodyTexture, direction).setFlipX(facingLeft); body.x = offsetX;
+        layers.update(direction, facingLeft, offsetX, bodyTexture);
+        const sprites = holder.list.filter(sprite => sprite.visible && sprite.frame && sprite.texture);
+        const sources = sprites.map(sprite => ({ sprite, source: coloredFrame(scene, items.get(sprite) || {}, sprite.texture.key, sprite.frame.name) }));
+        const left = Math.floor(Math.min(...sources.map(({ sprite, source }) => sprite.x - source.width * sprite.originX))) - 4;
+        const top = Math.floor(Math.min(...sources.map(({ sprite, source }) => sprite.y - source.height * sprite.originY))) - 4;
+        const right = Math.ceil(Math.max(...sources.map(({ sprite, source }) => sprite.x + source.width * (1 - sprite.originX)))) + 4;
+        const bottom = Math.ceil(Math.max(...sources.map(({ sprite, source }) => sprite.y + source.height * (1 - sprite.originY)))) + 4;
+        const canvas = document.createElement('canvas'); canvas.width = right - left; canvas.height = bottom - top;
+        const ctx = canvas.getContext('2d'); ctx.imageSmoothingEnabled = false;
+        for (const { sprite, source } of sources) {
+            ctx.save(); ctx.translate(sprite.x - left, sprite.y - top);
+            ctx.scale(sprite.flipX ? -1 : 1, sprite.flipY ? -1 : 1);
+            ctx.drawImage(source, -source.width * sprite.originX, -source.height * sprite.originY); ctx.restore();
+        }
+        const frame = { canvas, anchorX: -left, anchorY: -top };
+        frames.set(key, frame); return frame;
+    };
+    return { getFrame, destroy: () => { holder.destroy(); frames.clear(); } };
+}
+
+export function minigameDirection(dx, dy) {
+    const sector = Math.round(Math.atan2(dy, dx) / (Math.PI / 4));
+    return { direction: ({ 0: 6, 1: 3, 2: 0, 3: 2, 4: 6, '-4': 6, '-3': 5, '-2': 1, '-1': 4 })[sector],
+        facingLeft: sector === 4 || sector === -4 };
 }

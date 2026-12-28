@@ -41,11 +41,11 @@ try {
     assert.equal(hasResidentQuestNotice({ stage }, 'mia'), true, 'Completion marker follows the handoff resident');
     assert.throws(() => store.acceptQuest(user, chains[0].id, catalog));
     assert.throws(() => store.claimQuest(user, 'leo-welcome', 'first-purchase', catalog, true));
-    level(100); assert.equal(Object.keys(snapshot().quests).length, 2);
+    level(100); assert.equal(Object.keys(snapshot().quests).length, 5);
     assert.equal(snapshot().quests[chains[0].id].unread, true, 'New rank unlocks an unread chain');
-    level(260); assert.equal(Object.keys(snapshot().quests).length, 4);
-    level(520); assert.equal(Object.keys(snapshot().quests).length, 6);
-    level(940); assert.equal(Object.keys(snapshot().quests).length, 6);
+    level(260); assert.equal(Object.keys(snapshot().quests).length, 10);
+    level(520); assert.equal(Object.keys(snapshot().quests).length, 15);
+    level(940); assert.equal(Object.keys(snapshot().quests).length, 19);
     for (const chain of chains) {
         assert.ok(chain.steps.length >= 2);
         assert.ok(!JSON.stringify(chain).includes('\u2013'));
@@ -137,7 +137,7 @@ try {
     assert.equal(migrated['mia-big-evening'], undefined);
     assert.throws(() => store.claimQuest(oldUser, 'square-winter', 'winter-snow', catalog));
     // One objective for each minigame and collectible kind, including the tutorial.
-    const allSteps = chains.flatMap(chain => chain.steps).concat(require('../shared/leo-quests.json').steps);
+    const allSteps = chains.filter(chain => chain.release !== 'island-quests').flatMap(chain => chain.steps).concat(require('../shared/leo-quests.json').steps);
     assert.equal(allSteps.filter(step => step.rule === 'snowTotal').length, 1);
     assert.equal(allSteps.filter(step => step.rule === 'coffeeOrders').length, 1);
     for (const kind of ['parcel', 'napkin', 'ribbon']) {

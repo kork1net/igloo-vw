@@ -1,3 +1,4 @@
+const acceptedRegistrationConsent = require('./helpers/registration-consent.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -11,7 +12,7 @@ let now = Date.UTC(2026, 11, 23);
 const options = { clock: () => now, mailer: { enabled: true, send: async message => sent.push(message) } };
 (async () => {
     const accounts = new Accounts(path.join(directory, 'accounts.json'), options);
-    const register = data => accounts.register({ username: 'RecoverTest', password, birthDate: '2000-01-01', ...data });
+    const register = data => accounts.register({ legalConsent: acceptedRegistrationConsent, username: 'RecoverTest', password, birthDate: '2000-01-01', ...data });
     await assert.rejects(register({ birthDate: undefined }), /תאריך לידה/);
     await assert.rejects(register({ birthDate: '2020-02-30' }), /תקין/);
     await assert.rejects(register({ birthDate: '2025-01-01' }), /מגיל 5/);
@@ -61,7 +62,7 @@ const options = { clock: () => now, mailer: { enabled: true, send: async message
     const grant = recovery.verify({ challengeId: expiredGrant.challengeId, code: sent.at(-1).code }, 'verify-ip');
     now += 5 * 60000;
     await assert.rejects(recovery.complete({ resetToken: grant.resetToken, password, confirm: password }, 'complete-ip'));
-    await accounts.register({ username: 'NoEmailTest', password, birthDate: '2000-01-01' });
+    await accounts.register({ legalConsent: acceptedRegistrationConsent, username: 'NoEmailTest', password, birthDate: '2000-01-01' });
     const count = sent.length;
     recovery.request({ username: 'NoEmailTest', email: pair.email }, 'no-email-ip');
     await Promise.resolve(); assert.equal(sent.length, count);

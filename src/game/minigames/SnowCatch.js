@@ -8,6 +8,7 @@ import { addHoverOutline } from '../ui/HoverOutline';
 import { addButtonHover } from '../ui/ButtonHover';
 import { setWorldDepth } from '../objects/WorldDepth';
 import { createMinigameBadge } from '../objects/MinigameBadge';
+import { addLeaderboardButton } from '../ui/MinigameLeaderboard';
 
 const fallingItemFrames = {
     snow: { frame: 0, size: 24 },
@@ -93,6 +94,7 @@ export function openSnowCatch(scene) {
         </div></div></div>
     </section>`;
     const canvas = overlay.querySelector('canvas');
+    addLeaderboardButton(scene, overlay.querySelector('.snow-actions'), 'snow');
     if (isPhone()) {
         overlay.querySelector('.snow-help').textContent = 'גררו את האצבע על המגרש כדי להזיז את הסל. יש לכם 45 שניות!';
         canvas.setAttribute('aria-label', 'מגרש המשחק. גררו את האצבע ימינה ושמאלה כדי להזיז את הסל.');
@@ -306,8 +308,9 @@ export function openSnowCatch(scene) {
         const delta = Math.min(50, now - lastFrame); lastFrame = now;
         if (phase === 'playing') {
             const direction = Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'));
-            if (direction) targetX = direction > 0 ? config.width - 50 : 50;
-            basketX += Math.sign(targetX - basketX) * Math.min(Math.abs(targetX - basketX), config.basketSpeed * delta / 1000);
+            if (direction) targetX = Math.max(50, Math.min(config.width - 50,
+                basketX + direction * config.basketSpeed * delta / 1000));
+            basketX = targetX;
             if (state && now - lastSent >= 50) {
                 scene.multiplayer.socket?.emit('snow:input', { id: state.id, x: targetX }); lastSent = now;
             }

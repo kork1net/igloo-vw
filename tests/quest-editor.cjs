@@ -19,6 +19,12 @@ try {
     display.introduction = 'Preserved resident dialogue';
     display.steps[0].target = 999;
     display.steps[0].story = 'Preserved stage dialogue';
+    const oldCocoa = stale.find(value => value.id === 'mia-cocoa-reserve').steps[0];
+    delete oldCocoa.progressVersion;
+    oldCocoa.story = 'Outdated cumulative objective';
+    const oldSpool=stale.find(value=>value.id==='rani-runaway-spool').steps[0];
+    delete oldSpool.textVersion;
+    oldSpool.story='Outdated explicit location hint';
     stale.splice(stale.findIndex(value => value.id === 'square-winter'), 1);
     fs.writeFileSync(path.join(directory, 'resident-quests.json'), JSON.stringify(stale));
     const editor = new QuestEditor(directory);
@@ -27,6 +33,12 @@ try {
     assert.equal(restoredDisplay.introduction, 'Preserved resident dialogue');
     assert.equal(restoredDisplay.steps[0].story, 'Preserved stage dialogue');
     assert.equal(restoredDisplay.steps[0].target, 24);
+    const currentCocoa = editor.list('mia').find(value => value.id === 'mia-cocoa-reserve').steps[0];
+    assert.equal(currentCocoa.rule, 'coffeeOrdersRun');
+    assert.notEqual(currentCocoa.story, 'Outdated cumulative objective');
+    const currentSpool=editor.list('rani').find(value=>value.id==='rani-runaway-spool').steps[0];
+    assert.equal(currentSpool.textVersion,3);
+    assert.notEqual(currentSpool.story,'Outdated explicit location hint');
     assert.ok(chains.some(value => value.id === 'square-winter'), 'New shipped quests survive an older persistent copy');
     assert.equal(views({ rankingPoints: 259 }, {})['rani-display'], undefined);
     assert.equal(views({ rankingPoints: 260 }, {})['rani-display'].residentId, 'rani');

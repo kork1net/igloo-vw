@@ -1,10 +1,11 @@
+const acceptedRegistrationConsent = require('./helpers/registration-consent.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { Accounts } = require('../server/accounts.cjs');
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'igloo-settings-email-'));
 (async () => {
     const accounts = new Accounts(path.join(directory, 'accounts.json'));
-    const register = username => accounts.register({ username, password: 'settings-test-password', birthDate: '2000-01-01' });
+    const register = username => accounts.register({ legalConsent: acceptedRegistrationConsent, username, password: 'settings-test-password', birthDate: '2000-01-01' });
     const first = await register('EmailOwner');
     assert.deepEqual(accounts.recoveryEmail(first.token), { email: '', locked: false });
     assert.throws(() => accounts.setRecoveryEmail('invalid', { email: 'owner@example.com' }));

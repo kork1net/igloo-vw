@@ -1,0 +1,30 @@
+{
+  "name": "כובע מכשף אדום",
+  "sortGroup": "wizard-hat",
+  "palette": { "#ffa956": "#e68691", "#ffdcbb": "#ffd6dc" },
+  "variants": [
+    {
+      "id": "purple", "name": "כובע מכשף סגול",
+      "palette": { "#903a46": "#9346c7", "#54161e": "#50216a", "#ffa956": "#cba2eb", "#ffdcbb": "#f1ddff" }
+    },
+    {
+      "id": "blue", "name": "כובע מכשף כחול",
+      "palette": { "#903a46": "#428fc7", "#54161e": "#214b6a", "#ffa956": "#91d5f5", "#ffdcbb": "#e5f6ff" }
+    },
+    {
+      "id": "green", "name": "כובע מכשף ירוק",
+      "palette": { "#903a46": "#3f9e5e", "#54161e": "#216a37", "#ffa956": "#8de0ac", "#ffdcbb": "#dcffe7" }
+    },
+    {
+      "id": "yellow", "name": "כובע מכשף צהוב",
+      "palette": { "#903a46": "#f8df78", "#54161e": "#9c8033", "#ffa956": "#fff0a5", "#ffdcbb": "#fffbe0" }
+    },
+    {
+      "id": "dark", "name": "כובע מכשף אופל",
+      "palette": {
+        "#903a46": "#292735", "#54161e": "#111018",
+        "#ffa956": "#d83b55", "#ffdcbb": "#ff8b9f", "#f5ff00": "#ff385b"
+      }
+    }
+  ]
+}

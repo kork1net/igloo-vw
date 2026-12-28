@@ -65,7 +65,7 @@ try {
     assert.equal(restart.snapshot(firstMember, catalog).currency, initial.currency + 22);
     assert.equal(restart.snapshot(secondMember, catalog).currency, initial.currency + 22);
     const deductedUser = { id: 'deducted', username: 'Deducted' };
-    restart.persist(deductedUser, { ...restart.load(deductedUser), currency: 100, rankingPoints: 260 });
+    restart.persist(deductedUser, { ...restart.load(deductedUser), currency: 100, rankingPoints: 260, rankRewardsThrough: 3 });
     const deduction = { id: 'deduct-test-001', operation: 'remove', scope: 'player', kind: 'both', amount: 30, rankingAmount: 25 };
     assert.throws(() => restart.grant(deductedUser, recipient, deduction));
     assert.throws(() => restart.grant(deductedUser, admin, { ...deduction, operation: 'unknown' }));

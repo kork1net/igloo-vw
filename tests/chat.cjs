@@ -4,17 +4,20 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const { EventEmitter } = require('node:events');
+const { adminStyle } = require('../src/game/ui/AdminStyle.js');
 
 const bubbleCode = fs.readFileSync('src/game/objects/ChatBubble.js', 'utf8').replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '');
 const { showChatMessage, updateChatMessage } = vm.runInNewContext(
-    bubbleCode + '\n({ showChatMessage, updateChatMessage })');
+    bubbleCode + '\n({ showChatMessage, updateChatMessage })', { adminStyle });
+const graphicsCalls = [];
 const graphics = Object.fromEntries(['fillStyle', 'lineStyle', 'fillRoundedRect',
-    'strokeRoundedRect', 'fillTriangle', 'beginPath', 'moveTo', 'lineTo', 'strokePath']
-    .map(key => [key, () => {}]));
+    'strokeRoundedRect', 'fillTriangle', 'beginPath', 'moveTo', 'lineTo', 'strokePath', 'fillRect']
+    .map(key => [key, (...args) => graphicsCalls.push({ key, args })]));
 const timers = [];
 const owner = { container: Object.assign(new EventEmitter(), { x: 100, y: 200 }), scene: {
     add: {
-        text: (x, y, text) => ({ text, width: 100, height: 20, setOrigin() { return this; } }),
+        text: (x, y, text, style) => ({ text, style: { ...style, syncStyle() {} }, canvas: {}, width: 100, height: 20,
+            updateText() {}, setOrigin() { return this; } }),
         graphics: () => graphics,
         container: (x, y, children) => ({ x, y, children, setDepth() {},
             setPosition(x, y) { this.x = x; this.y = y; },
@@ -46,6 +49,24 @@ const third = owner.chatBubble;
 owner.container.emit('destroy');
 assert.equal(third.destroyed, true);
 assert.equal(timers[2].removed, true);
+for (const [message, rtl] of [
+    ['אני אוהב את איגלו!', true], ['מה שלומכם?', true], ['123 שלום!', true],
+    ['שלום Koko, יש לי 12 מטבעות!', true], ['Hello, Igloo!', false], ['Koko אומר שלום!', false], ['123!', false]
+]) {
+    showChatMessage(owner, message);
+    assert.equal(owner.chatBubble.children[1].text, message, 'Punctuation and mixed text stay in logical order');
+    assert.equal(owner.chatBubble.children[1].canvas.dir, rtl ? 'rtl' : 'ltr', 'Text direction follows the first letter');
+}
+
+graphicsCalls.length=0;owner.moderatorBadge={visible:true};
+showChatMessage(owner,'שלום מהמפקח');
+assert.equal(graphicsCalls.find(call=>call.key==='fillStyle').args[0],0xfff3b0,'Moderator bubble uses light yellow');
+assert.equal(graphicsCalls.filter(call=>call.key==='fillStyle').at(-1).args[0],0xfff3b0,'Moderator tail matches the yellow bubble');
+graphicsCalls.length=0;owner.adminBadge={visible:true};
+showChatMessage(owner,'שלום מהמנהל');
+assert.equal(graphicsCalls.find(call=>call.key==='fillStyle').args[0],adminStyle.bubbleFill,'Admin colors take priority over moderator colors');
+owner.adminBadge.visible=owner.moderatorBadge.visible=false;graphicsCalls.length=0;
+showChatMessage(owner,'שלום');assert.equal(graphicsCalls.find(call=>call.key==='fillStyle').args[0],0xffffff,'Regular bubbles keep their original color');
 
 let connect;
 const broadcasts = [];
@@ -58,9 +79,14 @@ vm.runInNewContext(fs.readFileSync('server/index.cjs', 'utf8'), {
         : name === './client-ip.cjs' ? require('../server/client-ip.cjs')
         : name === './idle-presence.cjs' ? require('../server/idle-presence.cjs')
         : name === '../shared/collision.js' ? require('../shared/collision.js')
+        : name === '../shared/rooms.json' ? require('../shared/rooms.json')
+        : name === '../shared/room-access.js' ? require('../shared/room-access.js')
+        : name === '../shared/shop-access.js' ? require('../shared/shop-access.js')
         : name === '../shared/square.json' ? require('../shared/square.json')
         : name === './snow-game.cjs' ? require('../server/snow-game.cjs')
         : name === './coffee-game.cjs' ? require('../server/coffee-game.cjs')
+        : name === './magic-game.cjs' ? require('../server/magic-game.cjs')
+        : name === './ice-escape-game.cjs' ? require('../server/ice-escape-game.cjs')
         : name === './resident-quests.cjs' ? require('../server/resident-quests.cjs')
         : name === './quest-ground.cjs' ? require('../server/quest-ground.cjs')
         : name === './quest-editor.cjs' ? require('../server/quest-editor.cjs')

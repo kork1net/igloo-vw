@@ -14,6 +14,7 @@ import { showPendingAdminGift } from '../ui/AdminGrants';
 import { receiveTradeState, closeTradeWindow } from '../ui/TradeWindow';
 import { receiveStaffAnnouncement, showNextStaffAnnouncement } from '../ui/StaffAnnouncement';
 import { isAllowedChatText, chatTextError } from '../../../shared/chat-text';
+import { containsInappropriateText, inappropriateChatError } from '../../../shared/profanity-filter';
 import { queueRankUp, showNextRankUp } from '../ui/RankUp';
 import { raisePlayerName } from '../objects/PlayerNameLayer';
 import { createAfkEffect } from '../objects/AfkEffect';
@@ -30,6 +31,7 @@ class RemotePlayer {
         this.isMoving = Boolean(data.isMoving);
         this.isRunning = Boolean(data.isRunning);
         this.username = data.username || 'Player';
+        this.createdAt = data.createdAt || null;
         this.level = Math.max(1, Math.min(rankSettings.maxLevel, data.level || 1));
         this.rankingPoints = data.rankingPoints ?? 0;
         this.pointsToNextLevel = data.pointsToNextLevel ?? 0;
@@ -80,6 +82,10 @@ class RemotePlayer {
     }
 
     setState(data) {
+        if (Object.hasOwn(data, 'createdAt')) this.createdAt = data.createdAt;
+        if (['male', 'female'].includes(data.gender)) {
+            this.gender = data.gender; this.clothing.setGender(this.gender);
+        }
         this.afkBadge.setVisible(data.afk === true);
         if (Number.isInteger(data.level)) this.level = Math.max(1, Math.min(rankSettings.maxLevel, data.level));
         if (Number.isFinite(data.rankingPoints)) this.rankingPoints = data.rankingPoints;
@@ -181,6 +187,12 @@ export default class Multiplayer {
             this.scene.sound.play('hurt-sfx');
             return Promise.resolve(false);
         }
+        if (containsInappropriateText(text)) {
+            this.lastChatError = inappropriateChatError;
+            this.scene.showItemNotice(inappropriateChatError);
+            this.scene.sound.play('hurt-sfx');
+            return Promise.resolve(false);
+        }
         this.chatSending = true;
         return new Promise(resolve => {
             this.socket.timeout(5000).emit('chatMessage', text, (error, result) => {
@@ -230,6 +242,21 @@ export default class Multiplayer {
             this.scene.inventoryWindow = null;
             this.scene.openInventory(this.scene.inventoryPage, false);
         }
+    }
+
+    applyCreatedAt(createdAt) {
+        if (typeof createdAt !== 'string' || !Number.isFinite(Date.parse(createdAt))) return;
+        const auth = this.scene.registry.get('auth');
+        if (!auth?.user || auth.user.createdAt === createdAt) return;
+        this.scene.registry.set('auth', { ...auth, user: { ...auth.user, createdAt } });
+    }
+
+    applyGender(gender) {
+        if (!['male', 'female'].includes(gender)) return;
+        const auth = this.scene.registry.get('auth');
+        if (auth?.user?.gender === gender && this.scene.player?.gender === gender) return;
+        this.scene.registry.set('auth', { ...auth, user: { ...auth.user, gender } });
+        this.scene.player?.setGender(gender);
     }
 
     requestInventory(event, data) {
@@ -295,6 +322,7 @@ export default class Multiplayer {
             this.applyInventory(data.inventory);
             this.scene.scene.restart();
         });
+        this.socket.on('account:ageUpdated', data => this.applyCreatedAt(data?.createdAt));
         this.socket.on('inventoryUpdated', inventory => this.applyInventory(inventory));
         this.socket.on('trade:state', state => receiveTradeState(this.scene, state));
         this.socket.on('trade:closed', result => closeTradeWindow(this.scene, result));
@@ -334,6 +362,8 @@ export default class Multiplayer {
         });
 
         this.socket.on('currentPlayers', (players) => {
+            this.applyCreatedAt(players[this.socket.id]?.createdAt);
+            this.applyGender(players[this.socket.id]?.gender);
             this.scene.setVanishState(players[this.socket.id]?.vanished === true);
             this.scene.player.setAdmin(players[this.socket.id]?.isAdmin, players[this.socket.id]?.isModerator);
             this.scene.player.setMinigame(players[this.socket.id]?.minigame);
@@ -357,6 +387,8 @@ export default class Multiplayer {
         this.socket.on('playerMoved', (data) => {
             if (!data || !data.id) return;
             if (data.id === this.socket.id) {
+                this.applyCreatedAt(data.createdAt);
+                this.applyGender(data.gender);
                 this.scene.player.setMinigame(data.minigame);
                 this.scene.player.setTrading(data.trading);
                 this.scene.player.setAfk(data.afk);

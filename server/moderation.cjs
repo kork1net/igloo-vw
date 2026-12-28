@@ -4,6 +4,7 @@ const { randomUUID, randomBytes, createHmac } = require('node:crypto');
 const { normalizeIp } = require('./client-ip.cjs');
 const config = require('../shared/moderation.json');
 const { containsProfanity } = require('./chat-filter.cjs');
+const { inappropriateChatError } = require('../shared/profanity-filter.js');
 const { isAllowedChatText, chatTextError } = require('../shared/chat-text.js');
 const staff = user => user?.isAdmin === true || user?.isModerator === true;
 const level = user => user?.isAdmin ? 2 : user?.isModerator ? 1 : 0;
@@ -81,8 +82,9 @@ class Moderation {
         if (typeof message !== 'string' || !message.trim()) throw Error('ההודעה ריקה.');
         const text = message.trim().slice(0, 70);
         if (!isAllowedChatText(message)) throw Error(chatTextError);
-        if (containsProfanity(text)) throw Error('ההודעה מכילה מילים שאינן מתאימות לצ׳אט. נסו לנסח אותה אחרת.');
+        if (containsProfanity(text)) throw Error(inappropriateChatError);
         this.checkChatRepetition(user.id, text);
+        this.checkChatFragments(user.id, room, text);
         this.messages = [...this.messages.filter(entry => entry.at > this.now() - 300000),
             { userId: user.id, username: user.username, room, text, at: this.now() }].slice(-200);
         this.activityLog?.record('chat', user, room, text);
@@ -99,6 +101,18 @@ class Moderation {
             throw Error('ההודעה הזו נשלחה כמה פעמים ברצף. המתינו מעט לפני שליחתה שוב.');
         }
         activity.sent.push({ at: now, key });
+    }
+    checkChatFragments(id, room, text) {
+        const activity = this.chatActivity.get(id);
+        const visible = text.replace(/[^\p{L}\p{N}]/gu, '');
+        if (!visible.length || visible.length > 3) { activity.fragments = []; return; }
+        const now = this.now();
+        const recent = (activity.fragments || []).filter(entry => entry.room === room && entry.at > now - 5000).slice(-7);
+        if (recent.length && containsProfanity([...recent.map(entry => entry.text), text].join(' '))) {
+            activity.fragments = [];
+            throw Error(inappropriateChatError);
+        }
+        activity.fragments = [...recent, { text, room, at: now }];
     }
     report(reporter, target, room, request) {
         if (target?.isAdmin === true) throw Error('לא ניתן לדווח על מנהלים.');

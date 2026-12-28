@@ -1,3 +1,4 @@
+const acceptedRegistrationConsent = require('./helpers/registration-consent.cjs');
 // Existing feature fixtures run with open entry; beta access has its own tests.
 process.env.VW_WHITELIST_DEFAULT_ENABLED = 'false';
 const assert = require('node:assert/strict');
@@ -44,8 +45,8 @@ const ordinary = { username: 'Ordinary' };
         sockets.push(socket); await event(socket, auth.account ? 'connect' : 'currentPlayers'); return socket;
     };
     const account = await client({ account: true });
-    const admin = await request(account, 'auth:register', { birthDate: '2000-01-01', username: 'Koko', password: 'staff-log-password' });
-    const user = await request(account, 'auth:register', { birthDate: '2000-01-01', username: 'LogPlayer', password: 'staff-log-password' });
+    const admin = await request(account, 'auth:register', { legalConsent: acceptedRegistrationConsent, birthDate: '2000-01-01', username: 'Koko', password: 'staff-log-password' });
+    const user = await request(account, 'auth:register', { legalConsent: acceptedRegistrationConsent, birthDate: '2000-01-01', username: 'LogPlayer', password: 'staff-log-password' });
     const a = await client({ token: admin.token, room: 'Game' });
     const b = await client({ token: user.token, room: 'Cafe' });
     assert.equal((await request(b, 'staff:chatlog', {})).ok, false);

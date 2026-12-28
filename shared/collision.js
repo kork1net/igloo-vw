@@ -1,5 +1,35 @@
 import shopInterior from './shop.json' with { type: 'json' };
 import squareSkyline from './square-skyline.json' with { type: 'json' };
+import iglooInterior from './igloo-interior.json' with { type: 'json' };
+
+export function getIglooInteriorColliders(width = 1280, height = 720) {
+    return [{ type: 'skyline', points: iglooInterior.wallCurve.map(([x, y]) => [
+        x * width / iglooInterior.width, y * height / iglooInterior.height]) },
+        ...iglooInterior.furniture.map(wall => ({ left: wall.left * width / iglooInterior.width,
+            right: wall.right * width / iglooInterior.width, top: wall.top * height / iglooInterior.height,
+            bottom: wall.bottom * height / iglooInterior.height }))];
+}
+
+export function getIglooInteriorWallY(x) {
+    return snowHeight(iglooInterior.wallCurve, x);
+}
+
+export function getIglooCenterColliders(width = 1280, height = 720) {
+    return [{ type: 'skyline', points: [[0, 161], [32, 153], [80, 163], [185, 164],
+        [259, 172], [310, 163], [380, 139], [438, 127], [480, 127], [575, 153],
+        [680, 156], [820, 150], [872, 159], [940, 132], [995, 127], [1055, 151],
+        [1130, 172], [1165, 172], [1205, 150], [1245, 150], [1280, 167]]
+        .map(([x, y]) => [x * width / 1280, y * height / 720]) },
+        // Solid footprint of the dome and the projecting doorway. Players can
+        // walk behind the building, but cannot cross its base or enter the art.
+        // Follow the visible snow base; the resolver already adds a small feet
+        // margin, so no extra avatar-height buffer is needed in front of it.
+        ...[{ left: 396, right: 884, top: 335, bottom: 408 },
+            { left: 550, right: 770, top: 335, bottom: 430 }].map(wall => ({
+            left: wall.left * width / 1280, right: wall.right * width / 1280,
+            top: wall.top * height / 720, bottom: wall.bottom * height / 720
+        }))];
+}
 
 export function getShopInteriorColliders(width = 1280, height = 720) {
     // Use the same proportional cover as Shop's background. The feet cannot

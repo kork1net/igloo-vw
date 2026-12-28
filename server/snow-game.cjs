@@ -31,8 +31,11 @@ class SnowRound {
 
     input(x) {
         this.advance();
-        if (!Number.isFinite(x) || this.elapsed >= config.duration) return;
+        if (!Number.isFinite(x) || this.finishedEarly || this.elapsed >= config.duration) return;
         this.targetX = Math.max(config.basketWidth / 2, Math.min(config.width - config.basketWidth / 2, x));
+        // Advance past catches using the old position before accepting a new
+        // pointer position. Input cannot retroactively collect a missed item.
+        this.x = this.targetX;
     }
 
     advance() {
@@ -41,8 +44,6 @@ class SnowRound {
         // Fixed small steps prevent missing catches after a delayed timer/background tab.
         while (this.elapsed < end) {
             const next = Math.min(end, this.elapsed + 20);
-            const step = config.basketSpeed * (next - this.elapsed) / 1000;
-            this.x += Math.sign(this.targetX - this.x) * Math.min(step, Math.abs(this.targetX - this.x));
             for (const flake of this.flakes) {
                 if (flake.resolved) continue;
                 const crossing = flake.at + (config.basketY + 16) / flake.speed * 1000;

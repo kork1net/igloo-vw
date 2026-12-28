@@ -1,3 +1,4 @@
+const acceptedRegistrationConsent = require('./helpers/registration-consent.cjs');
 // Existing feature fixtures run with open entry; beta access has its own tests.
 process.env.VW_WHITELIST_DEFAULT_ENABLED = 'false';
 const assert = require('node:assert/strict');
@@ -6,10 +7,10 @@ const os = require('node:os');
 const path = require('node:path');
 const { io: connect } = require('socket.io-client');
 const { Accounts } = require('../server/accounts.cjs');
-const registrationFixture = { users: new Map(Array.from({ length: 25 }, (_, index) =>
+const registrationFixture = { users: new Map(Array.from({ length: 60 }, (_, index) =>
     [String(index), { username: `Player${index}`, hash: 'private', salt: 'private' }])) };
 assert.deepEqual(Accounts.prototype.recentRegistrations.call(registrationFixture),
-    Array.from({ length: 20 }, (_, index) => `Player${24 - index}`));
+    Array.from({ length: 40 }, (_, index) => `Player${59 - index}`));
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'vw-staff-network-'));
 Object.assign(process.env, { NODE_ENV: 'test', VW_DATA_DIR: path.join(directory, 'data'), VW_PORT: '0' });
 const { io } = require('../server/index.cjs');
@@ -27,8 +28,16 @@ const request = (socket, name, data) => new Promise((resolve, reject) =>
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 (async () => {
     const account = client({ account: true }); await event(account, 'connect');
+    for (const username of ['בולבול', 'זיןענק']) {
+        const nameCheck = await request(account, 'auth:checkName', { username });
+        assert.equal(nameCheck.ok, false, 'Obscene compounds rejected by live name availability endpoint');
+        const registration = await request(account, 'auth:register', {
+            legalConsent: acceptedRegistrationConsent, birthDate: '2000-01-01', username, password: 'moderation-test-password'
+        });
+        assert.equal(registration.ok, false, 'Direct registration cannot bypass the name filter');
+    }
     const register = async username => {
-        const result = await request(account, 'auth:register', { birthDate: '2000-01-01', username, password: 'moderation-test-password' });
+        const result = await request(account, 'auth:register', { legalConsent: acceptedRegistrationConsent, birthDate: '2000-01-01', username, password: 'moderation-test-password' });
         assert.equal(result.ok, true); return result;
     };
     const adminAuth = await register('Koko'), modAuth = await register('ModTest');
@@ -95,10 +104,13 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     mod = client({ token: modAuth.token, room: 'Game' });
     const modPlayers = await event(mod, 'currentPlayers');
     assert.equal(modPlayers[mod.id].isModerator, true);
-    assert.equal((await request(mod, 'admin:onlinePlayers', {})).ok, false, 'Moderators cannot query the online list');
+    const moderatorOnline = await request(mod, 'admin:onlinePlayers', {});
+    assert.equal(moderatorOnline.ok, true, 'Moderators can query the online list');
+    assert.deepEqual(moderatorOnline.players, (await request(admin, 'admin:onlinePlayers', {})).players);
     const visitorAuth = await register('VisitorTest');
     const visitor = client({ token: visitorAuth.token, room: 'Cafe' }); await event(visitor, 'currentPlayers');
     assert.equal((await request(admin, 'admin:onlinePlayers', {})).players.find(player => player.username === 'VisitorTest').room, 'Cafe');
+    assert.equal((await request(mod, 'admin:onlinePlayers', {})).players.find(player => player.username === 'VisitorTest').room, 'Cafe');
     visitor.disconnect(); await sleep(100);
     assert.equal((await request(admin, 'admin:onlinePlayers', {})).players.some(player => player.username === 'VisitorTest'), false);
     for (const [name, data] of [
@@ -116,6 +128,10 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
         assert.ok(result.error.includes('אימוג׳ים'));
     }
     reporter.on('chatMessage', data => received.push(data.message));
+    for (const message of ['בולבול', 'זיןענק', 'f**k', '5h1t123', 'אתה ממש אפס', 'אני אהרוג אותך', 'מ1ניאק']) {
+        const result = await request(target, 'chatMessage', message);
+        assert.equal(result.ok, false, `Server rejects obfuscated abuse: ${message}`);
+    }
     assert.equal((await request(target, 'chatMessage', 'שלום חברים')).ok, true);
     assert.equal((await request(target, 'chatMessage', 'hello again')).ok, true, 'Consecutive messages need no minimum delay');
     assert.equal((await request(target, 'chatMessage', 'מ.נ.י.א.ק')).ok, false);
@@ -123,6 +139,11 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.equal((await request(target, 'chatMessage', 'fu ck')).ok, false);
     await sleep(30);
     assert.deepEqual(received, ['שלום חברים', 'hello again']);
+    assert.equal((await request(target, 'chatMessage', 'fu')).ok, true);
+    assert.equal((await request(target, 'chatMessage', 'ck')).ok, false, 'Split completion is rejected');
+    assert.equal((await request(target, 'chatMessage', 'אפשר כוס קפה')).ok, true);
+    await sleep(30);
+    assert.deepEqual(received.slice(2), ['fu', 'אפשר כוס קפה'], 'Rejected messages never reach peers');
     assert.equal((await request(reporter, 'player:report', { username: 'ReporterTest', reason: 'abuse', details: 'self' })).ok, false);
     const notice = event(mod, 'staff:notification');
     assert.equal((await request(reporter, 'player:report', { username: 'TargetTest', reason: 'abuse', details: '<script>report</script>' })).ok, true);
@@ -152,6 +173,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.equal((await request(admin, 'staff:inbox', {})).openCount, 0);
     assert.equal((await request(admin, 'staff:role', { username: 'ModTest', enabled: false })).ok, true);
     assert.equal((await request(mod, 'staff:inbox', {})).ok, false);
+    assert.equal((await request(mod, 'admin:onlinePlayers', {})).ok, false, 'Removing staff role immediately revokes online-list access');
     assert.equal((await request(mod, 'staff:sanction', action)).ok, false);
     const { Accounts } = require('../server/accounts.cjs');
     const saved = new Accounts(path.join(directory, 'data/accounts.json'));

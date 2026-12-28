@@ -1,3 +1,4 @@
+const acceptedRegistrationConsent = require('./helpers/registration-consent.cjs');
 // Existing feature fixtures run with open entry; beta access has its own tests.
 process.env.VW_WHITELIST_DEFAULT_ENABLED = process.argv.includes('--beta-whitelist') || process.argv.includes('--entry-stability') ? 'true' : 'false';
 const assert = require('node:assert/strict');
@@ -21,16 +22,44 @@ const peers = [];
         VW_PORT: String(port), VW_PUBLIC_URL: origin, VW_ADMIN_IDS: '' });
     const activationSecret = randomBytes(24).toString('hex');
     const recoveryEmails = [];
+    let magicElapsed = 0;
+    let escapeTestRound;
+    if (process.argv.includes('--ice-escape')) {
+        const { IceEscapeGames } = require('../server/ice-escape-game.cjs'), start = IceEscapeGames.prototype.start;
+        IceEscapeGames.prototype.start = function (...args) { escapeTestRound = start.apply(this, args); escapeTestRound.gem=escapeTestRound.pickupOn(escapeTestRound.tiles[39],'gem'); return escapeTestRound; };
+    }
+    if (process.argv.includes('--magic-timeout')) {
+        const { MagicGames } = require('../server/magic-game.cjs');
+        const start = MagicGames.prototype.start;
+        MagicGames.prototype.start = function (...args) {
+            const round = start.apply(this, args);
+            round.now = () => Date.now() + magicElapsed;
+            return round;
+        };
+    }
+    if (process.argv.includes('--minigame-fixes')) {
+        const { CoffeeRound } = require('../server/coffee-game.cjs');
+        const spawn = CoffeeRound.prototype.spawn;
+        CoffeeRound.prototype.spawn = function (...args) {
+            spawn.apply(this,args);
+            this.tickets[this.tickets.length-1].recipe=Array(5).fill('cocoa');
+        };
+    }
     if (process.argv.includes('--account-management') || process.argv.includes('--mobile-display')) {
         const { Accounts } = require('../server/accounts.cjs');
         const seed = new Accounts(path.join(directory, 'data', 'accounts.json'));
-        const auth = await seed.register({ username: 'ReleaseTest', password: 'release-test-password', birthDate: '2000-01-01' });
+        const auth = await seed.register({ legalConsent: acceptedRegistrationConsent, username: 'ReleaseTest', password: 'release-test-password', birthDate: '2000-01-01' });
         const legacy = { ...seed.users.get('releasetest') }; delete legacy.profileDetailsVersion; delete legacy.birthDate;
+        if (process.argv.includes('--leaderboards')) legacy.createdAt = new Date(Date.now() - 20 * 86400000).toISOString();
         seed.persistUser(legacy);
-        const managed = await seed.register({ username: 'ManagedTest', password: 'managed-test-password', birthDate: '2000-01-01' });
+        const managed = await seed.register({ legalConsent: acceptedRegistrationConsent, username: 'ManagedTest', password: 'managed-test-password', birthDate: '2000-01-01' });
         const { Inventories } = require('../server/inventory.cjs');
         const profiles = new Inventories(path.join(directory, 'data', 'players'));
         profiles.persist(managed.user, { ...profiles.load(managed.user), currency: 456, rankingPoints: 123, superCoins: 7 });
+        if (process.argv.includes('--leaderboards')) {
+            profiles.persist(auth.user, { ...profiles.load(auth.user), snowBest: 100, coffeeBest: 200, magicBest: 300 });
+            profiles.persist(managed.user, { ...profiles.load(managed.user), snowBest: 200, coffeeBest: 400, magicBest: 600 });
+        }
         process.env.VW_ADMIN_IDS = auth.user.id;
     }
     if (process.argv.includes('--registration-recovery')) {
@@ -53,6 +82,18 @@ const peers = [];
             round.clock = () => round.startedAt + snowElapsed;
             round.flakes = [{ id: 0, type: 'snow', x: round.x, at: 0, speed: 200, resolved: false }];
             return round;
+        };
+    }
+    if (process.argv.includes('--rank-rewards')) {
+        const { Inventories } = require('../server/inventory.cjs');
+        const original = Inventories.prototype.newProfile;
+        Inventories.prototype.newProfile = function (...args) {
+            const profile=original.apply(this,args);
+            if(args[0].username==='ReleaseTest') {
+                profile.rankingPoints=process.argv.includes('--recalculated-rank') ? 6500 : 7700;
+                profile.level=8;delete profile.rankRewardsThrough;
+            }
+            return profile;
         };
     }
     if (process.argv.includes('--admin-activation') || process.argv.includes('--moderation') || process.argv.includes('--beta-whitelist') || process.argv.includes('--coupons')) Object.assign(process.env, {
@@ -124,6 +165,81 @@ const peers = [];
     }
     await send('Page.navigate', { url: origin });
     await until('!!document.querySelector(".account-panel")');
+    if (process.argv.includes('--rank-rewards')) {
+        await until(`!document.querySelector('.loading-screen')`);
+        await evaluate(`document.querySelector('[data-mode="register"]').click()`);
+        await evaluate(`document.querySelector('.registration-next').click()`);
+        await evaluate(`(() => {const f=document.querySelector('.account-panel form');
+            f.elements.username.value='ReleaseTest';f.elements.password.value=f.elements.confirm.value='release-test-password';
+            f.elements.birthDate.value='2000-01-01';f.requestSubmit();})()`);
+        await until(`document.querySelector('.account-panel').dataset.registrationStep==='3'`);
+        await evaluate(`(() => {const f=document.querySelector('.account-panel form');
+            for(const name of ['documentsAccepted','guardianDeclared'])if(!f.elements[name].disabled)f.elements[name].checked=true;
+            f.requestSubmit();})()`);
+        await until(`!!document.querySelector('.game-chat-input')`);
+        await verifyRankReward();
+        assert.deepEqual(await evaluate('releaseErrors'),[]);
+        await send('Browser.close').catch(()=>{});return;
+    }
+    if (process.argv.includes('--registration-consent')) {
+        await until(`!document.querySelector('.loading-screen')`);
+        const { io: connect } = require('socket.io-client');
+        const peer = connect(origin, { auth: { account: true }, transports: ['websocket'], reconnection: false });
+        peers.push(peer); await new Promise(resolve => peer.once('connect', resolve));
+        const request = data => new Promise((resolve, reject) => peer.timeout(4000).emit('auth:register', data,
+            (error, result) => error ? reject(error) : resolve(result)));
+        const data = { username: 'ConsentPeer', password: 'consent-test-password', birthDate: '2015-01-01' };
+        assert.equal((await request(data)).ok, false, 'Direct registrations cannot omit consent');
+        assert.equal((await request({ ...data, legalConsent: { ...acceptedRegistrationConsent, guardianDeclared: false } })).ok, false);
+        assert.equal((await request({ ...data, legalConsent: { ...acceptedRegistrationConsent, rulesVersion: 'stale' } })).ok, false);
+        await evaluate(`document.querySelector('[data-mode=register]').click()`);
+        await evaluate(`document.querySelector('.registration-next').click()`);
+        await until(`document.querySelector('.account-panel').dataset.registrationStep === '2'`);
+        await evaluate(`(() => {const f=document.querySelector('.account-panel form');f.elements.username.value='ConsentUI';
+            f.elements.password.value=f.elements.confirm.value='consent-ui-password';f.elements.birthDate.value='2015-01-01';
+            document.querySelector('.registration-next').click();})()`);
+        await until(`document.querySelector('.account-panel').dataset.registrationStep === '3'`);
+        assert.deepEqual(await evaluate(`(() => {const f=document.querySelector('.account-panel form');return ['documentsAccepted','guardianDeclared'].map(n=>({checked:f.elements[n].checked,required:f.elements[n].required,disabled:f.elements[n].disabled}));})()`),
+            Array.from({length:2},()=>({checked:false,required:true,disabled:false})));
+        for(const kind of ['rules','privacy']) {
+            await evaluate(`document.querySelector('.registration-consent [data-document=${kind}]').click()`);
+            await until(`document.querySelector('.legal-document')?.open`);
+            assert.equal(await evaluate(`document.querySelector('.legal-document article').textContent.includes('2026-12-26-draft.1')`),true);
+            await evaluate(`document.querySelector('.legal-document-close').click()`);
+            await until(`!document.querySelector('.legal-document')`);
+            assert.equal(await evaluate(`document.querySelector('.account-panel form').elements.documentsAccepted.checked`),false,
+                'Opening a document does not silently accept it');
+        }
+        await evaluate(`document.querySelector('.account-panel form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}))`);
+        await until(`document.querySelector('.account-status').textContent.includes('לאשר')`);
+        await evaluate(`(() => {const f=document.querySelector('.account-panel form');f.elements.documentsAccepted.checked=true;f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));})()`);
+        await until(`document.querySelector('.account-status').textContent.includes('אפוטרופוס')`);
+        await evaluate(`document.querySelector('.registration-back').click()`);
+        await evaluate(`(() => {const f=document.querySelector('.account-panel form');f.elements.birthDate.value='2000-01-01';f.elements.birthDate.dispatchEvent(new Event('input'));document.querySelector('.registration-next').click();})()`);
+        await until(`document.querySelector('.account-panel').dataset.registrationStep === '3'`);
+        assert.equal(await evaluate(`document.querySelector('.registration-guardian').hidden`),true);
+        assert.equal(await evaluate(`document.querySelector('.account-panel form').elements.guardianDeclared.required`),false);
+        await evaluate(`document.querySelector('.registration-back').click()`);
+        await evaluate(`(() => {const f=document.querySelector('.account-panel form');f.elements.birthDate.value='2015-01-01';f.elements.birthDate.dispatchEvent(new Event('input'));document.querySelector('.registration-next').click();})()`);
+        await until(`document.querySelector('.account-panel').dataset.registrationStep === '3'`);
+        assert.equal(await evaluate(`document.querySelector('.account-panel form').elements.guardianDeclared.checked`),false);
+        await sleep(500);
+        const layout=await evaluate(`(() => {const p=document.querySelector('.account-panel').getBoundingClientRect(),c=document.querySelector('.site-page-content').getBoundingClientRect();
+            return {top:p.top,bottom:p.bottom,left:p.left,right:p.right,viewportWidth:innerWidth,viewportHeight:innerHeight,fits:p.top>=c.top-1&&p.bottom<=c.bottom+1&&p.left>=-1&&p.right<=innerWidth+1};})()`);
+        assert.equal(layout.fits,true,JSON.stringify(layout));
+        if(process.argv.includes('--capture-consent')) {
+            const capture=await send('Page.captureScreenshot');
+            fs.writeFileSync(path.join(os.tmpdir(),'igloo-consent-preview.png'),Buffer.from(capture.data,'base64'));
+        }
+        await evaluate(`(() => {const f=document.querySelector('.account-panel form');f.elements.guardianDeclared.checked=true;f.requestSubmit();})()`);
+        await until(`!!document.querySelector('.game-chat-input')`);
+        const saved=JSON.parse(fs.readFileSync(path.join(directory,'data','accounts.json'),'utf8')).users.find(u=>u.username==='ConsentUI');
+        assert.equal(saved.email,undefined);assert.equal(saved.legalConsent.guardianDeclared,true);
+        assert.equal(saved.legalConsent.guardianVerification,'self-declared');
+        assert.ok(saved.legalConsent.acceptedAt);assert.deepEqual(await evaluate('releaseErrors'),[]);
+        console.log('PASS: explicit unchecked registration approvals, linked documents, child/adult switching, server bypass rejection and saved declaration');
+        await send('Browser.close').catch(()=>{});return;
+    }
     if (process.argv.includes('--mobile-display')) {
         assert.equal(await evaluate('document.body.classList.contains("phone-site")'),true);
         assert.equal(await evaluate('document.body.classList.contains("mobile-world")'),false);
@@ -136,6 +252,7 @@ const peers = [];
         await until('document.querySelector(".account-panel").dataset.registrationStep === "2"');
         await evaluate("(() => {const f=document.querySelector('.account-panel form'); f.elements.username.value='PhonePlayer';f.elements.password.value='phone-test-password';f.elements.confirm.value='phone-test-password';f.elements.birthDate.value='2000-01-01';document.querySelector('.registration-next').click();})()");
         await until('document.querySelector(".account-panel").dataset.registrationStep === "3"');
+        await evaluate("(() => {const f=document.querySelector('.account-panel form');for(const name of ['documentsAccepted','guardianDeclared'])if(!f.elements[name].disabled)f.elements[name].checked=true;})()");
         await evaluate('document.querySelector(".account-panel form").requestSubmit()');
         await until('!!document.querySelector(".game-chat-input")');
         await until('document.body.classList.contains("mobile-world-needs-landscape")');
@@ -155,6 +272,842 @@ const peers = [];
         await until('document.querySelector(".profile-completion-dialog .recovery-status").textContent.includes("מגיל 5")');
         await evaluate(`(() => {const f=document.querySelector('.profile-completion-dialog form'); f.elements.birthDate.value='2000-01-01'; f.elements.email.value=''; f.requestSubmit();})()`);
         await until('!!document.querySelector(".game-chat-input")?.phaser.scene.staffButton'); await sleep(550);
+        if (process.argv.includes('--quest-expansion')) {
+            const inventory=await evaluate(`Object.values(document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').quests).filter(q=>q.release==='island-quests').length`);
+            assert.equal(inventory,22);
+            const travel=async(room)=>{
+                await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.scene.start(${JSON.stringify(room)},{fromMap:true})`);
+                await until(`document.querySelector('.game-chat-input')?.phaser.scene.sys.settings.key===${JSON.stringify(room)}&&document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.connected`);
+                await sleep(450);
+            };
+            for(const [room,id,quest] of [['IglooCenter','cryo','cryo-first-notes'],['IglooInterior','limit','limit-first-alignment']]) {
+                await travel(room);
+                await evaluate(`document.querySelector('.game-chat-input').phaser.scene.residents.get(${JSON.stringify(id)}).openDialogue()`);
+                await until(`!!document.querySelector('[data-quest-id="${quest}"]')`);
+                await evaluate(`document.querySelector('[data-quest-id="${quest}"]').click()`);
+                await until(`!!document.querySelector('.quest-conversation-screen .quest-story')`);
+                assert.ok((await evaluate(`document.querySelector('.quest-conversation-screen .quest-story').textContent`)).length>50);
+                await evaluate(`document.querySelector('.quest-conversation-screen [data-quest-action="accept"]').click()`);
+                await until(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').quests['${quest}'].started`);
+                assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.input.enabled`),false);
+                await evaluate(`document.querySelector('.game-chat-input').phaser.scene.residents.get(${JSON.stringify(id)}).closeDialogue(false)`);
+                await until(`!document.querySelector('.quest-conversation-screen')`);
+            }
+            await travel('Shop');
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.residents.get('rani').openDialogue()`);
+            await until(`!!document.querySelector('[data-quest-id="rani-blue-label"]')`);
+            await evaluate(`document.querySelector('[data-quest-id="rani-blue-label"]').click()`);
+            await until(`!!document.querySelector('.quest-conversation-screen [data-quest-action="accept"]')`);
+            await evaluate(`document.querySelector('.quest-conversation-screen [data-quest-action="accept"]').click()`);
+            await until(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').quests['rani-blue-label'].started`);
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.residents.get('rani').closeDialogue(false)`);
+            await until(`!document.querySelector('.quest-conversation-screen')`);
+            await until(`document.querySelector('.game-chat-input').phaser.scene.children.list.some(o=>o.getData('spotId')==='label-shop')`);
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;const item=s.children.list.find(o=>o.getData('spotId')==='label-shop');item.list.at(-1).emit('pointerdown',{},0,0,{stopPropagation(){}});})()`);
+            await until(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').quests['rani-blue-label'].steps[0].ready`);
+            await until(`!document.querySelector('.game-chat-input').phaser.scene.children.list.some(o=>o.getData('spotId')==='label-shop')`);
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.residents.get('rani').openDialogue()`);
+            await until(`!!document.querySelector('[data-quest-id="rani-blue-label"].is-ready')`);
+            assert.equal(await evaluate(`document.querySelector('.resident-quest-list .quest-entry').dataset.questId`),'rani-blue-label');
+            await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.residents.get('rani').closeDialogue(false)`);
+            await until(`!document.querySelector('.resident-screen')`);
+            await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.multiplayer.requestInventory('quest:accept',{chainId:'rani-runaway-spool'}).then(()=>{window.spoolTestAccepted=true;})`);
+            await until(`window.spoolTestAccepted&&document.querySelector('.game-chat-input').phaser.scene.children.list.some(o=>o.getData('spotId')==='spool-shop')`);
+            const spoolPoint=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                const item=s.children.list.find(o=>o.getData('spotId')==='spool-shop');
+                const buckets=s.colorBuckets.getBounds();
+                if(item.x-14<=buckets.right)throw Error('Spool overlaps color buckets');
+                const r=s.game.canvas.getBoundingClientRect();return {x:r.left+item.x*r.width/s.scale.width,y:r.top+(item.y-2)*r.height/s.scale.height};})()`);
+            await send('Input.dispatchMouseEvent',{type:'mouseMoved',...spoolPoint});
+            await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...spoolPoint});
+            await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...spoolPoint});
+            await until(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').quests['rani-runaway-spool'].steps[0].ready`);
+            assert.equal(await evaluate(`Boolean(document.querySelector('.game-chat-input').phaser.scene.catalogOpen)`),false,'Real clicks collect the spool instead of opening the color shop');
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: 22 browser-visible quest chains, Cryo/Limit dialogues, modal input lock, clickable find-and-walk object and completed-stage priority');
+            await send('Browser.close').catch(()=>{});return;
+        }
+        if (process.argv.includes('--world-map')) {
+            const openMap=async()=>{
+                await until(`!!document.querySelector('.game-chat-input')?.phaser.scene.mapButton&&document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.connected`);
+                await until(`!document.querySelector('.loading-screen')`);
+                await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;s.mapButton.emit('pointerdown',{},0,0,{stopPropagation(){}});})()`);
+                await until(`!!document.querySelector('.world-map-stage')`);await sleep(420);
+            };
+            await openMap();
+            await until(`[...document.querySelectorAll('.world-map-stage img')].every(i=>i.complete&&i.naturalWidth>0)`);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.input.enabled`),false);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.chatInput.visible`),false);
+            assert.equal(await evaluate(`document.querySelectorAll('.world-map-hotspot').length`),8);
+            assert.deepEqual(await evaluate(`[...document.querySelector('.world-map-stage').children].map(e=>e.className)`),['world-map-sea','world-map-atmosphere','world-map-floating-island','world-map-waterline','world-map-ship','world-map-border','world-map-tooltip']);
+            assert.ok(await evaluate(`(() => {const e=document.querySelector('.world-map-border'),s=getComputedStyle(e);return e.naturalWidth===617&&e.naturalHeight===368&&s.pointerEvents==='none'&&s.animationName==='none'&&Number(s.zIndex)>Number(getComputedStyle(document.querySelector('.world-map-ship')).zIndex);})()`),'Original map border sits above the artwork without blocking destination clicks');
+            assert.equal(await evaluate(`getComputedStyle(document.querySelector('.world-map-floating-island')).animationName`),'world-map-island-float');
+            assert.equal(await evaluate(`getComputedStyle(document.querySelector('.world-map-sea')).animationName`),'none');
+            assert.equal(await evaluate(`getComputedStyle(document.querySelector('.world-map-waterline')).animationName`),'none');
+            assert.equal(await evaluate(`getComputedStyle(document.querySelector('.world-map-ship')).animationName`),'world-map-ship-float');
+            assert.ok(await evaluate(`[document.querySelector('.world-map-floating-island'),document.querySelector('.world-map-pointer img'),document.querySelector('.world-map-ship')].every(e=>getComputedStyle(e).animationTimingFunction.startsWith('steps('))`),'Island, pointer and ship move in pixel steps');
+            assert.ok(await evaluate(`(() => {const i=document.querySelector('.world-map-ship'),s=document.querySelector('.world-map-stage').getBoundingClientRect(),r=i.getBoundingClientRect();return i.naturalWidth===617&&i.naturalHeight===368&&Math.abs(r.left-s.left)<1&&Math.abs(r.width-s.width)<1;})()`),'Full-sized ship layer preserves its drawn placement');
+            assert.ok(await evaluate(`(() => {const c=document.querySelector('.world-map-atmosphere'),ctx=c.getContext('2d');return ctx.getImageData(0,0,617,65).data.some((v,i)=>i%4===3&&v>0)&&ctx.getImageData(0,70,617,298).data.some((v,i)=>i%4===3&&v>0);})()`),'Clouds and water effects both render');
+            await evaluate(`window.mapAtmosphereBefore=[...document.querySelector('.world-map-atmosphere').getContext('2d').getImageData(0,0,617,368).data]`);
+            await sleep(200);
+            assert.ok(await evaluate(`document.querySelector('.world-map-atmosphere').getContext('2d').getImageData(0,0,617,368).data.some((v,i)=>v!==mapAtmosphereBefore[i])`),'Water shimmer evolves while the background artwork stays fixed');
+            assert.equal(await evaluate(`document.querySelector('.world-map-pointer').dataset.room`),'Game');
+            for(const [region,x,y] of [['mountains',137,113],['camp',420,143],['harbor',530,145]]) {
+                const point=await evaluate(`(() => {const r=document.querySelector('.world-map-floating-island').getBoundingClientRect();return {x:r.left+r.width*${x}/617,y:r.top+r.height*${y}/368};})()`);
+                await send('Input.dispatchMouseEvent',{type:'mouseMoved',...point});
+                await until(`!document.querySelector('.world-map-tooltip').hidden&&document.querySelector('.world-map-tooltip').textContent.includes('בקרוב')`);
+                assert.equal(await evaluate(`document.querySelector('.world-map-tooltip').textContent`),'בקרוב...');
+                assert.ok(await evaluate(`(() => {const s=getComputedStyle(document.querySelector('.world-map-tooltip'));return parseFloat(s.fontSize)<=13&&s.borderImageSource==='none';})()`),'Tooltip is compact and has no image-frame white corners');
+                const tipPosition=await evaluate(`(() => {const e=document.querySelector('.world-map-tooltip');return {left:e.style.left,top:e.style.top};})()`);
+                await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...point});
+                await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...point});
+                assert.deepEqual(await evaluate(`(() => {const e=document.querySelector('.world-map-tooltip');return {left:e.style.left,top:e.style.top};})()`),tipPosition,'Clicking an unavailable area keeps the tooltip at the pointer instead of snapping to the area center');
+                assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.sys.settings.key`),'Game');
+            }
+            fs.writeFileSync(path.join(os.tmpdir(),'igloo-world-map.png'),Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+            for(const [width,height] of [[1280,900],[844,390]]) {
+                await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});await sleep(250);
+                assert.ok(await evaluate(`(() => {const d=document.querySelector('.world-map-dialogue').getBoundingClientRect(),s=document.querySelector('.world-map-stage');return d.top>=0&&d.bottom<=innerHeight&&d.left>=0&&d.right<=innerWidth&&s.scrollWidth<=s.clientWidth+1;})()`),'Map fits the screen without scrolling');
+            }
+            await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
+            await evaluate(`document.querySelector('.world-map-screen .resident-close').click()`);
+            await until(`!document.querySelector('.world-map-screen')&&!document.querySelector('.game-chat-input').phaser.scene.mapModal`);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.input.enabled`),true);
+            const targets=[['Shop',224,235],['Cafe',343,235],['Game',283,274],['IglooCenter',250,168],['IglooInterior',285,132],['Game',283,274]];
+            for(const [room,x,y] of targets) {
+                await openMap();
+                const current=await evaluate(`document.querySelector('.game-chat-input').phaser.scene.sys.settings.key`);
+                const previousSocket=await evaluate(`document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.id`);
+                assert.equal(await evaluate(`document.querySelector('.world-map-pointer').dataset.room`),current);
+                assert.equal(await evaluate(`document.querySelector('.world-map-hotspot[data-room="${current}"]').getAttribute('aria-disabled')`),'true');
+                await evaluate(`document.querySelector('.world-map-hotspot[data-room="${current}"]').click()`);
+                assert.equal(await evaluate(`!!document.querySelector('.world-map-screen')`),true,'Current location does not teleport or close the map');
+                assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.id`),previousSocket);
+                const point=await evaluate(`(() => {const r=document.querySelector('.world-map-floating-island').getBoundingClientRect();return {x:r.left+r.width*${x}/617,y:r.top+r.height*${y}/368};})()`);
+                await send('Input.dispatchMouseEvent',{type:'mouseMoved',...point});
+                await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...point});
+                await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...point});
+                assert.equal(await evaluate(`!!document.querySelector('.world-map-screen')`),false,'Selecting a destination removes the map immediately without a close animation');
+                await until(`!document.querySelector('.world-map-screen')&&document.querySelector('.game-chat-input')?.phaser.scene.sys.settings.key==='${room}'&&document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.connected&&document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.id!==${JSON.stringify(previousSocket)}`);
+                await until(`!document.querySelector('.loading-screen')`);
+                const position=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;return {x:s.player.container.x,y:s.player.container.y};})()`);
+                if(room==='Game')assert.deepEqual(position,{x:1280*.58,y:360},'Map travel uses the default room spawn, not a previous doorway');
+            }
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;window.mapAdminAuth=s.registry.get('auth');s.registry.set('auth',{...mapAdminAuth,user:{...mapAdminAuth.user,isAdmin:false}});})()`);
+            await openMap();
+            for(const region of ['heart','igloo']) {
+                assert.equal(await evaluate(`document.querySelector('.world-map-hotspot[data-region="${region}"]').getAttribute('aria-disabled')`),'true');
+                await evaluate(`document.querySelector('.world-map-hotspot[data-region="${region}"]').click()`);
+                assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.sys.settings.key`),'Game');
+            }
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.registry.set('auth',mapAdminAuth);document.querySelector('.world-map-screen .resident-close').click()`);
+            await until(`!document.querySelector('.world-map-screen')`);
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: map artwork/layer order, island animation, markers, unavailable regions, viewport fit, all room teleports/default spawns, permission guards and modal cleanup');
+            await send('Browser.close').catch(()=>{});return;
+        }
+        if (process.argv.includes('--ice-escape')) {
+            await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.scene.start('IglooCenter')`);
+            await until(`document.querySelector('.game-chat-input')?.phaser.scene.sys.settings.key==='IglooCenter'&&document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.connected`);
+            await until(`!document.querySelector('.loading-screen')`);
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.multiplayer.requestInventory('inventory:equip',{itemId:'hands/BlueWand',equip:true})`);
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                window.escapeWorldPosition={x:s.player.container.x,y:s.player.container.y};
+                const original=s.multiplayer.requestInventory.bind(s.multiplayer);
+                s.multiplayer.requestInventory=async(...args)=>{const result=await original(...args);if(args[0].startsWith('escape:')&&result.state)window.escapeTestState=result.state;return result;};
+                s.multiplayer.socket.on('escape:update',state=>window.escapeTestState=state);
+                const art=s.escapeGameEntry.list.find(child=>child.texture?.key==='ice-escape-entry');
+                window.escapeEntryInfo={usingImage:art.texture.getSourceImage() instanceof HTMLImageElement,width:art.frame.cutWidth,height:art.frame.cutHeight,originalSize:art.displayWidth===art.frame.cutWidth&&art.displayHeight===art.frame.cutHeight,sparkles:s.escapeGameEntry.iceSparkles.getData('iceSparkleCount'),interactive:!!art.input};
+                s.escapeGameEntry.list.find(child=>child.input).emit('pointerdown',{},0,0,{stopPropagation(){}});})()`);
+            await until(`!!document.querySelector('.escape-intro')`);
+            const escapeArt=fs.readFileSync(path.join(__dirname,'../public/assets/enviroment/Ice-escape.png'));
+            assert.deepEqual(await evaluate('escapeEntryInfo'),{usingImage:true,width:escapeArt.readUInt32BE(16),height:escapeArt.readUInt32BE(20),originalSize:true,sparkles:6,interactive:true},'New ice entry uses the original image dimensions with icy sparkles and a clickable silhouette');
+            assert.ok(await evaluate(`(() => {const b=document.querySelector('.escape-dialogue .minigame-leaderboard-button'),r=b.getBoundingClientRect(),d=b.closest('.escape-message-card').getBoundingClientRect();return b.querySelector('img').src.endsWith('/leaderboardButton.png')&&!b.hidden&&r.left>=d.left&&r.left<d.left+30&&r.top>=d.top&&r.top<d.top+30;})()`),'Artwork button sits in the opening instructions card upper-left corner');
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.input.enabled`),false);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.chatInput.visible`),false);
+            await evaluate(`document.querySelector('.escape-dialogue .minigame-leaderboard-button').click()`);
+            await until(`document.querySelector('.leaderboard-game')?.textContent==='אייס אסקייפ'`);
+            await until(`document.querySelector('.leaderboard-status').textContent.includes('עדיין אין')`);
+            await evaluate(`document.querySelector('.leaderboard-screen .resident-close').click()`);await until(`!document.querySelector('.leaderboard-screen')`);
+            await evaluate(`document.querySelector('.escape-play').click()`);
+            await until(`window.escapeTestState?.phase==='playing'&&document.querySelector('.escape-message').hidden`);
+            await until(`document.querySelector('.escape-dialogue .minigame-leaderboard-button').hidden`);
+            await until(`document.querySelector('.game-chat-input').phaser.scene.player.minigame==='ice-escape'`);
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene,socket=s.multiplayer.socket;
+                window.escapeOriginalEmit=socket.emit;window.escapeHeldInputs=[];
+                window.escapeImmediateStart=s.escapeGame.displayedPosition;
+                socket.emit=function(name,...args){if(name==='escape:input'){escapeHeldInputs.push(args[0]);return this;}return escapeOriginalEmit.call(this,name,...args);};})()`);
+            await send('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
+            await sleep(55);
+            assert.ok(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.escapeGame.displayedPosition.x>escapeImmediateStart.x+3`),'Displayed movement starts without waiting for a server response');
+            assert.equal(await evaluate('escapeTestState.player.x'),380,'Server has not received held packets yet');
+            await send('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
+            await evaluate(`(() => {const socket=document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket;socket.emit=escapeOriginalEmit;const latest=escapeHeldInputs.at(-1);if(latest)socket.emit('escape:input',latest);})()`);
+            await sleep(160);
+            await send('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
+            await until(`escapeTestState.player.x>428&&escapeTestState.gemsCollected===1`);
+            await send('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
+            await until(`escapeTestState.player.vx===0`);
+            assert.deepEqual(await evaluate(`(() => {const p=document.querySelector('.game-chat-input').phaser.scene.player.container;return {x:p.x,y:p.y};})()`),await evaluate('escapeWorldPosition'),'Minigame arrows never move the world avatar');
+            assert.ok(await evaluate(`escapeTestState.tiles.filter(t=>t.breakAt!==null).length>=2`),'Walking cracks the tiles that were crossed');
+            const stopped=await evaluate('escapeTestState.player.x');await sleep(150);
+            assert.ok(Math.abs(await evaluate('escapeTestState.player.x')-stopped)<1,'Releasing the arrow stops movement');
+            escapeTestRound.speedPickup={...escapeTestRound.pickupOn(escapeTestRound.tileAt(escapeTestRound.player.x,escapeTestRound.player.y),'speed'),x:escapeTestRound.player.x,y:escapeTestRound.player.y,until:escapeTestRound.elapsed+1000};
+            await until(`escapeTestState.speedBoost>0`);
+            assert.ok(await evaluate('escapeTestState.player.speed>200&&escapeTestState.player.speed<215'),'Collected speed pickup gives the stronger boost');
+            assert.equal(await evaluate(`document.querySelectorAll('.escape-banner,.escape-time,.escape-delay,.escape-hud .coffee-metric-caption').length`),0,'Gameplay has only numeric score, without labels, timers or bonus messages');
+            await until(`escapeTestState.elapsed>=3100`);
+            assert.equal(await evaluate('escapeTestState.score'),45,'Survival time does not add points');
+            fs.writeFileSync(path.join(os.tmpdir(),'igloo-ice-escape.png'),Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+            for(const [width,height] of [[1280,900],[844,390]]) {
+                await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});await sleep(250);
+                assert.ok(await evaluate(`(() => {const r=document.querySelector('.escape-stage').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth;})()`),'IceEscape arena fits the screen');
+            }
+            await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
+            await evaluate(`document.querySelector('.escape-game-screen .resident-close').click()`);
+            await until(`escapeTestState.phase==='finished'&&!!document.querySelector('.escape-summary .escape-rewards')`);
+            assert.ok(await evaluate('escapeTestState.result.coins>0'));
+            const id=await evaluate('escapeTestState.id'),currency=await evaluate(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').currency`);
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.multiplayer.requestInventory('escape:finish',{id:'${id}',score:999999999}).then(()=>{})`);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').currency`),currency,'Finishing twice does not duplicate rewards');
+            await evaluate(`document.querySelector('.escape-done').click()`);await until(`!document.querySelector('.escape-game-screen')`);
+            await until(`!document.querySelector('.game-chat-input').phaser.scene.escapeGame`);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.input.enabled`),true);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.chatInput.visible`),true);
+            const leaderboard=await evaluate(`document.querySelector('.game-chat-input').phaser.scene.multiplayer.requestInventory('minigame:leaderboard',{game:'escape'})`);
+            assert.equal(leaderboard.entries[0].username,'ReleaseTest');
+            await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.escapeGameEntry.list.find(child=>child.input).emit('pointerdown',{},0,0,{stopPropagation(){}})`);
+            await until(`!!document.querySelector('.escape-play')`);
+            await evaluate(`document.querySelector('.escape-play').click()`);
+            await until(`escapeTestState.phase==='playing'&&document.querySelector('.escape-message').hidden`);
+            await until(`escapeTestState.phase==='finished'&&escapeTestState.reason==='fall'&&!document.querySelector('.escape-message').hidden`);
+            assert.ok(await evaluate(`document.querySelector('.escape-summary').textContent.length>20`),'Falling shows survival results');
+            await evaluate(`document.querySelector('.escape-play').click()`);
+            await until(`escapeTestState.phase==='playing'&&document.querySelector('.escape-message').hidden`);
+            await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.disconnect()`);
+            await until(`document.querySelector('.escape-status').textContent.includes('החיבור נותק')`);
+            await evaluate(`document.querySelector('.escape-game-screen .resident-close').click()`);
+            await until(`!document.querySelector('.escape-game-screen')&&!document.querySelector('.game-chat-input').phaser.scene.escapeGame`);
+            await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.connect()`);
+            await until(`document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.connected`);
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: world entry, instructions/leaderboard, arrow movement/release, cracking tiles and survival scoring, small layouts, early results, one-time rewards and input cleanup');
+            await send('Browser.close').catch(()=>{});return;
+        }
+        if (process.argv.includes('--leaderboards')) {
+            assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene,auth=s.registry.get('auth');
+                const createdAt=auth.user.createdAt;delete auth.user.createdAt;s.multiplayer.applyCreatedAt(createdAt);
+                return s.registry.get('auth').user.createdAt===createdAt;})()`),true,'World identity refresh restores creation date missing from an older auth response');
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                s.children.list.find(o=>o.texture?.key==='settings-button').emit('pointerdown',{},0,0,{stopPropagation(){}});})()`);
+            await until(`!!document.querySelector('.settings-character-age')`);
+            assert.equal(await evaluate(`document.querySelector('.settings-character-age').textContent`),'גיל הדמות: 20 ימים');
+            await evaluate(`(async()=>{const s=document.querySelector('.game-chat-input').phaser.scene,user=s.registry.get('auth').user;
+                await s.multiplayer.requestInventory('admin:setCharacterAge',{username:user.username,userId:user.id,expectedCreatedAt:user.createdAt,days:22});})()`);
+            await until(`document.querySelector('.settings-character-age').textContent==='גיל הדמות: 22 ימים'`);
+            await evaluate(`document.querySelector('.settings-screen .resident-close').click()`);
+            await until(`!document.querySelector('.settings-screen')`);
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                s.multiplayer.addRemotePlayer('age-preview',{x:700,y:500,username:'ManagedTest',createdAt:new Date(Date.now()-4*86400000).toISOString(),equipped:{bodyColor:'body-color/white'}});
+                s.openPlayerCard(s.multiplayer.remotePlayers.get('age-preview'));})()`);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.playerCard.age.text`),'4 ימים');
+            const ageTexture=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                s.multiplayer.remotePlayers.get('age-preview').createdAt=new Date().toISOString();s.refreshPlayerCard();
+                const age=s.playerCard.age;return {text:age.text,direction:age.canvas.dir,image:age.canvas.toDataURL()};})()`);
+            assert.equal(ageTexture.text,'0 ימים');assert.equal(ageTexture.direction,'ltr');
+            fs.writeFileSync(path.join(os.tmpdir(),'igloo-character-age-zero.png'),Buffer.from(ageTexture.image.split(',')[1],'base64'));
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;s.closePlayerCard(false);
+                s.multiplayer.remotePlayers.get('age-preview').container.destroy();s.multiplayer.remotePlayers.delete('age-preview');})()`);
+            for (const [room,entry,game,score,parent] of [
+                ['Game','snowGameEntry','snow',200,'snow-catch-screen'],
+                ['Cafe','coffeeGameEntry','coffee',400,'coffee-game-screen'],
+                ['IglooInterior','magicEntry','magic',600,'magic-game-screen']
+            ]) {
+                if(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.sys.settings.key`)!==room) {
+                    await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.scene.start('${room}')`);
+                    await until(`document.querySelector('.game-chat-input')?.phaser.scene.sys.settings.key==='${room}'&&document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.connected`);
+                    await until(`!document.querySelector('.loading-screen')`);
+                }
+                await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.${entry}.list.find(child=>child.input).emit('pointerdown',{},0,0,{stopPropagation(){}})`);
+                await until(`!!document.querySelector('.${parent} .minigame-leaderboard-button')`);
+                const parentInput=await evaluate(`document.querySelector('.game-chat-input').phaser.scene.input.enabled`);
+                await evaluate(`document.querySelector('.${parent} .minigame-leaderboard-button').click()`);
+                await until(`document.querySelectorAll('.leaderboard-dialogue tbody tr').length===2`);
+                assert.deepEqual(await evaluate(`[...document.querySelector('.leaderboard-dialogue tbody tr').children].map(cell=>cell.textContent)`),['1','ManagedTest',String(score)]);
+                assert.equal(await evaluate(`document.querySelectorAll('.leaderboard-self').length`),1);
+                assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.input.enabled`),false);
+                await evaluate(`document.querySelector('.leaderboard-refresh').click()`);
+                await until(`!document.querySelector('.leaderboard-refresh').disabled`);
+                for(const [width,height] of [[1280,900],[844,390]]) {
+                    await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});await sleep(250);
+                    const layout=await evaluate(`(() => {const r=document.querySelector('.leaderboard-dialogue').getBoundingClientRect(),e=document.querySelector('.leaderboard-scroll');return {top:r.top,bottom:r.bottom,height:innerHeight,scroll:e.scrollWidth,width:e.clientWidth};})()`);
+                    assert.ok(layout.top>=0&&layout.bottom<=layout.height&&layout.scroll<=layout.width+1,JSON.stringify(layout));
+                }
+                await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
+                await evaluate(`document.querySelector('.leaderboard-screen .resident-close').click()`);
+                await until(`!document.querySelector('.leaderboard-screen')`);
+                assert.equal(await evaluate(`document.querySelector('.${parent}').inert`),false);
+                assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.input.enabled`),parentInput,'Closing table restores the existing minigame input state');
+                await evaluate(`document.querySelector('.${parent} .resident-close').click()`);
+                await until(`!document.querySelector('.${parent}')`);
+                assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.input.enabled`),true);
+            }
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: own age/settings, remote card age and all three pre-game leaderboard windows, nested modal restoration, refresh and small viewport layouts');
+            await send('Browser.close').catch(()=>{});return;
+        }
+        if (process.argv.includes('--chat-direction')) {
+            const messages=['אני אוהב את איגלו!','מה שלומכם?','שלום Koko, יש לי 12 מטבעות!','123 שלום!','Hello, Igloo!','Koko אומר שלום!','123!'];
+            const rendered=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                return ${JSON.stringify(messages)}.map(message=>{s.player.showMessage(message);const text=s.player.chatBubble.list[1];
+                    const pixels=text.context.getImageData(0,0,text.canvas.width,text.canvas.height).data;
+                    let visiblePixels=0;for(let i=3;i<pixels.length;i+=4)if(pixels[i]>0)visiblePixels++;
+                    return {message:text.text,direction:text.canvas.dir,width:text.width,height:text.height,visiblePixels};});})()`);
+            rendered.forEach((value,index)=>{
+                assert.equal(value.message,messages[index]);assert.ok(value.visiblePixels>30,'Text glyphs must actually be rendered inside the texture: '+JSON.stringify(value));
+                assert.equal(value.direction,index<4?'rtl':'ltr');assert.ok(value.width>0&&value.height>0);
+            });
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').dir`),'auto');
+            assert.deepEqual(await evaluate(`(() => {const input=document.querySelector('.game-chat-input');input.value='';
+                return {placeholder:input.placeholder,direction:getComputedStyle(input).direction,align:getComputedStyle(input).textAlign};})()`),
+                {placeholder:'כתוב הודעה...',direction:'rtl',align:'right'});
+            assert.equal(await evaluate(`(() => {const input=document.querySelector('.game-chat-input');input.value='Hello!';
+                const direction=getComputedStyle(input).direction;input.value='';return direction;})()`),'ltr');
+            assert.ok(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene,leo=s.residents.get('leo');
+                const badgeVisible=leo.questReadyBadge.visible;leo.questReadyBadge.setVisible(false);
+                const timer=leo.speechTimer;timer.remove(false);timer.callback();leo.questReadyBadge.setVisible(badgeVisible);
+                const text=leo.chatBubble.list[1],pixels=text.context.getImageData(0,0,text.canvas.width,text.canvas.height).data;
+                return text.canvas.dir==='rtl'&&pixels.some((value,index)=>index%4===3&&value>0);})()`),'Resident Hebrew glyphs are visible inside their bubble texture');
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: Hebrew punctuation, English and mixed player bubbles, resident bubbles and automatic input direction');
+            await send('Browser.close').catch(()=>{});return;
+        }
+        if (process.argv.includes('--emoji-sheet')) {
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.multiplayer.requestInventory('admin:vanish',{active:false})`);
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.emojiButton.emit('pointerdown',{},0,0,{stopPropagation(){}})`);
+            const menu = await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene,m=s.emojiMenu;
+                const choices=m.list.filter(o=>o.getData('emojiChoice')!==undefined),frame=m.list[0];
+                return {visible:m.visible,count:choices.length,height:frame.height,
+                    fits:choices.every(o=>Math.abs(o.x)+o.displayWidth/2<=frame.width/2-16&&Math.abs(o.y)+o.displayHeight/2<=frame.height/2-16),
+                    centered:choices.slice(-2).reduce((sum,o)=>sum+o.x,0)===0,
+                    frames:[7,8,9].map(index=>s.textures.get('emojis').get(String(index)).cutWidth)};})()`);
+            assert.deepEqual(menu,{visible:true,count:10,height:230,fits:true,centered:true,frames:[39,39,25]});
+            const capture=await send('Page.captureScreenshot');
+            fs.writeFileSync(path.join(os.tmpdir(),'igloo-emoji-menu.png'),Buffer.from(capture.data,'base64'));
+            for(const emoji of [7,8,9]) {
+                if(emoji>7)await sleep(950);
+                await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                    s.emojiMenu.setVisible(true);s.emojiMenu.list.find(o=>o.getData('emojiChoice')===${emoji}).emit('pointerdown',{},0,0,{stopPropagation(){}});})()`);
+                await until(`document.querySelector('.game-chat-input').phaser.scene.children.list.some(o=>o.getData('playerEmoji')===${emoji})`);
+                assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.emojiMenu.visible`),false);
+            }
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: ten emoji choices, three fitted centered rows, new sprite crops and all three new emojis sent/displayed');
+            await send('Browser.close').catch(()=>{});return;
+        }
+        if (process.argv.includes('--dark-eyes')) {
+            for (const itemId of ['hat/wizard-hat--dark','shirt/wizard-torso--dark','hands/BlueWand--dark','accessory/red-eyes--dark']) {
+                await evaluate(`document.querySelector('.game-chat-input').phaser.scene.multiplayer.requestInventory('inventory:equip',{itemId:${JSON.stringify(itemId)},equip:true})`);
+            }
+            const poses = await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene,p=s.player;
+                s.multiplayer.addRemotePlayer('dark-eye-test',{username:'DarkWizard',gender:'male',x:720,y:500,equipped:s.registry.get('inventory').equipped});
+                const r=s.multiplayer.remotePlayers.get('dark-eye-test'),results=[];
+                for(const [direction,flip] of [[0,false],[1,false],[2,false],[3,false],[4,false],[5,false],[6,false],[6,true]]) {
+                    for(const avatar of [p,r]) {
+                        avatar.currentDirectionFrame=direction;avatar.directionFrame=direction;avatar.facingLeft=flip;
+                        avatar.body.setFrame(direction).setFlipX(flip);
+                        avatar.clothing.update(direction,flip,direction===6?(flip?-6:6):0);
+                    }
+                    s.events.emit('prerender');
+                    results.push([p,r].map(avatar=>{const sprite=avatar.clothing.sprites.get('accessory'),glow=sprite.eyeGlow;
+                        return {visible:glow.visible,color:glow.getData('eyeGlowColor'),x:glow.x===sprite.x,y:glow.y===sprite.y,
+                            scale:glow.scaleX===sprite.scaleX,layer:avatar.container.getIndex(glow)===avatar.container.getIndex(sprite)+1};}));
+                }
+                p.currentDirectionFrame=0;r.directionFrame=0;p.facingLeft=r.facingLeft=false;
+                p.updateAnimation(0,false);r.updateAvatar();return results;})()`);
+            const visible=[true,false,true,true,false,false,true,true];
+            for(let pose=0;pose<poses.length;pose++) for(const result of poses[pose]) {
+                assert.equal(result.visible,visible[pose]);assert.equal(result.color,0xff244e);
+                if(visible[pose])assert.ok(result.x&&result.y&&result.scale&&result.layer,JSON.stringify(result));
+            }
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;s.openPlayerCard(s.multiplayer.remotePlayers.get('dark-eye-test'));})()`);
+            await sleep(450);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.playerCard.clothing.sprites.get('accessory').eyeGlow.scaleX`),2.5);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.playerCard.clothing.sprites.get('accessory').eyeGlow.visible`),true);
+            const capture=await send('Page.captureScreenshot');
+            fs.writeFileSync(path.join(os.tmpdir(),'igloo-dark-wizard-eyes.png'),Buffer.from(capture.data,'base64'));
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.closePlayerCard(false)`);
+            const inventoryEyes = await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                s.inventoryCategory='accessory';const results={};
+                for(let page=0;page<12;page++){
+                    s.inventoryWindow?.destroy();s.inventoryWindow=null;s.openInventory(page,false);
+                    s.events.emit('prerender');
+                    for(const icon of s.inventoryWindow.list.filter(o=>o.getData('itemIconId'))){
+                        const id=icon.getData('itemIconId');if(!['accessory/red-eyes','accessory/red-eyes--dark'].includes(id))continue;
+                        results[id]={glow:!!icon.eyeGlow?.visible,aligned:!icon.eyeGlow||(icon.eyeGlow.x===icon.x&&icon.eyeGlow.y===icon.y&&icon.eyeGlow.scaleX===icon.scaleX)};
+                        if(id.endsWith('--dark'))window.inventoryEyeGlow=icon.eyeGlow;
+                    }
+                    if(Object.keys(results).length===2)break;
+                    if(!s.inventoryWindow.list.some(o=>o.getData('paginationChange')===1&&o.getData('paginationEnabled')))break;
+                }
+                s.inventoryWindow.destroy();s.inventoryWindow=null;return results;})()`);
+            assert.deepEqual(inventoryEyes,{'accessory/red-eyes':{glow:false,aligned:true},'accessory/red-eyes--dark':{glow:true,aligned:true}});
+            assert.equal(await evaluate(`!window.inventoryEyeGlow.scene`),true,'Inventory glow is cleaned up on close or page changes');
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.multiplayer.requestInventory('inventory:equip',{itemId:'accessory/red-eyes',equip:true})`);
+            await sleep(100);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.player.clothing.sprites.get('accessory').eyeGlow.visible`),false);
+            assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene,r=s.multiplayer.remotePlayers.get('dark-eye-test');
+                const glow=r.clothing.sprites.get('accessory').eyeGlow;r.container.destroy();s.multiplayer.remotePlayers.delete('dark-eye-test');return !glow.scene;})()`),true);
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: red eye glow, local/remote facing and flipping, back-frame hiding, preview scale, equipment switching and effect cleanup');
+            await send('Browser.close').catch(()=>{});return;
+        }
+        if (process.argv.includes('--settings-gender')) {
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                window.genderEquipmentBefore=JSON.stringify(s.registry.get('inventory').equipped);
+                s.multiplayer.addRemotePlayer('gender-preview',{username:'GenderView',gender:'male',x:720,y:520,equipped:{bodyColor:'body-color/white'}});
+                s.children.list.find(o=>o.texture?.key==='settings-button').emit('pointerdown',{},0,0,{stopPropagation(){}});})()`);
+            await until(`!!document.querySelector('.settings-gender-options')`);
+            await sleep(400);
+            const initialListeners = await evaluate(`document.querySelector('.game-chat-input').phaser.scene.events.listenerCount('prerender')`);
+            for (const gender of ['female','male','female','male']) {
+                await evaluate(`document.querySelector('.settings-gender [data-gender="${gender}"]').click()`);
+                await until(`document.querySelector('.settings-gender [data-gender="${gender}"]').getAttribute('aria-pressed')==='true' && !document.querySelector('.settings-gender [data-gender="${gender}"]').disabled`);
+                const appearance = await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene,p=s.player;
+                    return {gender:p.gender,saved:s.registry.get('auth').user.gender,lashes:!!p.clothing.eyelashes,
+                        equipment:JSON.stringify(s.registry.get('inventory').equipped)===genderEquipmentBefore,
+                        observer:s.multiplayer.remotePlayers.get('gender-preview').gender,listeners:s.events.listenerCount('prerender')};})()`);
+                assert.deepEqual(appearance,{gender,saved:gender,lashes:gender==='female',equipment:true,observer:'male',listeners:initialListeners});
+            }
+            await evaluate(`document.querySelector('.settings-dialogue .resident-close').click()`);
+            await until(`!document.querySelector('.settings-screen')`);
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;s.openPlayerCard(s.multiplayer.remotePlayers.get('gender-preview'));})()`);
+            await sleep(400);
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene,r=s.multiplayer.remotePlayers.get('gender-preview');r.setState({gender:'female',equipped:r.equipped});})()`);
+            await until(`!!document.querySelector('.game-chat-input').phaser.scene.playerCard.clothing.eyelashes`);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.player.gender`),'male');
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene,r=s.multiplayer.remotePlayers.get('gender-preview');r.setState({gender:'male',equipped:r.equipped});})()`);
+            await until(`!document.querySelector('.game-chat-input').phaser.scene.playerCard.clothing.eyelashes`);
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.closePlayerCard(false)`);
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: settings gender toggles, local eyelashes, unchanged equipment/other players, no blink listener leaks and live card appearance');
+            await send('Browser.close').catch(()=>{});return;
+        }
+        if (process.argv.includes('--igloo-interior')) {
+            await send('Emulation.setDeviceMetricsOverride',{width:1600,height:1000,deviceScaleFactor:1,mobile:false});
+            await sleep(250);
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.islandHeartSign.emit('pointerdown')`);
+            await until(`document.querySelector('.game-chat-input')?.phaser.scene.sys.settings.key==='IglooCenter' && document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.connected`);
+            await until(`!document.querySelector('.loading-screen')`);
+            const entrance = await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene,d=s.iglooEntrance;
+                const opaque=s.iglooEntranceHitArea.input.hitAreaCallback;
+                return {width:d.displayWidth,height:d.displayHeight,x:d.x,y:d.y,
+                    transparent:Boolean(opaque(null,20,20)),door:Boolean(opaque(null,650,365)),priority:s.iglooEntranceHitArea.depth>d.depth};})()`);
+            assert.deepEqual(entrance,{width:1280,height:720,x:640,y:360,transparent:false,door:true,priority:true});
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                s.iglooEntranceHitArea.emit('pointerdown',{},0,0,{stopPropagation(){}});
+                s.iglooEntranceHitArea.emit('pointerdown',{},0,0,{stopPropagation(){}});})()`);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.player.isRunning`),true);
+            await until(`document.querySelector('.game-chat-input')?.phaser.scene.sys.settings.key==='IglooInterior' && document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.connected`);
+            await until(`!document.querySelector('.loading-screen')`);
+            const interior = await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                return {room:s.registry.get('inventory').lastRoom,limit:s.residents.get('limit').definition.name,
+                    background:s.decor.background.texture.key,bench:s.decor.bench.texture.key,counter:s.decor.counter.texture.key,
+                    spawn:{x:s.player.container.x,y:s.player.container.y},exitLeft:s.exit.flipX,colliders:s.colliders.length};})()`);
+            assert.deepEqual(interior,{room:'IglooInterior',limit:'לימיט',background:'igloo-interior-room',
+                bench:'igloo-sofa',counter:'igloo-catalog-table',spawn:{x:640,y:542},exitLeft:true,colliders:7});
+            assert.equal(await evaluate(`!!document.querySelector('.game-chat-input').phaser.scene.residents.get('limit').wandGlow`),true);
+            assert.equal(await evaluate(`Boolean(document.querySelector('.game-chat-input').phaser.scene.decor.counter.input)`),false,'Table is decoration only');
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.catalogBook.book.emit('pointerdown',{},0,0,{stopPropagation(){}})`);
+            await until(`document.querySelector('.game-chat-input').phaser.scene.catalogOpen`);
+            const stock=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;return {id:s.activeCatalogId,
+                count:s.catalogItems.length,dark:s.catalogItems.some(i=>i.id.endsWith('--dark')),
+                categories:s.inventoryWindow.list.map(o=>o.getData('categoryId')).filter(Boolean)};})()`);
+            assert.deepEqual(stock,{id:'wizard',count:20,dark:false,categories:['hat','accessory','shirt','hands']});
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.toggleInventory()`);await sleep(400);
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.player.setMoveTarget(640,20,true)`);
+            await sleep(150);
+            await until(`!document.querySelector('.game-chat-input').phaser.scene.player.isMoving`);
+            assert.ok(Math.abs(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.player.container.y`)-277.3)<1);
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.player.setMoveTarget(640,542,true)`);
+            await sleep(150);
+            await until(`!document.querySelector('.game-chat-input').phaser.scene.player.isMoving`);
+            const capture=await send('Page.captureScreenshot');
+            fs.writeFileSync(path.join(os.tmpdir(),'igloo-interior-preview.png'),Buffer.from(capture.data,'base64'));
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.exit.emit('pointerdown')`);
+            await until(`document.querySelector('.game-chat-input')?.phaser.scene.sys.settings.key==='IglooCenter' && document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.connected`);
+            await until(`!document.querySelector('.loading-screen')`);
+            assert.deepEqual(await evaluate(`(() => {const p=document.querySelector('.game-chat-input').phaser.scene.player.container;return {x:p.x,y:p.y};})()`),{x:650,y:452});
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: prioritized door, Limit indoors, wizard catalog/exclusion, wall collision, remembered room and return beside door');
+            await send('Browser.close').catch(()=>{});return;
+        }
+        if (process.argv.includes('--limit-magic')) {
+            const { trace } = require('../server/magic-game.cjs');
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.multiplayer.requestInventory('magic:start',{}).then(()=>false,()=>true)`), true,
+                'The game cannot be started in the square');
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.islandHeartSign.emit('pointerdown')`);
+            await until(`document.querySelector('.game-chat-input')?.phaser.scene.sys.settings.key==='IglooCenter' && document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.connected`);
+            await until(`!document.querySelector('.loading-screen')`);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.residents.has('limit')`),false);
+            assert.equal(await evaluate(`!!document.querySelector('.game-chat-input').phaser.scene.magicEntry`),false);
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                s.iglooEntranceHitArea.emit('pointerdown',{},0,0,{stopPropagation(){}});})()`);
+            await until(`document.querySelector('.game-chat-input')?.phaser.scene.sys.settings.key==='IglooInterior' && document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.connected`);
+            await until(`!document.querySelector('.loading-screen')`);
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                const original=s.multiplayer.requestInventory.bind(s.multiplayer);
+                s.multiplayer.requestInventory=async(...args)=>{const result=await original(...args);if(args[0].startsWith('magic:')&&result.state)window.magicTestState=result.state;if(args[0]==='minigame:presence'&&args[1].game==='limit-magic')window.magicPresenceConfirmed={...args[1],ok:result.ok};return result;};
+                window.magicMoneyBefore=s.registry.get('inventory').currency;
+                s.magicEntry.entryHit.emit('pointerover');})()`);
+            await sleep(220);
+            assert.ok(await evaluate(`(() => {const entry=document.querySelector('.game-chat-input').phaser.scene.magicEntry;
+                const outlines=[entry.platform.parentContainer,entry.gem.parentContainer].flatMap(c=>c.list.filter(child=>child.texture?.key.startsWith('outline:')));
+                return Math.abs(entry.platform.parentContainer.scaleX-1.07)<.001&&outlines.length===2&&outlines.every(outline=>outline.alpha>.99);})()`),'One shared hover enlarges both artwork parts and outlines both in white');
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                window.magicEntryArtwork={platform:s.magicEntry.platform.texture.key,gem:s.magicEntry.gem.texture.key,
+                    clickable:!!s.magicEntry.entryHit.input&&!s.magicEntry.platform.input&&!s.magicEntry.gem.input,
+                    above:s.magicEntry.gem.parentContainer.y+s.magicEntry.gem.height/2 < -s.magicEntry.platform.height/2,
+                    floating:s.tweens.getTweensOf(s.magicEntry.gem.parentContainer).length>0};
+                s.magicEntry.entryHit.emit('pointerdown',{},0,0,{stopPropagation(){}});})()`);
+            assert.deepEqual(await evaluate('magicEntryArtwork'),{platform:'limit-magic-platform',gem:'limit-magic-gem',clickable:true,above:true,floating:true});
+            await until(`!!document.querySelector('.magic-play')`); await sleep(450);
+            await until(`window.magicPresenceConfirmed?.active===true`);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.player.minigame`),'limit-magic','Intro window marks the player before starting a round');
+            assert.equal(await evaluate('window.magicTestState?.phase'),undefined,'Opening instructions does not start the game');
+            await evaluate(`document.querySelector('.magic-dialogue .resident-close').click()`);
+            await until(`!document.querySelector('.magic-game-screen')&&window.magicPresenceConfirmed?.active===false`);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.player.minigame`),null,'Closing instructions clears the badge without a started round');
+            await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.magicEntry.entryHit.emit('pointerdown',{},0,0,{stopPropagation(){}})`);
+            await until(`!!document.querySelector('.magic-play')&&window.magicPresenceConfirmed?.active===true`);await sleep(420);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.input.enabled`),false);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.chatInput.visible`),false);
+            assert.ok(await evaluate(`document.querySelectorAll('.magic-grid [data-mirror]').length>0`));
+            await evaluate(`document.querySelector('.magic-play').click()`);
+            await until(`window.magicTestState?.phase==='playing' && document.querySelector('.magic-message').hidden`);
+            const artwork=await evaluate(`(() => {const board=magicTestState.board,root=document.querySelector('.magic-grid');
+                return {frames:root.querySelectorAll('[data-art-frame="0"]').length,
+                    mirrors:root.querySelectorAll('[data-art-frame="1"]').length,
+                    targets:root.querySelectorAll('[data-art-frame="2"]').length,
+                    arrow:root.querySelectorAll('[data-art-frame="4"]').length,
+                    correctRotation:board.mirrors.every(m=>root.querySelector('[data-mirror="'+m.id+'"] .magic-mirror-angle').getAttribute('transform')==='rotate('+(m.angle?0:90)+')'),
+                    spell:document.querySelector('.magic-spell-sprite').src.startsWith('data:image/png')&&document.querySelector('.magic-spell-sprite').naturalWidth===48,
+                    isolated:[...root.querySelectorAll('[data-art-frame]')].every(image=>image.tagName==='image'&&image.getAttribute('href').startsWith('data:image/png')&&image.getAttribute('width')==='48'),
+                    exactFrames:[...root.querySelectorAll('[data-mirror]')].every(m=>{const hit=m.querySelector('.magic-mirror-hit'),frame=m.querySelector('.magic-mirror-frame');return ['x','y','width','height'].every(key=>hit.getAttribute(key)===frame.getAttribute(key));}),
+                    mirrorCount:board.mirrors.length,targetCount:board.targets.length};})()`);
+            assert.equal(artwork.frames,artwork.mirrorCount);assert.equal(artwork.mirrors,artwork.mirrorCount);
+            assert.equal(artwork.targets,artwork.targetCount);assert.equal(artwork.arrow,1);
+            assert.ok(artwork.correctRotation&&artwork.spell);
+            assert.ok(artwork.isolated&&artwork.exactFrames,'Cropped sprites match full grid cells without nested sprite-sheet viewports');
+            assert.equal(await evaluate(`getComputedStyle(document.querySelector('.magic-entry-arrow')).animationName`),'magic-arrow-nudge');
+            assert.equal(await evaluate(`getComputedStyle(document.querySelector('.magic-crystal-art')).animationName`),'magic-crystal-glow');
+            assert.equal(await evaluate(`document.querySelectorAll('.magic-spell-sparks i').length`),8);
+            assert.equal(await evaluate(`document.querySelectorAll('.magic-spell-dust i').length`),6);
+            const centeredCrystal=await evaluate(`(async()=>{const image=new Image();image.src=document.querySelector('.magic-crystal-art').getAttribute('href');await image.decode();
+                const canvas=document.createElement('canvas');canvas.width=canvas.height=48;const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
+                const data=ctx.getImageData(0,0,48,48).data;let l=48,t=48,r=0,b=0;
+                for(let y=0;y<48;y++)for(let x=0;x<48;x++)if(data[(y*48+x)*4+3]>=8){l=Math.min(l,x);t=Math.min(t,y);r=Math.max(r,x+1);b=Math.max(b,y+1);}
+                return Math.abs((l+r)/2-24)<=.5&&Math.abs((t+b)/2-24)<=.5;})()`);
+            assert.ok(centeredCrystal,'Target artwork is centered without fractional pixel offsets');
+            const fireBounds=await evaluate(`(() => {const r=document.querySelector('.magic-fire').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
+            await send('Input.dispatchMouseEvent',{type:'mouseMoved',...fireBounds});await sleep(220);
+            const buttonHover=await evaluate(`(() => {const button=document.querySelector('.magic-fire'),style=getComputedStyle(button),panel=document.querySelector('.magic-tools');
+                return {hover:button.matches(':hover'),scale:style.scale,transform:style.transform,scroll:panel.scrollWidth,width:panel.clientWidth};})()`);
+            assert.ok(buttonHover.hover&&buttonHover.scale==='1'&&buttonHover.transform==='none'&&buttonHover.scroll<=buttonHover.width+1,JSON.stringify(buttonHover));
+            const mirrorBounds=await evaluate(`(() => {const r=document.querySelector('.magic-mirror').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
+            await send('Input.dispatchMouseEvent',{type:'mouseMoved',...mirrorBounds});await sleep(200);
+            assert.equal(await evaluate(`!!document.querySelector('.magic-mirror:hover')`),true);
+            assert.equal(await evaluate(`document.querySelector('.magic-grid').querySelectorAll('svg').length`),1,'Hover never reveals neighboring sheet frames');
+            const timerBefore = await evaluate(`document.querySelector('.magic-time').pixelValue`);
+            await sleep(1100);
+            assert.notEqual(await evaluate(`document.querySelector('.magic-time').pixelValue`),timerBefore,'Visible countdown advances without rebuilding the board');
+            await evaluate(`window.solveMagicBoard=()=>{
+                const vectors=[[1,0],[0,1],[-1,0],[0,-1]];const trace=${trace.toString()};
+                const board=structuredClone(window.magicTestState.board),original=board.mirrors.map(m=>m.angle);
+                let best;for(let mask=0;mask<2**board.mirrors.length;mask++){
+                    board.mirrors.forEach((m,i)=>m.angle=(mask>>i)&1);
+                    if(trace(board).success){const changed=board.mirrors.filter((m,i)=>m.angle!==original[i]).map(m=>m.id);
+                        if(!best||changed.length<best.length)best=changed;}}
+                return best;}`);
+            for(let puzzle=0;puzzle<5;puzzle++) {
+                const mirrors=await evaluate('solveMagicBoard()');
+                for(const id of mirrors) {
+                    const revision=await evaluate('magicTestState.revision');
+                    await evaluate(`window.magicMirrorBefore=document.querySelector('[data-mirror="${id}"] .magic-mirror-angle')`);
+                    await evaluate(`document.querySelector('[data-mirror="${id}"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))`);
+                    await until(`magicTestState.revision>${revision} && !document.querySelector('.magic-fire').disabled`);
+                    assert.ok(await evaluate(`magicMirrorBefore===document.querySelector('[data-mirror="${id}"] .magic-mirror-angle')&&getComputedStyle(magicMirrorBefore).transitionDuration==='0.22s'`),'Rotation retains the mirror node for a smooth transition');
+                }
+                await evaluate(`document.querySelector('.magic-fire').click()`);
+                await until(`magicTestState.phase==='feedback' && !document.querySelector('.magic-next').disabled`);
+                assert.equal(await evaluate('magicTestState.shot.success'),true);
+                assert.ok(await evaluate(`!!document.querySelector('.magic-beam-halo')&&!!document.querySelector('.magic-beam-flow')&&document.querySelectorAll('.magic-beam-spark').length>0`),'Spell beam includes colored layers, moving light and sparks');
+                assert.equal(await evaluate('magicTestState.lives'),3);
+                assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.player.minigame`),'limit-magic');
+                await sleep(1600);
+                await evaluate(`document.querySelector('.magic-next').click()`);
+                await until(`magicTestState.stage===${puzzle+2} && magicTestState.phase==='playing'`);
+            }
+            assert.equal(await evaluate('magicTestState.board.targets.length'),2);
+            assert.ok(await evaluate(`magicTestState.board.rocks.length>0&&document.querySelectorAll('.magic-rock[data-art-frame="5"]').length===magicTestState.board.rocks.length&&[...document.querySelectorAll('.magic-rock')].every(image=>image.tagName==='image'&&image.getAttribute('href').startsWith('data:image/png')&&image.getAttribute('width')==='48')`),'Obstacles use the isolated sixth artwork frame at native cell size');
+            for(const [width,height,density] of [[1280,720,1],[1100,620,1],[844,390,1],[1440,900,1.25]]) {
+                await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:density,mobile:false});await sleep(300);
+                const layout=await evaluate(`(() => {const stage=document.querySelector('.magic-stage').getBoundingClientRect();
+                    const controls=[...document.querySelectorAll('.magic-fire,.magic-moves,.magic-level,.magic-grid,.magic-target-icon,.magic-hud .coffee-metric')].map(e=>e.getBoundingClientRect());
+                    const panel=document.querySelector('.magic-dialogue'),board=document.querySelector('.magic-grid > svg').getBoundingClientRect();
+                    return {stage:{top:stage.top,bottom:stage.bottom,left:stage.left,right:stage.right},physicalPixelSize:board.width/368*devicePixelRatio,
+                    fits:controls.every(r=>r.top>=stage.top&&r.bottom<=stage.bottom+1&&r.left>=stage.left&&r.right<=stage.right+1),
+                    overflow:panel.scrollHeight>panel.clientHeight+1};})()`);
+                assert.ok(layout.fits&&!layout.overflow&&layout.stage.top>=0&&layout.stage.bottom<=height,JSON.stringify({width,height,...layout}));
+                assert.ok(Math.abs(layout.physicalPixelSize-Math.round(layout.physicalPixelSize))<.001,JSON.stringify(layout));
+            }
+            await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});await sleep(250);
+            const capture=await send('Page.captureScreenshot');
+            fs.writeFileSync(path.join(os.tmpdir(),'igloo-limit-magic.png'),Buffer.from(capture.data,'base64'));
+            if (process.argv.includes('--magic-timeout')) {
+                magicElapsed = 80000;
+                await until(`document.querySelector('.magic-summary h2')?.textContent==='הזמן נגמר!'`);
+                await evaluate(`document.querySelector('.game-chat-input').phaser.scene.multiplayer.requestInventory('magic:state',{id:magicTestState.id})`);
+                assert.equal(await evaluate('magicTestState.reason'),'timeout');
+                assert.equal(await evaluate(`document.querySelector('.magic-time').pixelValue`),'0:00');
+            } else await evaluate(`document.querySelector('.magic-dialogue .resident-close').click()`);
+            await until(`magicTestState.phase==='finished' && !document.querySelector('.magic-summary').hidden`);
+            const result=await evaluate('magicTestState.result');assert.ok(result.coins>0&&result.rankingPoints>0);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').currency`),await evaluate('magicMoneyBefore')+result.coins);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.multiplayer.requestInventory('magic:state',{id:magicTestState.id}).then(r=>r.state.result.coins)`),result.coins);
+            await evaluate(`document.querySelector('.magic-done').click()`);
+            await until(`!document.querySelector('.magic-game-screen')`);await sleep(150);
+            assert.equal(await evaluate(`!!document.querySelector('.game-chat-input').phaser.scene.magicGame`),false);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.input.enabled`),true);
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: Limit magic entry, server room restriction, five solved puzzles, ordered crystals, input lock, three layouts, early finish and one-time rewards');
+            await send('Browser.close').catch(()=>{});return;
+        }
+        if (process.argv.includes('--expanded-hands')) {
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.multiplayer.requestInventory('inventory:equip',{itemId:'hands/BlueWand',equip:true})`);
+            const rendered = await evaluate(`(() => {
+                const s=document.querySelector('.game-chat-input').phaser.scene,p=s.player;
+                const source=s.textures.get('clothing:hands/BlueWand').getSourceImage();
+                const sourceCanvas=document.createElement('canvas');sourceCanvas.width=source.width;sourceCanvas.height=source.height;
+                const sourceContext=sourceCanvas.getContext('2d');sourceContext.drawImage(source,0,0);
+                const histogram=pixels=>{const counts={};for(let i=0;i<pixels.length;i+=4)if(pixels[i+3]){
+                    const key=[...pixels.slice(i,i+4)].join(',');counts[key]=(counts[key]||0)+1;}
+                    return JSON.stringify(Object.entries(counts).sort());};
+                const expectedPixels=histogram(sourceContext.getImageData(0,0,source.width,source.height).data);
+                const bounds=(pixels,w,h)=>{let l=w,t=h,r=-1,b=-1;for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(pixels[(y*w+x)*4+3]){
+                    l=Math.min(l,x);t=Math.min(t,y);r=Math.max(r,x);b=Math.max(b,y);}return {l,t,r,b};};
+                const sourcePixels=sourceContext.getImageData(0,0,source.width,source.height).data;
+                const sourceBounds=bounds(sourcePixels,source.width,source.height);
+                s.multiplayer.addRemotePlayer('hand-image-test',{username:'HandTest',gender:'male',x:700,y:500,
+                    equipped:{bodyColor:'body-color/white',hands:'hands/BlueWand'}});
+                const r=s.multiplayer.remotePlayers.get('hand-image-test'),keys=new Set();let checked=0;
+                for(const texture of ['player','player-walk-1','player-walk-2'])for(const [direction,flip] of
+                    [[0,false],[1,false],[2,false],[3,false],[4,false],[5,false],[6,false],[6,true]]){
+                    const offset=direction===6?(flip?-6:6):0;
+                    for(const avatar of [p,r]) {
+                        avatar.body.setTexture(texture,direction).setFlipX(flip);
+                        avatar.clothing.update(direction,flip,offset,texture);
+                        const prop=avatar.clothing.sprites.get('hands');keys.add(prop.texture.key);
+                        if(!prop.visible||prop.frame.name!==direction||prop.flipX!==flip
+                            ||prop.x!==offset+(direction===2?3:direction===5?6:[3,4].includes(direction)?-6:0)
+                            ||prop.y!==24+(direction===3?6:[4,5].includes(direction)?-6:0))throw Error('Hand alignment or mirroring failed');
+                        const f=prop.frame,c=document.createElement('canvas');c.width=f.cutWidth;c.height=f.cutHeight;
+                        const ctx=c.getContext('2d');ctx.drawImage(f.source.image,f.cutX,f.cutY,c.width,c.height,0,0,c.width,c.height);
+                        const pixels=ctx.getImageData(0,0,c.width,c.height).data;
+                        let opaque=0;for(let i=3;i<pixels.length;i+=4)if(pixels[i])opaque++;
+                        if(opaque<8)throw Error('Prop disappeared in direction '+direction+' '+texture);
+                        if(histogram(pixels)!==expectedPixels)throw Error('Original prop pixels were resized, clipped or erased: '+direction+' '+texture);
+                        if(direction===2) {
+                            let contact=0;
+                            for(let y=50;y<=58;y++)for(let x=14;x<=18;x++){
+                                const px=x+20-3,py=y+23,i=(py*c.width+px)*4;
+                                if(pixels[i+3]>128&&pixels[i]>pixels[i+1]&&pixels[i+1]>pixels[i+2])contact++;
+                            }
+                            if(!contact)throw Error('Down-left shaft does not meet the visible left hand: '+texture);
+                        }
+                        if(direction===6) {
+                            const b=bounds(pixels,c.width,c.height);let topX=0,topN=0,bottomX=0,bottomN=0;
+                            for(let y=b.t;y<=b.b;y++)for(let x=b.l;x<=b.r;x++)if(pixels[(y*c.width+x)*4+3]){
+                                if(y<b.t+(b.b-b.t)/3){topX+=x;topN++;}
+                                if(y>b.b-(b.b-b.t)/3){bottomX+=x;bottomN++;}
+                            }
+                            if(topX/topN<=bottomX/bottomN)throw Error('Side wand leans in the wrong direction');
+                        }
+                        if(direction===0) {
+                            const b=bounds(pixels,c.width,c.height),pad=(c.width-64)/2;
+                            if(texture==='player'&&(b.l!==sourceBounds.l||b.t!==sourceBounds.t))throw Error('Authored front position was moved');
+                            if(b.r-pad>=32)throw Error('Front prop is not on the left hand');
+                            for(let y=sourceBounds.t;y<=sourceBounds.b;y++)for(let x=sourceBounds.l;x<=sourceBounds.r;x++){
+                                const a=(y*source.width+x)*4,v=((y-sourceBounds.t+b.t)*c.width+x-sourceBounds.l+b.l)*4;
+                                for(let channel=0;channel<4;channel++)if(sourcePixels[a+channel]!==pixels[v+channel])throw Error('Front prop orientation differs from the original PNG');
+                            }
+                        }
+                        const behind=avatar.container.getIndex(prop)<avatar.container.getIndex(avatar.body);
+                        if(behind!==[1,4,5].includes(direction))throw Error('Incorrect held item depth');
+                        checked++;
+                    }
+                }
+                const count=s.textures.getTextureKeys().filter(k=>k.startsWith('clothing:hands/BlueWand:held:')).length;
+                p.updateAnimation(0,false);
+                p.clothing.setEquipment({...p.clothing.equipped,hands:'hands/coffee-cup'});
+                p.clothing.update(6,true,-6,'player-walk-1');
+                const legacy=p.clothing.sprites.get('hands').texture.key==='clothing:hands/coffee-cup';
+                p.setEquipment(s.registry.get('inventory').equipped);
+                return {checked,cached:count===3,legacy,keys:keys.size};
+            })()`);
+            assert.deepEqual(rendered,{checked:48,cached:true,legacy:true,keys:3});
+            const effects=await evaluate(`(() => {
+                const s=document.querySelector('.game-chat-input').phaser.scene,p=s.player;
+                const before=s.events.listenerCount('prerender'),colors=[];
+                for(const [id,color] of [['hands/BlueWand',0x63c9ff],['hands/BlueWand--red',0xff6f85],
+                    ['hands/BlueWand--green',0x62e99a],['hands/BlueWand--purple',0xc580ff]]){
+                    p.clothing.setEquipment({...p.clothing.equipped,hands:id});p.clothing.update(0,false,0,'player');
+                    s.events.emit('prerender');const prop=p.clothing.sprites.get('hands'),glow=prop.handGlow;
+                    if(!glow?.visible||glow.getData('handEffectColor')!==color)throw Error('Wrong wand effect color: '+id);
+                    colors.push(glow.getData('handEffectColor'));
+                    p.clothing.update(1,false,0,'player-walk-1');s.events.emit('prerender');
+                    if(p.container.getIndex(glow)>p.container.getIndex(p.body))throw Error('Back-facing glow draws through the body');
+                }
+                p.setEquipment(s.registry.get('inventory').equipped);p.updateAnimation(0,false);
+                s.multiplayer.addRemotePlayer('effect-cleanup',{username:'Effects',x:750,y:550,
+                    equipped:{bodyColor:'body-color/white',hands:'hands/BlueWand--red'}});
+                s.multiplayer.remotePlayers.get('effect-cleanup').container.destroy();s.multiplayer.remotePlayers.delete('effect-cleanup');
+                return {count:colors.length,clean:s.events.listenerCount('prerender')===before};
+            })()`);
+            assert.deepEqual(effects,{count:4,clean:true});
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;s.inventoryCategory='hands';s.openInventory();})()`);
+            await until(`!!document.querySelector('.game-chat-input').phaser.scene.inventoryWindow`);
+            assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                return s.inventoryWindow.list.some(o=>o.texture?.key?.startsWith('clothing:hands/BlueWand:held:'));})()`),true,
+                'Inventory avatar uses the generated held image');
+            assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                return s.inventoryWindow.list.some(o=>o.getData('itemIconId')==='hands/BlueWand'&&o.frame.cutWidth===104);})()`),true,
+                'New item appears as a centered icon in the hands category');
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.toggleInventory()`);
+            await sleep(400);
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;s.openPlayerCard(s.multiplayer.remotePlayers.get('hand-image-test'));})()`);
+            assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                return s.playerCard.panel.list.some(o=>o.texture?.key?.startsWith('clothing:hands/BlueWand:held:'));})()`),true,
+                'Player card also displays the generated held image');
+            await sleep(400);
+            const cardCapture=await send('Page.captureScreenshot');
+            fs.writeFileSync(path.join(os.tmpdir(),'igloo-hand-image-card.png'),Buffer.from(cardCapture.data,'base64'));
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.closePlayerCard(false)`);
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            const capture=await send('Page.captureScreenshot');
+            fs.writeFileSync(path.join(os.tmpdir(),'igloo-hand-image-preview.png'),Buffer.from(capture.data,'base64'));
+            console.log('PASS: held image in all 24 poses locally/remotely, shared cache, legacy switch, inventory preview and player card');
+            await send('Browser.close').catch(()=>{});return;
+        }
+        if (process.argv.includes('--minigame-fixes')) {
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.squareTrees.background.isCropped`),true);
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                s.snowGameEntry.list.find(o=>o.input).emit('pointerdown',{},0,0,{stopPropagation(){}});})()`);
+            await until(`!!document.querySelector('.snow-start')`);
+            await evaluate(`document.querySelector('.snow-start').click()`);
+            await until(`document.querySelector('.snow-message').hidden`);
+            for(const fraction of [0.93,0.07]) {
+                await evaluate(`(() => {const c=document.querySelector('.snow-catch-canvas'),r=c.getBoundingClientRect();
+                    c.dispatchEvent(new PointerEvent('pointermove',{clientX:r.left+r.width*${fraction},clientY:r.top+r.height*0.8}));})()`);
+                await evaluate(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))`);
+                const x=await evaluate(`document.querySelector('.game-chat-input').phaser.scene.snowGame.basketX`);
+                assert.ok(Math.abs(x-760*fraction)<1,JSON.stringify({fraction,x}));
+                await sleep(100);
+                const server=await evaluate(`document.querySelector('.game-chat-input').phaser.scene.multiplayer.requestInventory('snow:state',{})`);
+                assert.ok(Math.abs(server.state.basketX-760*fraction)<1,'Server follows pointer without a speed limit');
+            }
+            await evaluate(`document.querySelector('.snow-catch-screen .resident-close').click()`);
+            await until(`!document.querySelector('.snow-finish').hidden`);
+            await evaluate(`document.querySelector('.snow-finish').click()`);
+            await until(`!document.querySelector('.snow-catch-screen')`);
+            await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.scene.start('Cafe')`);
+            await until(`document.querySelector('.game-chat-input')?.phaser.scene.sys.settings.key==='Cafe' && document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.connected`);
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                s.coffeeGameEntry.list.find(o=>o.input).emit('pointerdown',{},0,0,{stopPropagation(){}});})()`);
+            await until(`!!document.querySelector('.coffee-play')`);
+            await evaluate(`document.querySelector('.coffee-play').click()`);
+            await until(`document.querySelectorAll('.coffee-ticket-recipe span').length===5`);
+            for(const [width,height] of [[1366,768],[1280,720],[1100,620],[1920,1080]]) {
+                await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});await sleep(350);
+                const layout=await evaluate(`(() => {const n=document.querySelector('.coffee-ticket'),l=n.querySelector('.coffee-ticket-recipe'),
+                    r=l.getBoundingClientRect(),b=n.querySelector('.coffee-ticket-time').getBoundingClientRect();
+                    return {overflow:l.scrollHeight>l.clientHeight+1,last:l.lastElementChild.textContent,
+                        visible:[...l.children].every(e=>{const s=e.getBoundingClientRect();return s.top>=r.top-1&&s.bottom<=r.bottom+1&&s.left>=r.left-1&&s.right<=r.right+1;}),
+                        aboveTimer:r.bottom<=b.top+1};})()`);
+                assert.ok(!layout.overflow&&layout.visible&&layout.aboveTimer&&layout.last.startsWith('5.'),JSON.stringify({width,height,...layout}));
+            }
+            const capture=await send('Page.captureScreenshot');
+            fs.writeFileSync(path.join(os.tmpdir(),'igloo-coffee-recipe-fit.png'),Buffer.from(capture.data,'base64'));
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: immediate client/server snow pointer, bounded movement, five visible recipe entries at 100% on four desktop sizes');
+            await send('Browser.close').catch(()=>{});return;
+        }
+        if (process.argv.includes('--igloo-center')) {
+            assert.equal(await evaluate(`!!document.querySelector('.game-chat-input').phaser.scene.distantIgloo.input`), false);
+            assert.equal(await evaluate(`!!document.querySelector('.game-chat-input').phaser.scene.islandHeartSign.input`), true);
+            const signClick = await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                const play=s.sound.play;let sounds=0;s.sound.play=function(...args){sounds++;return play.apply(this,args);};
+                try {s.islandHeartSign.emit('pointerdown');const walking=!s.player.isRunning;
+                    s.islandHeartSign.emit('pointerdown');return {walking,running:s.player.isRunning,sounds};}
+                finally {s.sound.play=play;}})()`);
+            assert.deepEqual(signClick,{walking:true,running:true,sounds:0});
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.pendingTransition.sceneKey`), 'IglooCenter');
+            await until(`document.querySelector('.game-chat-input')?.phaser.scene.sys.settings.key === 'IglooCenter' && document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.connected`);
+            await until(`!document.querySelector('.loading-screen')`);
+            const alignment = await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                return {x:s.igloo.x,y:s.igloo.y,width:s.igloo.displayWidth,height:s.igloo.displayHeight,
+                    source:s.igloo.texture.key,room:s.registry.get('inventory').lastRoom};})()`);
+            assert.deepEqual(alignment,{x:640,y:360,width:1280,height:720,source:'igloo-center-building',room:'IglooCenter'});
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.decorations.length`),8);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.foregroundTrees.length`),6);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.clouds.length`),3);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.residents.has('limit')`),false);
+            assert.deepEqual(await evaluate(`(() => {const cryo=document.querySelector('.game-chat-input').phaser.scene.residents.get('cryo');return {name:cryo.definition.name,x:cryo.container.x,y:cryo.container.y,texture:cryo.definition.texture,speech:cryo.definition.speechLines.length};})()`),{name:'קריו',x:1280*0.64,y:720*0.605,texture:'resident:cryo',speech:5});
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.residents.get('cryo').openDialogue()`);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.residents.get('cryo').gemGlow.list.length`),2);
+            assert.ok(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.residents.get('cryo').gemGlow.list.every(effect=>!effect.input)`),'Both blue gem effects leave resident interactions available');
+            assert.equal(await evaluate(`document.querySelector('#resident-name').textContent`),'קריו');
+            assert.ok(await evaluate(`document.querySelector('.resident-greeting').textContent.includes('חוקר את האזורים המושלגים')`));
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.residents.get('cryo').closeDialogue(false)`);
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.player.setMoveTarget(640,540)`);
+            await until(`(() => {const p=document.querySelector('.game-chat-input').phaser.scene.player;
+                return Math.abs(p.container.x-640)<2 && !p.moveTarget;})()`);
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.player.setMoveTarget(640,200)`);
+            await until(`(() => {const p=document.querySelector('.game-chat-input').phaser.scene.player;
+                return p.container.y<420 && !p.moveTarget && !p.isMoving;})()`);
+            const stoppedY = await evaluate(`document.querySelector('.game-chat-input').phaser.scene.player.container.y`);
+            assert.ok(Math.abs(stoppedY-410)<2,
+                `Walking toward the doorway stops cleanly at the solid building (y=${stoppedY})`);
+            assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                return s.player.container.depth>s.igloo.depth;})()`),true,'Player remains visible in front of the blocked doorway');
+            if(process.argv.includes('--capture-center')) {
+                const capture=await send('Page.captureScreenshot');
+                fs.writeFileSync(path.join(os.tmpdir(),'igloo-center-preview.png'),Buffer.from(capture.data,'base64'));
+            }
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.player.setMoveTarget(1500,500)`);
+            await until(`(() => {const p=document.querySelector('.game-chat-input').phaser.scene.player;
+                return p.container.x>=1259 && !p.moveTarget;})()`);
+            await sleep(200);
+            const edge = await evaluate(`new Promise(resolve=>document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.emit('playerBackground',{hidden:false},resolve))`);
+            assert.ok(edge.x>=1259,'Server permits the same near-edge position as the client');
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.player.setMoveTarget(1260,900)`);
+            await until(`document.querySelector('.game-chat-input').phaser.scene.player.container.y>=699`);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.exit.texture.key`),'to-square-sign');
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;s.exit.emit('pointerdown');s.exit.emit('pointerdown');})()`);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.player.isRunning`),true);
+            await until(`document.querySelector('.game-chat-input')?.phaser.scene.sys.settings.key === 'Game' && document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.connected`);
+            const returned = await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                return Math.hypot(s.player.container.x-s.iglooCenterEntrancePoint.x,s.player.container.y-s.iglooCenterEntrancePoint.y)<10;})()`);
+            assert.equal(returned,true);
+            if(process.argv.includes('--capture-center')) {
+                await until(`!document.querySelector('.loading-screen')`);
+                const capture=await send('Page.captureScreenshot');
+                fs.writeFileSync(path.join(os.tmpdir(),'island-heart-sign-preview.png'),Buffer.from(capture.data,'base64'));
+            }
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: click distant igloo, real approach movement, center alignment/load, world UI and exit near entrance');
+            await send('Browser.close').catch(()=>{});return;
+        }
         if (process.argv.includes('--cup-search')) {
             await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.scene.start('Cafe')`);
             await until(`document.querySelector('.game-chat-input')?.phaser.scene.sys.settings.key === 'Cafe' && document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.connected`);
@@ -328,11 +1281,11 @@ const peers = [];
                     bottom:r.top+(360+(b.bottom-360)*z)*r.height/720};};
                 return {staff:bounds(s.staffButton),logout:bounds(s.children.list.flatMap(o=>o.list||[o]).find(o=>o.texture?.key==='logout-symbol')),
                     store:bounds(s.children.list.flatMap(o=>o.list||[o]).find(o=>o.texture?.key==='exclusive-scroll')),
-                    sizes:[s.staffButton,s.vanishButton,s.afkButton].map(o=>[o.width,o.height])};})()`);
+                    sizes:[s.staffButton,s.vanishButton].map(o=>[o.width,o.height])};})()`);
             assert.ok(corners.staff.left>=0 && corners.staff.left<=8 && corners.staff.bottom>=370 && corners.staff.bottom<=390,JSON.stringify(corners.staff));
             assert.ok(corners.logout.right>=828 && corners.logout.right<=840 && corners.logout.top>=0 && corners.logout.top<=16,JSON.stringify(corners.logout));
             assert.ok(corners.store.left>=0 && corners.store.left<=8 && corners.store.top>=0 && corners.store.top<=16,JSON.stringify(corners.store));
-            assert.deepEqual(corners.sizes,[[108,40],[108,40],[108,40]]);
+            assert.deepEqual(corners.sizes,[[108,40],[108,40]]);
             const covered=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
                 const v=s.mobileWorldView,r=s.game.canvas.getBoundingClientRect();return {width:v.width*v.scale,height:v.height*v.scale,
                     canvas:[r.left,r.top,r.right,r.bottom],frame:getComputedStyle(document.querySelector('.game-screen-frame')).display};})()`);
@@ -348,7 +1301,7 @@ const peers = [];
                 const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
                 const s=document.querySelector('.game-chat-input').phaser.scene,r=s.game.canvas.getBoundingClientRect();
                 const z=s.mobileWorldView.uiZoom,d=image.width/window.innerWidth;
-                return [s.staffButton,s.vanishButton,s.afkButton].map(button=>{
+                return [s.staffButton,s.vanishButton].map(button=>{
                     const b=button.getBounds(),left=r.left+(640+(b.left-640)*z)*r.width/1280,
                         top=r.top+(360+(b.top-360)*z)*r.height/720;
                     const width=b.width*z*r.width/1280,height=b.height*z*r.height/720;
@@ -528,6 +1481,11 @@ const peers = [];
         assert.equal(await evaluate('document.querySelector("[data-balance=currency]").textContent'), '456');
         assert.equal(await evaluate('document.querySelector("[data-balance=rankingPoints]").textContent'), '123');
         assert.equal(await evaluate('document.querySelector("[data-balance=superCoins]").textContent'), '7');
+        assert.ok(await evaluate(`!!document.querySelector('.admin-player-age-form')`));
+        await evaluate(`(() => {const f=document.querySelector('.admin-player-age-form');f.elements.days.value='42';f.requestSubmit();})()`);
+        await until(`document.querySelector('.admin-player-age').textContent==='גיל הדמות: 42 ימים'`);
+        assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+            return JSON.stringify({inventory:s.registry.get('inventory'),user:s.registry.get('auth').user,username:s.player.username});})()`),localPlayerBefore,'Editing another character age does not change the administrator identity');
         await evaluate(`(() => {const f=document.querySelector('.admin-inventory-editor'); f.elements.search.value='black-shirt'; f.elements.search.dispatchEvent(new Event('input'));})()`);
         await until('!!document.querySelector("[data-suggested-item=\\"shirt/black-shirt\\"]")');
         await evaluate(`document.querySelector('[data-suggested-item="shirt/black-shirt"]').click();
@@ -555,7 +1513,7 @@ const peers = [];
         const namePeer = require('socket.io-client').io(origin, { auth: { account: true }, reconnection: false });
         peers.push(namePeer);
         await new Promise((resolve, reject) => { namePeer.once('connect', resolve); namePeer.once('connect_error', reject); });
-        const taken = await new Promise((resolve, reject) => namePeer.timeout(5000).emit('auth:register', { username: 'TakenName', password: 'taken-test-password', birthDate: '2000-01-01' }, (error, value) => error ? reject(error) : resolve(value)));
+        const taken = await new Promise((resolve, reject) => namePeer.timeout(5000).emit('auth:register', { legalConsent: acceptedRegistrationConsent, username: 'TakenName', password: 'taken-test-password', birthDate: '2000-01-01' }, (error, value) => error ? reject(error) : resolve(value)));
         assert.equal(taken.ok, true); namePeer.disconnect();
         assert.equal(await evaluate('getComputedStyle(document.querySelector(".registration-next")).display'), 'none');
         assert.equal(await evaluate('!!document.querySelector(".account-beta-notice")'), false);
@@ -595,6 +1553,8 @@ const peers = [];
             f.elements.username.value='RecoveryTest'; f.elements.username.dispatchEvent(new Event('input')); f.elements.password.value=f.elements.confirm.value='first-test-password';
             f.elements.birthDate.value='2000-01-01'; f.requestSubmit(); })()`);
         await until('document.querySelector(".account-panel").dataset.registrationStep === "3"');
+
+        await evaluate("(() => {const f=document.querySelector('.account-panel form');for(const name of ['documentsAccepted','guardianDeclared'])if(!f.elements[name].disabled)f.elements[name].checked=true;})()");
         assert.notEqual(await evaluate('getComputedStyle(document.querySelector(".registration-preview-name")).display'), 'none');
         assert.notEqual(await evaluate('getComputedStyle(document.querySelector(".registration-preview")).display'), 'none');
         assert.equal(await evaluate('document.querySelector(".registration-preview-name").textContent'), 'RecoveryTest');
@@ -717,6 +1677,8 @@ const peers = [];
                 form.requestSubmit();
             })()`);
             await until('document.querySelector(".account-panel").dataset.registrationStep === "3"');
+
+            await evaluate("(() => {const f=document.querySelector('.account-panel form');for(const name of ['documentsAccepted','guardianDeclared'])if(!f.elements[name].disabled)f.elements[name].checked=true;})()");
             await evaluate('document.querySelector(".account-panel form").requestSubmit()');
             await until('document.querySelector(".account-status").textContent.includes("אישור הצוות")');
         };
@@ -926,6 +1888,8 @@ const peers = [];
         form.requestSubmit();
     `);
     await until('document.querySelector(".account-panel").dataset.registrationStep === "3"');
+
+    await evaluate("(() => {const f=document.querySelector('.account-panel form');for(const name of ['documentsAccepted','guardianDeclared'])if(!f.elements[name].disabled)f.elements[name].checked=true;})()");
     await evaluate('document.querySelector(".account-panel form").requestSubmit()');
     await until('!!document.querySelector(".game-chat-input")');
     if (process.argv.includes('--coupons')) {
@@ -1013,6 +1977,33 @@ const peers = [];
         assert.deepEqual(await evaluate('releaseErrors'), []);
         console.log(`PASS: ${result} clothing palettes preserve every pixel location, alpha and exact mapped color in the browser`);
         await send('Browser.close').catch(() => {}); return;
+    }
+    async function verifyRankReward() {
+        const expectedLevel=process.argv.includes('--recalculated-rank') ? 7 : 8;
+        const expectedCoins=expectedLevel===7 ? 440 : 595;
+        await until(`!!document.querySelector('.rank-reward-retroactive')`);
+        assert.ok((await evaluate(`document.querySelector('.rank-up-dialogue h2').textContent`)).includes(String(expectedLevel)));
+        assert.ok((await evaluate(`document.querySelector('.rank-reward-coins').textContent`)).includes(String(expectedCoins)));
+        assert.equal(await evaluate(`document.querySelectorAll('.rank-up-badge').length`),1);
+        assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.input.enabled`),false);
+        assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.cache.audio.exists('achievement-sfx')`),true);
+        const balance=await evaluate(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').currency`);
+        await evaluate(`document.querySelector('[data-quest-action=rank-up-done]').click()`);
+        await until(`!document.querySelector('.rank-up-screen')`);
+        assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').rankRewardNotices.length`),0);
+        await send('Page.reload');
+        await until(`!!document.querySelector('.game-chat-input')?.phaser.scene.multiplayer.socket.connected`);
+        await sleep(500);
+        assert.equal(await evaluate(`!!document.querySelector('.rank-up-screen')`),false);
+        assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').currency`),balance);
+        if(expectedLevel===7) {
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                s.registry.set('rankUpQueue',[{userId:s.registry.get('auth').user.id,from:7,to:8}]);})()`);
+            await sleep(200);
+            assert.equal(await evaluate(`!!document.querySelector('.rank-up-screen')`),false);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.registry.get('rankUpQueue').length`),0);
+        }
+        console.log('PASS: current rank '+expectedLevel+', '+expectedCoins+' coins, badge, achievement audio, modal input lock, acknowledgement and reload without duplication');
     }
     if (process.argv.includes('--snow-rank-up')) {
         await sleep(600);
@@ -1110,7 +2101,7 @@ const peers = [];
         const request = (peer, name, data) => new Promise((resolve, reject) =>
             peer.timeout(4000).emit(name, data, (error, value) => error ? reject(error) : resolve(value)));
         const accountPeer = await connectPeer({ account: true });
-        const auth = await request(accountPeer, 'auth:register', { birthDate: '2000-01-01', username: 'TradePeer', password: 'browser-peer-password' });
+        const auth = await request(accountPeer, 'auth:register', { legalConsent: acceptedRegistrationConsent, birthDate: '2000-01-01', username: 'TradePeer', password: 'browser-peer-password' });
         const peer = await connectPeer({ token: auth.token, room: 'Game' });
         const targetId = await evaluate('document.querySelector(".game-chat-input").phaser.scene.multiplayer.socket.id');
         assert.equal((await request(peer, 'trade:request', { targetId })).ok, true);
@@ -1273,7 +2264,7 @@ const peers = [];
         const request = (peer, name, data) => new Promise((resolve, reject) =>
             peer.timeout(4000).emit(name, data, (error, value) => error ? reject(error) : resolve(value)));
         const accountPeer = (await connectPeer({ account: true })).peer;
-        const auth = await request(accountPeer, 'auth:register', { birthDate: '2000-01-01', username: 'BrowserPeer', password: 'browser-peer-password' });
+        const auth = await request(accountPeer, 'auth:register', { legalConsent: acceptedRegistrationConsent, birthDate: '2000-01-01', username: 'BrowserPeer', password: 'browser-peer-password' });
         const { peer, initial } = await connectPeer({ token: auth.token, room: 'Game', player: { x: 742, y: 500 } });
         const clickWorld = async (x, y) => {
             const position = await evaluate(`(() => { const r = document.querySelector('#game-container > canvas').getBoundingClientRect();

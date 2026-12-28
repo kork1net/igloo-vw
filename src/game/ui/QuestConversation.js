@@ -1,6 +1,8 @@
 import { openHtmlWindow, closeHtmlWindow } from './WindowTransition';
 import { createQuestButton } from './QuestButton';
 import { showQuestRewards } from './QuestRewards';
+import { getClothingItem } from '../items/Clothing';
+import { canAutoCompleteQuest } from '../../../shared/quest-permissions';
 
 export function openQuestConversation(resident, chainId) {
     if (resident.questConversation || !resident.dialogue) return;
@@ -39,7 +41,7 @@ export function openQuestConversation(resident, chainId) {
         actions.replaceChildren(); feedback.textContent = '';
         objective.textContent = '';
         if (chain.residentId !== resident.id) {
-            const names = { leo: 'ליאו בכיכר', rani: 'רני בחנות', mia: 'מיה בבית הקפה' };
+            const names = { leo: 'ליאו בכיכר', rani: 'רני בחנות', mia: 'מיה בבית הקפה', cryo: 'קריו בלב האי', limit: 'לימיט בתוך האיגלו' };
             story.textContent = `המשך המשימה מחכה אצל ${names[chain.residentId] || chain.residentId}.`;
             button('close', () => close());
             return;
@@ -57,10 +59,10 @@ export function openQuestConversation(resident, chainId) {
             else {
                 button('close', () => close());
             }
-            if (scene.registry.get('auth')?.user?.isAdmin) {
+            if (canAutoCompleteQuest(scene.registry.get('auth')?.user)) {
                 const complete = document.createElement('button');
                 complete.type = 'button'; complete.className = 'quest-admin-complete';
-                complete.textContent = 'השלמה אוטומטית (מנהל)';
+                complete.textContent = 'השלמה אוטומטית';
                 complete.addEventListener('click', () => submit('quest:adminComplete', step));
                 actions.append(complete);
             }
@@ -88,7 +90,8 @@ export function openQuestConversation(resident, chainId) {
             };
             button(chain.completed ? 'close' : 'continue', continueQuest);
             rewardWindow = showQuestRewards(scene, overlay, result.questReward || {
-                coins: step.coins, rankingPoints: step.rankingPoints, itemId: step.itemReward
+                coins: step.coins, rankingPoints: step.rankingPoints, itemId: step.itemReward,
+                itemName: step.itemRewardName, pendingItem: step.rewardPending && !getClothingItem(step.itemReward)
             }, () => {
                 rewardWindow = null;
                 // Keep the resident's completion dialogue visible after the rewards.

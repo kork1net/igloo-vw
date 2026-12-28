@@ -1,3 +1,4 @@
+const acceptedRegistrationConsent = require('./helpers/registration-consent.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { Accounts } = require('../server/accounts.cjs');
@@ -7,8 +8,8 @@ const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'igloo-account-tools-'))
 (async () => {
     const accounts = new Accounts(path.join(directory, 'accounts.json'));
     const profiles = new Inventories(path.join(directory, 'players'));
-    const admin = (await accounts.register({ username: 'Koko', password: 'admin-tools-password', birthDate: '2000-01-01' })).user;
-    const auth = await accounts.register({ username: 'TargetPlayer', password: 'admin-tools-password', birthDate: '2000-01-01' });
+    const admin = (await accounts.register({ legalConsent: acceptedRegistrationConsent, username: 'Koko', password: 'admin-tools-password', birthDate: '2000-01-01' })).user;
+    const auth = await accounts.register({ legalConsent: acceptedRegistrationConsent, username: 'TargetPlayer', password: 'admin-tools-password', birthDate: '2000-01-01' });
     const catalog = buildCatalog(), itemId = 'shirt/black-shirt';
     let inventory = profiles.snapshot(auth.user, catalog);
     assert.throws(() => profiles.editPlayerItem(auth.user, auth.user, { itemId, quantity: 1, revision: inventory.revision }, catalog));
@@ -33,7 +34,7 @@ const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'igloo-account-tools-'))
     assert.equal(accounts.findUser(auth.user.username), null); assert.equal(accounts.authenticate(auth.token), null);
     assert.equal(fs.existsSync(filename), false); assert.equal(profiles.profiles.has(auth.user.id), false);
     assert.equal(new Accounts(accounts.filename).findUser(auth.user.username), null);
-    const recreated = await accounts.register({ username: auth.user.username, password: 'admin-tools-password', birthDate: '2000-01-01' });
+    const recreated = await accounts.register({ legalConsent: acceptedRegistrationConsent, username: auth.user.username, password: 'admin-tools-password', birthDate: '2000-01-01' });
     assert.notEqual(recreated.user.id, auth.user.id);
     assert.throws(() => accounts.deleteUser(admin, recreated.user, { userId: auth.user.id, confirmUsername: auth.user.username }, profiles));
     const currentFile = profiles.filename(recreated.user);

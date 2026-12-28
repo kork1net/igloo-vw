@@ -20,7 +20,11 @@ round.input(Infinity);
 assert.equal(round.targetX, config.width / 2);
 round.input(99999);
 now = 100;
-assert.ok(round.snapshot().basketX <= config.width / 2 + 70.001);
+assert.equal(round.snapshot().basketX, config.width - config.basketWidth / 2);
+round.input(-99999);
+assert.equal(round.snapshot().basketX, config.basketWidth / 2, 'Pointer can cross the board immediately, within its bounds');
+round.input(NaN);
+assert.equal(round.snapshot().basketX, config.basketWidth / 2);
 round.input(config.width / 2);
 now = config.duration;
 const finished = round.snapshot();
@@ -34,6 +38,12 @@ assert.ok(rewards(200000, 10).rankingPoints > rewards(100000, 10).rankingPoints)
 assert.deepEqual(rewards(420, 0), { coins: 0, rankingPoints: 0 });
 
 // Golden flakes give a bonus, ice subtracts points, missed flakes give nothing.
+now = 0;
+const delayedPointer = new SnowRound('late-pointer', clock, () => 0.5);
+delayedPointer.flakes = [{ id: 0, type: 'gold', x: 710, at: 0, speed: 200, resolved: false }];
+now = 2500;
+delayedPointer.input(710);
+assert.equal(delayedPointer.snapshot().score, 0, 'Moving after a missed catch must not collect it retroactively');
 now = 0;
 const mixed = new SnowRound('test', clock, () => 0.5);
 mixed.flakes = ['snow', 'gold', 'ice'].map((type, id) => ({ id, type, x: 380, at: id * 100, speed: 200, resolved: false }));
@@ -142,4 +152,4 @@ round.result = { score: finished.score };
 assert.notEqual(games.start('alice', 'socket-b').id, round.id);
 games.cancel('alice', 'socket-b');
 assert.throws(() => games.get('alice', 'socket-b'));
-console.log('PASS: server timer, input speed, ownership, score/ice/bonus, rewards, replay protection, ranks, persistence and save rollback');
+console.log('PASS: server timer, immediate bounded pointer input, ownership, score/ice/bonus, rewards, replay protection, ranks, persistence and save rollback');

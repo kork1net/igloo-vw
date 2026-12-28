@@ -19,6 +19,7 @@ export class Game extends BaseRoom {
         super.preload();
         this.load.image('igloo-square', 'assets/enviroment/igloo-square.png');
         this.load.image('square-distant-igloo', 'assets/enviroment/hiddenIgloo.png');
+        this.load.image('island-heart-sign', 'assets/enviroment/IslandHeartSign.png');
         this.load.image('square-background-trees', 'assets/enviroment/treesSquare.png');
         this.load.image('square-fountain', 'assets/enviroment/fountaint.png');
         this.load.image('snow-game-snowman', 'assets/enviroment/snowman.png');
@@ -62,6 +63,8 @@ export class Game extends BaseRoom {
         // Cool atmospheric haze suggests distance.
         this.distantIgloo = this.add.image(width / 2, height / 2, 'square-distant-igloo')
             .setDisplaySize(width, height).setTint(0xe8f4ff).setAlpha(0.9).setDepth(-0.9);
+        // The distant igloo is scenery; entry is through the sign on the snow.
+        this.iglooCenterEntrancePoint = { x: width * 791 / 1280, y: height * 274 / 720 };
         this.squareTrees = createSquareTrees(this, width / 2 - 8, height / 2 - 36, width, height);
         this.clouds = createClouds(this);
         this.createSnow();
@@ -119,6 +122,21 @@ export class Game extends BaseRoom {
             color: '#355775', thickness: 2, persistent: true
         });
         this.createSquareDecor();
+        this.islandHeartSign = this.add.image(width * 800 / 1280, height * 250 / 720, 'island-heart-sign')
+            .setOrigin(0.5, 1).setScale(0.65);
+        this.add.ellipse(width * 791 / 1280, height * 247 / 720, 32, 8, 0x536b7d, 0.18).setDepth(0);
+        setWorldDepth(this.islandHeartSign, this.islandHeartSign.y, height);
+        {
+            this.islandHeartSign.setInteractive({ pixelPerfect: true, alphaTolerance: 128, useHandCursor: true });
+            this.islandHeartSignOutline = addHoverOutline(this, this.islandHeartSign);
+            this.lastIslandHeartSignClickTime = -Infinity;
+            this.islandHeartSign.on('pointerdown', () => {
+                const now = this.time.now;
+                const doubleClick = now - this.lastIslandHeartSignClickTime <= 300;
+                this.lastIslandHeartSignClickTime = doubleClick ? -Infinity : now;
+                this.moveToRoom('IglooCenter', this.iglooCenterEntrancePoint.x, this.iglooCenterEntrancePoint.y, doubleClick);
+            });
+        }
 
         // Door art shares the building canvas; its visible center is at source x=187.
         this.shopEntrancePoint = {
@@ -130,7 +148,8 @@ export class Game extends BaseRoom {
 
         // Returning shoppers appear just outside the door.
         const returningEntrance = data.fromRoom === 'Shop' ? this.shopEntrancePoint
-            : data.fromRoom === 'Cafe' ? this.cafeEntrancePoint : null;
+            : data.fromRoom === 'Cafe' ? this.cafeEntrancePoint
+            : data.fromRoom === 'IglooCenter' ? this.iglooCenterEntrancePoint : null;
         this.createPlayer(returningEntrance?.x ?? width * 0.58,
             returningEntrance?.y ?? height / 2, 'Player1');
         this.residents = new Map(residents.filter(resident => resident.room === 'Game')

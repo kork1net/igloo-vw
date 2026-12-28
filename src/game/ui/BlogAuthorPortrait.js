@@ -1,5 +1,6 @@
 import { clothingSlots, getClothingItem } from '../items/Clothing';
 import { requestBlogAuthor } from '../network/Auth';
+import { createExpandedHandSheet } from '../items/ExpandedHandSheet';
 
 function loadImage(path) {
     return new Promise((resolve, reject) => {
@@ -9,7 +10,12 @@ function loadImage(path) {
 }
 
 async function layer(item, fallback) {
-    const image = await loadImage(item?.path || fallback);
+    let image = await loadImage(item?.path || fallback);
+    if (item?.handheld) {
+        const body = await loadImage('assets/characters/player.png');
+        image = createExpandedHandSheet(image, body,
+            Array.from({ length: 7 }, (_, direction) => ({ cutX: direction * 64, cutY: 0 })), body, { cutX: 0, cutY: 0 });
+    }
     const canvas = document.createElement('canvas');
     canvas.width = item?.frameWidth || 64; canvas.height = item?.frameHeight || 78;
     const context = canvas.getContext('2d', { willReadFrequently: true });
@@ -58,7 +64,8 @@ export function createBlogAuthorPortrait(post, signal) {
         if (signal.aborted) return;
         const context = canvas.getContext('2d'); context.imageSmoothingEnabled = false;
         context.clearRect(0, 0, canvas.width, canvas.height);
-        images.forEach(image => context.drawImage(image, 0, 0, 128, 156));
+        images.forEach(image => context.drawImage(image,
+            (128 - image.width * 2) / 2, 156 - image.height * 2, image.width * 2, image.height * 2));
         canvas.dataset.loaded = 'true';
     };
     requestBlogAuthor(post.id, signal).then(result => draw(result.author))

@@ -1,0 +1,73 @@
+{
+  "name": "שרביט כחול",
+  "handEffect": {
+    "color": "#63c9ff",
+    "pixels": ["#214b6a", "#52b2f9", "#80cafc", "#d1edfe", "#a4dbff"]
+  },
+  "variants": [
+    {
+      "id": "red",
+      "name": "שרביט אדום",
+      "handEffect": { "color": "#ff6f85" },
+      "palette": {
+        "#214b6a": "#6a212b",
+        "#52b2f9": "#f9526f",
+        "#80cafc": "#fc8093",
+        "#d1edfe": "#fed1d9",
+        "#a4dbff": "#ffa4b5"
+      }
+    },
+    {
+      "id": "green",
+      "name": "שרביט ירוק",
+      "handEffect": { "color": "#62e99a" },
+      "palette": {
+        "#214b6a": "#216a37",
+        "#52b2f9": "#52f981",
+        "#80cafc": "#80fca2",
+        "#d1edfe": "#d1fedd",
+        "#a4dbff": "#a4ffc1"
+      }
+    },
+    {
+      "id": "purple",
+      "name": "שרביט סגול",
+      "handEffect": { "color": "#c580ff" },
+      "palette": {
+        "#214b6a": "#50216a",
+        "#52b2f9": "#b852f9",
+        "#80cafc": "#d080fc",
+        "#d1edfe": "#edd1fe",
+        "#a4dbff": "#dba4ff"
+      }
+    },
+    {
+      "id": "yellow",
+      "name": "שרביט צהוב",
+      "handEffect": { "color": "#ffe680" },
+      "palette": {
+        "#214b6a": "#6a5b21",
+        "#52b2f9": "#f9df52",
+        "#80cafc": "#fcea80",
+        "#d1edfe": "#fef7d1",
+        "#a4dbff": "#fff0a4"
+      }
+    },
+    {
+      "id": "dark",
+      "name": "שרביט מכשף אופל",
+      "handEffect": { "color": "#ff3b61" },
+      "palette": {
+        "#214b6a": "#5c1225",
+        "#52b2f9": "#e63b59",
+        "#80cafc": "#ff8195",
+        "#d1edfe": "#ffe2e7",
+        "#a4dbff": "#ffb8c4",
+        "#4d2b1e": "#111018",
+        "#925b45": "#292735",
+        "#ae7760": "#494354",
+        "#cf9881": "#73687e"
+      }
+    }
+  ]
+}

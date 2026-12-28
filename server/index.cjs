@@ -8,6 +8,8 @@ const { Accounts, AccountError, handleAccountSocket } = require('./accounts.cjs'
 const accounts = new Accounts(hosting.accountsFile);
 const { BetaWhitelist } = require('./beta-whitelist.cjs');
 const whitelist = new BetaWhitelist(accounts.filename + '.whitelist.json', {
+    maintenance: Boolean(hosting.production && process.env.RENDER_EXTERNAL_URL)
+        || process.env.VW_UPDATE_MODE_DEFAULT_ENABLED !== 'false',
     enabled: process.env.VW_WHITELIST_DEFAULT_ENABLED !== 'false'
 });
 const { clientIp } = require('./client-ip.cjs');
@@ -18,7 +20,10 @@ const moderation = new Moderation(hosting.dataDirectory
 const { StaffLog } = require('./staff-log.cjs');
 const staffLog = new StaffLog(moderation.filename + '.chatlog.json');
 moderation.activityLog = staffLog;
-const { getSquareColliders, getShopInteriorColliders, resolveMovement } = require('../shared/collision.js');
+const { getSquareColliders, getShopInteriorColliders, getIglooCenterColliders, getIglooInteriorColliders, resolveMovement } = require('../shared/collision.js');
+const rooms = require('../shared/rooms.json');
+const { canEnterRoom, roomMovementMargin } = require('../shared/room-access.js');
+const { canAutoCompleteQuest } = require('../shared/quest-permissions.js');
 const square = require('../shared/square.json');
 const emojiConfig = require('../shared/emojis.json');
 const squareColliders = getSquareColliders(square);
@@ -32,6 +37,11 @@ const { SnowGames } = require('./snow-game.cjs');
 const snowGames = new SnowGames();
 const { CoffeeGames } = require('./coffee-game.cjs');
 const coffeeGames = new CoffeeGames();
+const { MagicGames } = require('./magic-game.cjs');
+const magicGames = new MagicGames();
+const { IceEscapeGames } = require('./ice-escape-game.cjs');
+const escapeGames = new IceEscapeGames();
+const { catalogAllowedInRoom } = require('../shared/shop-access.js');
 const { Rarities } = require('./rarities.cjs');
 const rarities = new Rarities(hosting.raritiesFile);
 const { Inventories, InventoryError } = require('./inventory.cjs');
@@ -175,6 +185,11 @@ io.on('connection', (socket) => {
         socket.disconnect(true);
         return;
     }
+    const room = rooms.includes(socket.handshake.auth?.room) ? socket.handshake.auth.room : 'Game';
+    if (!canEnterRoom(user, room)) {
+        socket.emit('accessDenied', { message: 'האזור החדש פתוח כרגע למנהלים בלבד.' });
+        socket.disconnect(true); return;
+    }
     if (user.needsProfile) {
         socket.emit('accessDenied', { message: 'יש להשלים תאריך לידה ופרטי חשבון במסך ההתחברות.' });
         socket.disconnect(true); return;
@@ -203,6 +218,10 @@ io.on('connection', (socket) => {
             socket.disconnect(true);
             return;
         }
+        if (!canEnterRoom(accounts.authenticate(token), room)) {
+            socket.emit('accessDenied', { message: 'האזור החדש פתוח כרגע למנהלים בלבד.' });
+            socket.disconnect(true); return;
+        }
         const access = whitelist.access(accounts.authenticate(token));
         if (!access.allowed) {
             socket.emit('accessDenied', { message: access.message }); socket.disconnect(true); return;
@@ -210,6 +229,27 @@ io.on('connection', (socket) => {
         next();
     });
     console.log('Player connected:', socket.id);
+    socket.on('minigame:leaderboard', (request, reply) => {
+        if (typeof reply !== 'function') return;
+        try {
+            accounts.limit(`leaderboard:${user.id}`, 30);
+            reply({ ok: true, game: request?.game, entries: inventories.leaderboard(accounts.users.values(), request?.game) });
+        } catch (error) {
+            reply({ ok: false, error: error instanceof AccountError || error instanceof InventoryError
+                ? error.message : 'לא ניתן לטעון את טבלת המובילים כרגע.' });
+        }
+    });
+    socket.on('account:setGender', (request, reply) => {
+        if (typeof reply !== 'function') return;
+        try {
+            accounts.limit(`gender-settings:${user.id}`);
+            const updated = accounts.setGender(token, request);
+            user.gender = updated.gender;
+            const player = players.get(socket.id);
+            if (player) { player.gender = updated.gender; broadcastPlayer(player); }
+            reply({ ok: true, user: updated });
+        } catch (error) { reply({ ok: false, error: error instanceof AccountError ? error.message : 'לא ניתן לשמור את השינוי כרגע. נסו שוב.' }); }
+    });
     for (const [event, method] of [['account:recoveryEmail', 'recoveryEmail'], ['account:setRecoveryEmail', 'setRecoveryEmail']]) {
         socket.on(event, (request, reply) => {
             if (typeof reply !== 'function') return;
@@ -229,8 +269,9 @@ io.on('connection', (socket) => {
         }
     });
 
-    const room = ['Shop', 'Cafe'].includes(socket.handshake.auth?.room) ? socket.handshake.auth.room : 'Game';
-    const roomColliders = room === 'Game' ? squareColliders : shopInteriorColliders;
+    const roomColliders = room === 'Game' ? squareColliders
+        : room === 'IglooCenter' ? getIglooCenterColliders()
+            : room === 'IglooInterior' ? getIglooInteriorColliders() : shopInteriorColliders;
     socket.join(room);
     socket.join(`user:${user.id}`);
     if (staff(user)) socket.join('staff');
@@ -253,6 +294,7 @@ io.on('connection', (socket) => {
         moderation.report(actor, target, room, request); notifyStaff(); return {};
     }));
     socket.on('staff:inbox', staffRequest(actor => ({ ...moderation.inbox(actor),
+        updateMode: actor.isAdmin ? whitelist.data.maintenance : undefined,
         moderators: actor.isAdmin ? [...accounts.users.values()].map(user => accounts.findUser(user.username))
             .filter(user => user.isModerator).map(user => user.username) : [] })));
     socket.on('staff:chatlog', staffRequest((actor, request) => staffLog.list(actor, request?.before)));
@@ -264,7 +306,7 @@ io.on('connection', (socket) => {
         return { usernames: accounts.recentRegistrations() };
     }));
     socket.on('admin:onlinePlayers', staffRequest(actor => {
-        if (!actor?.isAdmin) throw Error('הפעולה זמינה למנהלים בלבד.');
+        if (!staff(actor)) throw Error('הפעולה זמינה לצוות בלבד.');
         const online = new Map([...players.values()].map(player => [player.userId, {
             username: player.username, room: player.room, vanished: player.vanished === true
         }]));
@@ -370,6 +412,7 @@ io.on('connection', (socket) => {
         y: startingPosition.y,
         userId: user.id,
         username: user.username,
+        createdAt: user.createdAt,
         gender: user.gender === 'female' ? 'female' : 'male',
         isAdmin: user.isAdmin === true,
         isModerator: user.isModerator === true,
@@ -400,7 +443,9 @@ io.on('connection', (socket) => {
     socket.on('minigame:presence', (request, reply) => {
         if (typeof reply !== 'function') return;
         const validGame = room === 'Game' && request?.game === 'snow-catch'
-            || room === 'Cafe' && request?.game === 'coffee-memory';
+            || room === 'Cafe' && request?.game === 'coffee-memory'
+            || room === 'IglooInterior' && request?.game === 'limit-magic'
+            || room === 'IglooCenter' && request?.game === 'ice-escape';
         if (!validGame || typeof request.active !== 'boolean') {
             reply({ ok: false, error: 'משחקון לא תקין.' }); return;
         }
@@ -493,6 +538,100 @@ io.on('connection', (socket) => {
         });
     }
     socket.on('disconnect', () => coffeeGames.cancel(user.id, socket.id));
+    let magicTimer;
+    const stopMagicTimer = () => { if (magicTimer) clearInterval(magicTimer); magicTimer = null; };
+    const magicState = () => {
+        const round = magicGames.get(user.id, socket.id);
+        const state = round.snapshot();
+        if (round.finished && !round.result) {
+            round.result = inventories.rewardMagic(user, round); pushInventory(user);
+        }
+        setMinigame(round.finished ? null : 'limit-magic');
+        if (round.finished) stopMagicTimer();
+        return { ...state, result: round.result };
+    };
+    for (const action of ['start', 'state', 'rotate', 'fire', 'next', 'finish', 'cancel']) {
+        socket.on(`magic:${action}`, (request, reply) => {
+            if (typeof reply !== 'function') return;
+            if (room !== 'IglooInterior') { reply({ ok: false, error: 'המשחק זמין בתוך האיגלו של לימיט בלבד.' }); return; }
+            try {
+                if (action === 'cancel') {
+                    const current = magicGames.rounds.get(user.id);
+                    if (current?.owner === socket.id && current.id === request?.id) {
+                        magicGames.cancel(user.id, socket.id); stopMagicTimer(); setMinigame(null);
+                    }
+                    reply({ ok: true }); return;
+                }
+                const round = action === 'start' ? magicGames.start(user.id, socket.id) : magicGames.get(user.id, socket.id);
+                if (round.questStages === undefined) round.questStages = inventories.questStages(user);
+                if (action !== 'start' && request?.id !== round.id) throw new Error('המשחק אינו פעיל.');
+                if (!['start', 'state'].includes(action)) round.act(action, request);
+                const state = magicState();
+                if (action === 'start' && !round.finished && !magicTimer) {
+                    magicTimer = setInterval(() => {
+                        try { socket.emit('magic:update', magicState()); }
+                        catch { stopMagicTimer(); socket.emit('magic:error', 'לא ניתן לשמור את התוצאה. בדקו את מצב המשחק כדי לנסות שוב.'); }
+                    }, 250);
+                    magicTimer.unref?.();
+                }
+                reply({ ok: true, state });
+            } catch (error) { reply({ ok: false, error: error.code ? 'לא ניתן לשמור את התוצאה. נסו שוב.' : error.message }); }
+        });
+    }
+    socket.on('disconnect', () => { stopMagicTimer(); magicGames.cancel(user.id, socket.id); });
+    let escapeTimer;
+    const stopIceEscapeTimer = () => { if (escapeTimer) clearInterval(escapeTimer); escapeTimer = null; };
+    const escapeState = () => {
+        const round = escapeGames.get(user.id, socket.id), state = round.snapshot();
+        if (round.finished && !round.result) { round.result = inventories.rewardIceEscape(user, round); pushInventory(user); }
+        setMinigame(round.finished ? null : 'ice-escape');
+        if (round.finished) stopIceEscapeTimer();
+        return { ...state, result: round.result };
+    };
+    for (const action of ['start', 'state', 'finish', 'cancel']) {
+        socket.on(`escape:${action}`, (request, reply) => {
+            if (typeof reply !== 'function') return;
+            if (room !== 'IglooCenter') { reply({ ok: false, error: 'המשחק זמין בלב האי בלבד.' }); return; }
+            try {
+                accounts.limit(`escape-actions:${user.id}`, 120);
+                if (action === 'cancel') {
+                    const current = escapeGames.rounds.get(user.id);
+                    if (current?.owner === socket.id && current.id === request?.id) {
+                        escapeGames.cancel(user.id, socket.id); stopIceEscapeTimer(); setMinigame(null);
+                    }
+                    reply({ ok: true }); return;
+                }
+                const round = action === 'start' ? escapeGames.start(user.id, socket.id) : escapeGames.get(user.id, socket.id);
+                if (round.questStages === undefined) round.questStages = inventories.questStages(user);
+                if (action !== 'start' && round.id !== request?.id) throw Error('המשחק אינו פעיל.');
+                if (action === 'finish') round.finish();
+                const state = escapeState();
+                if (action === 'start' && !round.finished && !escapeTimer) {
+                    escapeTimer = setInterval(() => {
+                        try {
+                            const state = escapeState();
+                            socket.emit('escape:update', state);
+                        } catch { stopIceEscapeTimer(); socket.emit('escape:error', 'לא ניתן לשמור את התוצאה. לחצו על בדיקת תוצאה כדי לנסות שוב.'); }
+                    }, 40);
+                    escapeTimer.unref?.();
+                }
+                reply({ ok: true, state });
+            } catch (error) { reply({ ok: false, error: error.code ? 'לא ניתן לשמור את התוצאה כרגע.' : error.message }); }
+        });
+    }
+    socket.on('escape:input', request => {
+        try {
+            if (room !== 'IglooCenter') return;
+            const round = escapeGames.get(user.id, socket.id);
+            if (round.id !== request?.id) return;
+            const now = performance.now();
+            const budget = socket.data.escapeInputBudget;
+            if (!budget || now - budget.startedAt >= 1000) socket.data.escapeInputBudget = { startedAt: now, count: 1 };
+            else if (++budget.count > 80) return;
+            round.input(request); idlePresence.activity();
+        } catch { /* Stale or malformed pointer packets cannot change a round. */ }
+    });
+    socket.on('disconnect', () => { stopIceEscapeTimer(); escapeGames.cancel(user.id, socket.id); });
     for (const action of ['admin:quests', 'admin:saveQuest']) {
         socket.on(action, (request, reply) => {
             if (typeof reply !== 'function') return;
@@ -533,6 +672,8 @@ io.on('connection', (socket) => {
                     io.to('Game').emit('itemRaritiesUpdated', values);
                     io.to('Shop').emit('itemRaritiesUpdated', values);
                     io.to('Cafe').emit('itemRaritiesUpdated', values);
+                    io.to('IglooCenter').emit('itemRaritiesUpdated', values);
+                    io.to('IglooInterior').emit('itemRaritiesUpdated', values);
                     reply({ ok: true, rarities: values });
                 } else {
                     const values = rarities.snapshot();
@@ -597,6 +738,23 @@ io.on('connection', (socket) => {
                 unlimitedItems: inventory.unlimitedItems, revision: inventory.revision }, catalog: getCatalog().items.map(({ id, name, slot }) => ({ id, name, slot })) });
         } catch (error) { reply({ ok: false, error: error instanceof AccountError ? error.message : 'לא ניתן לפתוח את תיק השחקן.' }); }
     });
+    socket.on('admin:setCharacterAge', (request, reply) => {
+        if (typeof reply !== 'function') return;
+        try {
+            const actor = accounts.authenticate(token);
+            if (!actor?.isAdmin) throw new AccountError('הפעולה זמינה למנהלים בלבד.');
+            accounts.limit(`admin-age:${actor.id}`, 30);
+            const updated = accounts.setCharacterAge(actor, request);
+            for (const player of players.values()) if (player.userId === updated.id) {
+                player.createdAt = updated.createdAt;
+                broadcastPlayer(player);
+            }
+            io.to(`user:${updated.id}`).emit('account:ageUpdated', { createdAt: updated.createdAt });
+            reply({ ok: true, user: updated });
+        } catch (error) {
+            reply({ ok: false, error: error instanceof AccountError ? error.message : 'לא ניתן לשמור את גיל הדמות כרגע.' });
+        }
+    });
     socket.on('admin:editPlayerItem', (request, reply) => {
         if (typeof reply !== 'function') return;
         try {
@@ -620,7 +778,7 @@ io.on('connection', (socket) => {
             if (!target) throw new AccountError('השחקן לא נמצא.');
             accounts.deleteUser(actor, target, request, inventories);
             trades.cancelForUser(target.id);
-            snowGames.rounds.delete(target.id); coffeeGames.rounds.delete(target.id);
+            snowGames.rounds.delete(target.id); coffeeGames.rounds.delete(target.id); magicGames.rounds.delete(target.id); escapeGames.rounds.delete(target.id);
             io.to(`user:${target.id}`).emit('accountReset');
             io.in(`user:${target.id}`).disconnectSockets(true);
             if (whitelist.data.users.some(entry => entry.id === target.id) || whitelist.data.requests.some(entry => entry.id === target.id)) {
@@ -680,22 +838,8 @@ io.on('connection', (socket) => {
     });
     socket.on('admin:ackGift', (request, reply) => inventoryAction(
         () => inventories.acknowledgeGift(user, request?.id, request?.senderId), reply));
-    for (const [event, action] of [
-        ['payments:catalog', () => {}],
-        ['payments:create', request => inventories.createDemoPayment(user, request)],
-        ['payments:simulate', request => inventories.simulatePayment(user, request)]
-    ]) {
-        socket.on(event, (request, reply) => {
-            if (typeof reply !== 'function') return;
-            if (hosting.production) {
-                reply({ ok: false, error: 'תשלומי הדמיה אינם זמינים בשרת הציבורי.' }); return;
-            }
-            let transaction;
-            inventoryAction(() => { transaction = action(request); }, result => reply({ ...result,
-                ...(result.ok ? { payments: inventories.paymentView(user), transaction } : {}) }));
-        });
-    }
-
+    socket.on('rank:ackReward', (request, reply) => inventoryAction(
+        () => inventories.acknowledgeRankReward(user, request?.id), reply));
     const questGround = new QuestGround(roomColliders, resolveMovement);
     socket.on('quest:search', (request, reply) => {
         if (typeof reply !== 'function') return;
@@ -705,6 +849,9 @@ io.on('connection', (socket) => {
             reply({ ok: true, ...result });
         } catch (error) { reply({ ok: false, error: error.message }); }
     });
+    socket.on('quest:find', (request, reply) => inventoryAction(() => {
+        inventories.findQuestItem(user, request, players.get(socket.id), getCatalog());
+    }, reply));
     for (const action of ['quest:ground', 'quest:collect']) {
         socket.on(action, (request, reply) => {
             if (typeof reply !== 'function') return;
@@ -725,8 +872,8 @@ io.on('connection', (socket) => {
             if (typeof reply !== 'function') return;
             let questReward;
             inventoryAction(() => {
-                if (action === 'quest:adminComplete' && !accounts.authenticate(token)?.isAdmin) {
-                    throw new InventoryError('האפשרות זמינה למנהלים בלבד.');
+                if (action === 'quest:adminComplete' && !canAutoCompleteQuest(accounts.authenticate(token))) {
+                    throw new InventoryError('אין הרשאה להשלמה אוטומטית.');
                 }
                 const quest = inventories.snapshot(user, getCatalog()).quests?.[request?.chainId];
                 try { residentQuests.assertResident(quest, room); }
@@ -736,7 +883,9 @@ io.on('connection', (socket) => {
                 else {
                     const step = inventories.snapshot(user, getCatalog()).quests?.[request?.chainId]?.steps?.find(entry => entry.id === request?.stepId);
                     inventories.claimQuest(user, request?.chainId, request?.stepId, getCatalog(), action === 'quest:adminComplete');
-                    questReward = { coins: step.coins, rankingPoints: step.rankingPoints, itemId: step.itemReward || null };
+                    questReward = { coins: step.coins, rankingPoints: step.rankingPoints, itemId: step.itemReward || null,
+                        itemName: step.itemRewardName,
+                        pendingItem: Boolean(step.rewardPending && !getCatalog().items.some(item => item.id === step.itemReward)) };
                 }
             }, result => reply({ ...result, ...(result.ok && questReward ? { questReward } : {}) }));
         });
@@ -748,13 +897,13 @@ io.on('connection', (socket) => {
         inventories.equip(user, request.itemId, request.equip, getCatalog());
     }, acknowledge));
     socket.on('shop:purchase', (request, acknowledge) => inventoryAction(() => {
-        if (room !== 'Shop' && request?.catalogId !== 'exclusive') throw new InventoryError('אפשר לרכוש פריטים רק מתוך החנות.');
+        if (!catalogAllowedInRoom(room, request?.catalogId ?? 'main')) throw new InventoryError('הקטלוג אינו זמין בחדר הזה.');
         if (typeof request?.itemId !== 'string') throw new InventoryError('פריט לא תקין.');
         inventories.purchase(user, request.itemId, getCatalog(), request?.catalogId ?? 'main');
     }, acknowledge));
     socket.on('shop:catalog', (request, acknowledge) => {
         if (typeof acknowledge !== 'function') return;
-        if (room !== 'Shop' && request?.catalogId !== 'exclusive') { acknowledge({ ok: false, error: 'הקטלוג זמין מתוך החנות בלבד.' }); return; }
+        if (!catalogAllowedInRoom(room, request?.catalogId ?? 'main')) { acknowledge({ ok: false, error: 'הקטלוג אינו זמין בחדר הזה.' }); return; }
         try {
             const catalogId = request?.catalogId ?? 'main';
             acknowledge({ ok: true, catalogId, items: inventories.shopCatalog(getCatalog(), catalogId),
@@ -852,7 +1001,7 @@ io.on('connection', (socket) => {
         movementAt = now;
         const speed = player.isRunning || position.isRunning === true ? 380 : 220;
         movementCredit = Math.min(24 + speed * 0.25, movementCredit + elapsed * speed);
-        const margin = room === 'Game' ? 25 : 65;
+        const margin = roomMovementMargin(room);
         const requestedX = Math.max(margin, Math.min(1280 - margin, position.x));
         const requestedY = Math.max(margin, Math.min(720 - margin, position.y));
         const dx = requestedX - player.x, dy = requestedY - player.y;
@@ -935,7 +1084,7 @@ io.on('connection', (socket) => {
             if (!Number.isFinite(request.state?.x) || !Number.isFinite(request.state?.y)) return;
             updatePosition(request.state);
             const target = request.target;
-            const movementMargin = room === 'Game' ? 25 : 65;
+            const movementMargin = roomMovementMargin(room);
             background = {
                 updatedAt: performance.now(),
                 target: Number.isFinite(target?.x) && Number.isFinite(target?.y)

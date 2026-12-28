@@ -247,7 +247,7 @@ export function mountMobileChat(scene, input, sendMessage) {
     input.setAttribute('aria-label', 'פתיחת הצ׳אט');
     const composer = document.createElement('form');
     composer.className = 'mobile-chat-composer'; composer.dir = 'rtl'; composer.hidden = true;
-    composer.innerHTML = '<input class="mobile-chat-text" type="text" aria-label="הודעה בצ׳אט" placeholder="כתבו הודעה..." autocomplete="off" enterkeyhint="send" />';
+    composer.innerHTML = '<input class="mobile-chat-text" type="text" dir="auto" aria-label="הודעה בצ׳אט" placeholder="כתוב הודעה..." autocomplete="off" enterkeyhint="send" />';
     const field = composer.querySelector('input');
     field.maxLength = input.maxLength;
     document.body.append(composer);

@@ -1,7 +1,7 @@
 const chains = require('../shared/resident-quests.json');
 const legacySteps = require('../shared/resident-quest-legacy-steps.json');
 const { rankForPoints } = require('./ranks.cjs');
-const residentRooms = { leo: 'Game', rani: 'Shop', mia: 'Cafe' };
+const residentRooms = { leo: 'Game', rani: 'Shop', mia: 'Cafe', cryo: 'IglooCenter', limit: 'IglooInterior' };
 const cupSearch = require('../shared/cup-search.json');
 
 function claimedIds(saved, chain) {
@@ -20,6 +20,11 @@ function currentStage(profile, chain) {
     return saved?.started ? chain.steps.find(step => !ids.includes(step.id)) || null : null;
 }
 
+function progressValue(saved, step) {
+    if (step.progressVersion && saved.progressVersions?.[step.id] !== step.progressVersion) return 0;
+    return saved.progress?.[step.id] || 0;
+}
+
 function views(profile, user) {
     const level = rankForPoints(profile.rankingPoints || 0, user.isAdmin).level;
     return Object.fromEntries(chains.filter(chain => level >= chain.level || profile.quests?.[chain.id]?.started).map(chain => {
@@ -34,7 +39,7 @@ function views(profile, user) {
             claimedIds: ids,
             steps: chain.steps.map((step, i) => {
                 const value = step.rule === 'talk' ? 1 : step.rule === 'purchaseNew' && user.isAdmin
-                    ? step.target : saved.progress?.[step.id] || 0;
+                    ? step.target : progressValue(saved, step);
                 return { ...step,
                     ...(step.rule === 'search' ? { checkedSpots: saved.search?.checked || [],
                         completion: step.completion.replace('{location}', value >= step.target
@@ -51,14 +56,17 @@ function capture(profile) {
 }
 
 // Only stages active when an activity began receive its progress.
-function advance(profile, rule, amount, captured) {
+function advance(profile, rule, amount, captured, best = false) {
     const quests = { ...profile.quests };
+    if (!Number.isSafeInteger(amount) || amount < 0) return quests;
     for (const chain of chains) {
         const step = currentStage(profile, chain);
         if (!step || step.rule !== rule || captured?.[chain.id] !== step.id) continue;
         const saved = quests[chain.id];
         quests[chain.id] = { ...saved, progress: { ...saved.progress,
-            [step.id]: Math.min(step.target, (saved.progress?.[step.id] || 0) + amount) } };
+            [step.id]: Math.min(step.target, best ? Math.max(progressValue(saved, step), amount)
+                : progressValue(saved, step) + amount) },
+            ...(step.progressVersion ? { progressVersions: { ...saved.progressVersions, [step.id]: step.progressVersion } } : {}) };
     }
     return quests;
 }

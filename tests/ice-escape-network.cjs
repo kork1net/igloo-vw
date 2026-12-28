@@ -1,0 +1,57 @@
+process.env.VW_WHITELIST_DEFAULT_ENABLED = 'false';
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const { io: connect } = require('socket.io-client');
+const { Accounts } = require('../server/accounts.cjs');
+const { Inventories } = require('../server/inventory.cjs');
+const { IceEscapeGames } = require('../server/ice-escape-game.cjs');
+const consent = require('./helpers/registration-consent.cjs');
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'igloo-ice-escape-network-'));
+Object.assign(process.env, { NODE_ENV:'production',VW_DATA_DIR:directory,VW_PORT:'0',VW_PUBLIC_URL:'http://localhost' });
+let server; const peers=[];
+const event=(socket,name,check=()=>true)=>new Promise((resolve,reject)=>{
+    const listener=value=>{if(!check(value))return;clearTimeout(timer);socket.off(name,listener);resolve(value);};
+    const timer=setTimeout(()=>{socket.off(name,listener);reject(Error('Timeout: '+name));},5000);socket.on(name,listener);
+});
+const request=(socket,name,data)=>new Promise((resolve,reject)=>socket.timeout(5000).emit(name,data,(error,result)=>error?reject(error):resolve(result)));
+function client(auth){const peer=connect(`http://localhost:${server.httpServer.address().port}`,{auth,transports:['websocket'],reconnection:false});peers.push(peer);return peer;}
+(async()=>{
+    const seed=new Accounts(path.join(directory,'accounts.json')),users=[];
+    for(const username of ['EscapeOwner','EscapeViewer'])users.push((await seed.register({username,password:'ice-escape-network-password',birthDate:'2000-01-01',legalConsent:consent})).user);
+    process.env.VW_ADMIN_IDS=users.map(user=>user.id).join(',');
+    const startRound=IceEscapeGames.prototype.start;
+    IceEscapeGames.prototype.start=function(...args){const round=startRound.apply(this,args);round.gem=round.pickupOn(round.tiles[39],'gem');return round;};
+    server=require('../server/index.cjs').io;
+    const account=client({account:true});await event(account,'connect');const auths=[];
+    for(const user of users)auths.push(await request(account,'auth:login',{username:user.username,password:'ice-escape-network-password'}));
+    const wrong=client({token:auths[0].token,room:'Game'});await event(wrong,'currentPlayers');
+    assert.equal((await request(wrong,'escape:start',{})).ok,false);wrong.disconnect();
+    const viewer=client({token:auths[1].token,room:'IglooCenter'});await event(viewer,'currentPlayers');
+    const player=client({token:auths[0].token,room:'IglooCenter'});await event(player,'currentPlayers');
+    await request(player,'admin:vanish',{active:false});
+    const badge=event(viewer,'playerMoved',data=>data.username==='EscapeOwner'&&data.minigame==='ice-escape');
+    const started=await request(player,'escape:start',{score:999999,coins:999999});assert.equal(started.ok,true);await badge;
+    const id=started.state.id;assert.equal(started.state.score,0);
+    assert.equal((await request(viewer,'escape:finish',{id})).ok,false);
+    assert.equal((await request(player,'escape:finish',{id:'stale'})).ok,false);
+    const progress=event(player,'escape:update',s=>s.player.x>390);
+    const collected=event(player,'escape:update',s=>s.score===45);
+    player.emit('escape:input',{id,sequence:0,dx:1,dy:0,score:999999,speed:99999,elapsed:999999});
+    const state=await progress;assert.ok(state.score<100&&state.player.y===284&&state.player.vx===155);
+    const scored=await collected;assert.equal(scored.gemsCollected,1);
+    await new Promise(resolve=>setTimeout(resolve,3500));
+    const finished=await request(player,'escape:finish',{id,score:999999,coins:999999});
+    assert.equal(finished.ok,true);assert.ok(finished.state.result.coins>0&&finished.state.result.coins<10);
+    assert.equal(finished.state.score,45,'Only the server-confirmed collectible counts, not survival or forged scores');
+    assert.deepEqual((await request(player,'escape:finish',{id})).state.result,finished.state.result);
+    const store=new Inventories(path.join(directory,'players'));
+    assert.equal(store.load(users[0]).currency,100+finished.state.result.coins);
+    assert.equal((await request(player,'minigame:leaderboard',{game:'escape'})).entries[0].score,finished.state.score);
+    const next=await request(player,'escape:start',{});assert.notEqual(next.state.id,id);
+    await request(player,'escape:cancel',{id});assert.equal((await request(player,'escape:state',{id:next.state.id})).ok,true);
+    await request(player,'escape:cancel',{id:next.state.id});assert.equal((await request(player,'escape:state',{id:next.state.id})).ok,false);
+    console.log('PASS: room/owner validation, badge, arrow movement, ignored forged results, persistent one-time rewards and leaderboard');
+})().catch(error=>{console.error(error);process.exitCode=1;}).finally(async()=>{
+    peers.forEach(peer=>peer.disconnect());if(server)await new Promise(resolve=>server.close(resolve));
+    fs.rmSync(directory,{recursive:true,force:true});
+});

@@ -1,6 +1,7 @@
 import { registrationNameError } from '../../../shared/registration-name';
 import { birthDateError, emailError } from '../../../shared/registration-profile';
 import { requestAccount } from '../network/Auth';
+import { legalVersions, isMinorBirthDate, registrationConsentError } from '../../../shared/registration-consent';
 
 export function createRegistrationWizard(root, { onStepChange = () => {} } = {}) {
     const form = root.querySelector('form');
@@ -42,10 +43,20 @@ export function createRegistrationWizard(root, { onStepChange = () => {} } = {})
         nameTimer = setTimeout(() => { void checkName(); }, 400);
     });
     const birthDate = form.elements.birthDate;
+    const consentDetails = () => ({ rulesAccepted: form.elements.documentsAccepted.checked,
+        privacyAccepted: form.elements.documentsAccepted.checked,
+        guardianDeclared: form.elements.guardianDeclared.checked,
+        rulesVersion: legalVersions.rules, privacyVersion: legalVersions.privacy });
+    birthDate.addEventListener('input', () => { form.elements.guardianDeclared.checked = false; });
     const now = new Date();
     birthDate.max = new Date(Date.UTC(now.getUTCFullYear() - 5, now.getUTCMonth(), now.getUTCDate())).toISOString().slice(0, 10);
     const configure = (mode = currentMode, pending = busy) => {
-        if (mode !== currentMode) step = 0;
+        if (mode !== currentMode) {
+            step = 0;
+            if (mode === 'register') for (const name of ['documentsAccepted', 'guardianDeclared']) {
+                form.elements[name].checked = false;
+            }
+        }
         currentMode = mode; busy = pending;
         const registering = mode === 'register';
         root.dataset.registrationStep = registering ? String(step + 1) : '';
@@ -55,6 +66,15 @@ export function createRegistrationWizard(root, { onStepChange = () => {} } = {})
         show('.account-credentials', !registering || step === 1);
         show('.registration-appearance', registering && step === 0);
         show('.registration-email', registering && step === 2);
+        const consentStep = registering && step === 2;
+        const minor = isMinorBirthDate(birthDate.value);
+        show('.registration-consent', consentStep);
+        show('.registration-guardian', consentStep && minor);
+        for (const name of ['documentsAccepted', 'guardianDeclared']) {
+            const enabled = consentStep && (name !== 'guardianDeclared' || minor);
+            form.elements[name].disabled = busy || !enabled;
+            form.elements[name].required = enabled;
+        }
         show('.account-birth-date', registering && step === 1);
         show('.account-confirm', registering && step === 1);
         show('.account-forgot', mode === 'login');
@@ -100,6 +120,8 @@ export function createRegistrationWizard(root, { onStepChange = () => {} } = {})
         if (error) { if (step !== 1) go(1); status.textContent = error; return false; }
         const emailProblem = includeEmail && emailError(form.elements.email.value);
         if (emailProblem) { status.textContent = emailProblem; return false; }
+        const consentProblem = includeEmail && registrationConsentError(consentDetails(), birthDate.value);
+        if (consentProblem) { status.textContent = consentProblem; return false; }
         return true;
     };
     root.querySelector('.registration-back').addEventListener('click', () => { if (!busy && step > 0) go(step - 1); });
@@ -121,7 +143,7 @@ export function createRegistrationWizard(root, { onStepChange = () => {} } = {})
             return true;
         },
         validate: () => validate(true),
-        details: () => ({ birthDate: birthDate.value, email: form.elements.email.value.trim() }),
+        details: () => ({ birthDate: birthDate.value, email: form.elements.email.value.trim(), legalConsent: consentDetails() }),
         destroy() { active = false; generation++; clearTimeout(nameTimer); nameController?.abort(); stepAnimation?.cancel(); }
     };
 }

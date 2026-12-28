@@ -4,19 +4,25 @@ import { addButtonHover } from './ButtonHover';
 
 export function createEmojiMenu(scene, button, x, y) {
     registerEmojiFrames(scene);
-    const menu = scene.add.container(x, y).setDepth(150).setScrollFactor(0).setVisible(false);
-    menu.add(scene.add.nineslice(0, 0, 'window-frame', undefined, 254, 174, 16, 16, 16, 16)
+    const rows = Math.max(2, Math.ceil(config.frames.length / 4));
+    const height = rows * 56 + 62;
+    const menu = scene.add.container(x, y - (height - 174) / 2).setDepth(150).setScrollFactor(0).setVisible(false);
+    menu.add(scene.add.nineslice(0, 0, 'window-frame', undefined, 254, height, 16, 16, 16, 16)
         .setInteractive().on('pointerdown', (pointer, localX, localY, event) => event.stopPropagation()));
     const backdrop = scene.add.graphics();
+    const innerHeight = height - 32;
     [0xe5f4ff, 0xdeeffb, 0xd1e7f4, 0xbfdcf0].forEach((color, band) => {
         backdrop.fillStyle(color, 1);
-        backdrop.fillRect(-111, -71 + band * 36, 222, Math.min(36, 142 - band * 36));
+        const start = Math.round(innerHeight * band / 4), end = Math.round(innerHeight * (band + 1) / 4);
+        backdrop.fillRect(-111, -innerHeight / 2 + start, 222, end - start);
     });
     menu.add(backdrop);
-    config.frames.forEach((frame, index) => {
-        const row = Math.floor(index / 4);
-        const columns = Math.min(4, config.frames.length - row * 4);
-        const px = ((index % 4) - (columns - 1) / 2) * 56, py = -28 + row * 56;
+    const choices = config.frames.map((frame, index) => ({ frame, index }))
+        .sort((a, b) => a.frame.x - b.frame.x);
+    choices.forEach(({ index }, position) => {
+        const row = Math.floor(position / 4);
+        const columns = Math.min(4, choices.length - row * 4);
+        const px = ((position % 4) - (columns - 1) / 2) * 56, py = (row - (rows - 1) / 2) * 56;
         const tile = scene.add.nineslice(px, py, 'quest-entry-frame', undefined, 48, 48, 4, 4, 4, 4)
             .setInteractive({ useHandCursor: true });
         tile.setData('emojiChoice', index);

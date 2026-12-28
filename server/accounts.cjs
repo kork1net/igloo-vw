@@ -1,7 +1,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { registrationNameError } = require('../shared/registration-name.js');
+const { characterCreatedAt } = require('../shared/character-age.js');
 const { birthDateError, emailError } = require('../shared/registration-profile.js');
+const { legalVersions, isMinorBirthDate, registrationConsentError } = require('../shared/registration-consent.js');
 const { AccountRecovery, RecoveryError } = require('./account-recovery.cjs');
 const { randomBytes, randomUUID, scrypt, timingSafeEqual, createHash } = require('node:crypto');
 const { promisify } = require('node:util');
@@ -20,7 +22,7 @@ function publicUser(user) {
         : adminNames.has(user.username.normalize('NFKC').toLowerCase());
     const isModerator = !isAdmin && user.moderator === true;
     return { id: user.id, username: user.username, gender: user.gender === 'female' ? 'female' : 'male', starterColor: user.starterColor || starterColors[0],
-        needsProfile: user.profileDetailsVersion !== 1,
+        needsProfile: user.profileDetailsVersion !== 1, createdAt: characterCreatedAt(user),
         isAdmin, isModerator, role: isAdmin ? 'admin' : isModerator ? 'moderator' : 'player',
         canActivateAdmin: process.env.NODE_ENV === 'production' && eligible && !isAdmin };
 }
@@ -83,6 +85,8 @@ class Accounts {
         const { username, key, password } = this.credentials(data, 4);
         const dateError = birthDateError(data.birthDate);
         if (dateError) throw new AccountError(dateError);
+        const consentError = registrationConsentError(data.legalConsent, data.birthDate);
+        if (consentError) throw new AccountError(consentError);
         const email = data.email === undefined ? '' : data.email;
         if (emailError(email)) throw new AccountError(emailError(email));
         const normalizedEmail = email.trim().toLowerCase();
@@ -96,8 +100,13 @@ class Accounts {
         const hash = (await deriveKey(password, salt, 64, hashOptions)).toString('hex');
         // Recheck after hashing so simultaneous registrations cannot share a name.
         if (this.users.has(key)) throw new AccountError('שם המשתמש כבר קיים. בחרו שם אחר.');
-        const user = { id: randomUUID(), username, key, salt, hash, starterColor, gender,
-            birthDate: data.birthDate, profileDetailsVersion: 1, ...(normalizedEmail ? { email: normalizedEmail } : {}) };
+        const user = { id: randomUUID(), username, key, salt, hash, starterColor, gender, createdAt: new Date().toISOString(),
+            birthDate: data.birthDate, profileDetailsVersion: 1, ...(normalizedEmail ? { email: normalizedEmail } : {}),
+            legalConsent: { rulesAccepted: true, privacyAccepted: true,
+                rulesVersion: legalVersions.rules, privacyVersion: legalVersions.privacy,
+                acceptedAt: new Date().toISOString(), source: 'registration',
+                guardianDeclared: isMinorBirthDate(data.birthDate),
+                guardianVerification: isMinorBirthDate(data.birthDate) ? 'self-declared' : 'not-applicable' } };
         // Hashing yields to other registrations; enforce the cap again before saving.
         this.checkEmailCapacity(normalizedEmail);
         this.users.set(key, user);
@@ -140,6 +149,34 @@ class Accounts {
     }
 
     logout(token) { this.sessions.delete(token); }
+
+    setCharacterAge(actor, request) {
+        if (!actor?.isAdmin) throw new AccountError('הפעולה זמינה למנהלים בלבד.');
+        if (!Number.isSafeInteger(request?.days) || request.days < 0 || request.days > 36500) {
+            throw new AccountError('הגיל חייב להיות מספר ימים שלם בין 0 ל-36500.');
+        }
+        const target = this.findUser(request.username);
+        if (!target || target.id !== request.userId) throw new AccountError('השחקן השתנה. פתחו את הכרטיס מחדש.');
+        const saved = this.users.get(target.username.toLowerCase());
+        const before = characterCreatedAt(saved);
+        if (request.expectedCreatedAt !== before) throw new AccountError('גיל הדמות השתנה. פתחו את הכרטיס מחדש לפני עריכה.');
+        const at = new Date().toISOString();
+        const createdAt = new Date(Date.parse(at) - request.days * 86400000).toISOString();
+        const history = Array.isArray(saved.ageChangeHistory) ? saved.ageChangeHistory : [];
+        const next = { ...saved, createdAt, ageChangeHistory: [...history.slice(-99),
+            { actorId: actor.id, actorName: actor.username, before, createdAt, days: request.days, at }] };
+        this.persistUser(next);
+        return publicUser(next);
+    }
+
+    setGender(token, data) {
+        const user = this.authenticate(token);
+        if (!user) throw new AccountError('יש להתחבר שוב.');
+        if (!['male', 'female'].includes(data?.gender)) throw new AccountError('יש לבחור זכר או נקבה.');
+        const saved = this.users.get(user.username.toLowerCase());
+        if (saved.gender !== data.gender) this.persistUser({ ...saved, gender: data.gender });
+        return this.authenticate(token);
+    }
 
     profileDetails(token) {
         const user = this.authenticate(token);
@@ -289,7 +326,7 @@ class Accounts {
 
     recentRegistrations() {
         // Accounts are persisted in registration order; profile updates retain it.
-        return [...this.users.values()].slice(-20).reverse().map(user => user.username);
+        return [...this.users.values()].slice(-40).reverse().map(user => user.username);
     }
 
     findUser(username) {

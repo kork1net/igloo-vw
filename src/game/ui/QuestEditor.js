@@ -1,6 +1,6 @@
 import { mountModal } from './AdminGrants';
 
-const names = { leo: 'ליאו', rani: 'רני', mia: 'מיה' };
+const names = { leo: 'ליאו', rani: 'רני', mia: 'מיה', cryo: 'קריו', limit: 'לימיט' };
 const labels = { title: 'כותרת', introduction: 'שיחת פתיחה', ending: 'סיום השרשרת',
     story: 'השיחה בזמן המשימה', description: 'הדרישה שמופיעה בלוח',
     completion: 'השיחה בהשלמת השלב', reminder: 'תזכורת' };

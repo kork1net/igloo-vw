@@ -7,6 +7,7 @@ import { addButtonHover } from '../ui/ButtonHover';
 import { setWorldDepth } from '../objects/WorldDepth';
 import { setPixelCounter } from '../ui/PixelCounter';
 import { addHoverOutline } from '../ui/HoverOutline';
+import { addLeaderboardButton } from '../ui/MinigameLeaderboard';
 
 function fillCoffeeCup(element, choices, total) {
     if (!choices.length) { element.style.background = '#e9f5ff'; return; }
@@ -85,6 +86,7 @@ export function openCoffeeMemory(scene) {
         <button class="coffee-retry" type="button" hidden>נסו שוב</button></div></div></div></div>
     </section>`;
     const $ = selector => overlay.querySelector(selector);
+    addLeaderboardButton(scene, $('.coffee-actions'), 'coffee');
     const buttons = config.ingredients.map((ingredient, frameIndex) => {
         const button = document.createElement('button'); button.type = 'button';
         button.disabled = true;
@@ -126,6 +128,23 @@ export function openCoffeeMemory(scene) {
     };
     const controller = { close: () => dismiss() };
     scene.coffeeGame = controller;
+    // Reserve room for every recipe entry, then fit the decorative cup into the
+    // remaining height. Do not hide the last ingredients in a scrollable sliver.
+    const fitTickets = () => {
+        for (const note of $('.coffee-tickets').children) {
+            const cup = note.querySelector('.coffee-ticket-cup');
+            const css = getComputedStyle(note), cupCss = getComputedStyle(cup);
+            const heading = note.querySelector('strong'), list = note.querySelector('.coffee-ticket-recipe');
+            const bar = note.querySelector('.coffee-ticket-time');
+            const availableHeight = note.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom)
+                - heading.offsetHeight - list.offsetHeight - bar.offsetHeight
+                - parseFloat(getComputedStyle(bar).marginTop) - parseFloat(cupCss.marginTop) - parseFloat(cupCss.marginBottom) - 3;
+            const availableWidth = note.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+            cup.style.width = `${Math.max(0, Math.min(94, availableWidth, availableHeight * 185 / 134))}px`;
+        }
+    };
+    const ticketResize = new ResizeObserver(fitTickets);
+    ticketResize.observe($('.coffee-tickets'));
     const render = next => {
         const signature = JSON.stringify([next.phase, next.orders, next.lives, next.choices,
             next.tickets.map(ticket => [ticket.id, ticket.recipe]), next.feedbackId, next.feedback]);
@@ -183,6 +202,7 @@ export function openCoffeeMemory(scene) {
             note.append(heading, cup, list, bar); $('.coffee-tickets').append(note);
         }
         for (const note of oldNotes.values()) note.remove();
+        fitTickets();
         fillCoffeeCup($('.coffee-counter .coffee-drink'), next.choices || [], config.maxIngredients);
         if (next.phase === 'finished' && next.result) {
             $('.coffee-summary').replaceChildren();
@@ -245,6 +265,7 @@ export function openCoffeeMemory(scene) {
     const cleanup = () => {
         if (!active) return;
         active = false; clearInterval(timer); cancelAnimationFrame(frame); scene.events.off('shutdown', cleanup);
+        ticketResize.disconnect();
         queuedActions.length = 0;
         for (const animation of successAnimations) animation.cancel();
         successAnimations.clear();
