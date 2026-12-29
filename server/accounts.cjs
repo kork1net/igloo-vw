@@ -171,8 +171,10 @@ class Accounts {
 
     listCharacterAges(actor) {
         if (!actor?.isAdmin) throw new AccountError('הפעולה זמינה למנהלים בלבד.');
-        return [...this.users.values()].map(user => ({ id: user.id, username: user.username,
-            createdAt: characterCreatedAt(user) })).sort((a,b)=>a.username.localeCompare(b.username,'he'));
+        // Match recentRegistrations: saved insertion order is registration
+        // order, unlike createdAt which administrators can edit as an age.
+        return [...this.users.values()].reverse().map(user => ({ id: user.id, username: user.username,
+            createdAt: characterCreatedAt(user) }));
     }
 
     setCharacterAges(actor, request) {

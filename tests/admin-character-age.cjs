@@ -91,6 +91,7 @@ function client(auth) {
     assert.equal((await request(moderator,'admin:characterAgeList',{})).ok,false);
     const ageList=await request(admin,'admin:characterAgeList',{});
     assert.equal(ageList.users.length,4);
+    assert.deepEqual(ageList.users.map(user=>user.username),['AgeOffline','AgeTarget','AgeModerator','Koko'],'Newest registrations appear first, independently of edited age');
     for(const listed of ageList.users) assert.deepEqual(Object.keys(listed).sort(),['createdAt','id','username']);
     batch.targets=ageList.users.filter(user=>['AgeTarget','AgeOffline'].includes(user.username)).map(({id,createdAt})=>({id,createdAt}));
     assert.equal((await request(target,'admin:setCharacterAges',{...batch,isAdmin:true})).ok,false);
@@ -114,6 +115,7 @@ function client(auth) {
     assert.equal((await request(admin,'admin:setCharacterAges',{...batch,days:13})).ok,false,'A receipt cannot be reused with different days');
     assert.equal(afterReset.setCharacterAges(afterReset.findUser('Koko'),batch).replayed,true,'Request receipts survive restart');
     assert.equal(afterReset.findUser('AgeOffline').createdAt,reset.createdAt);
+    assert.deepEqual(afterReset.listCharacterAges(afterReset.findUser('Koko')).map(user=>user.username),afterReset.recentRegistrations(),'Registration order survives batch age edits and restart');
     console.log('PASS: selected players only, offline ages, private-safe list, admin-only confirmation, atomic rollback, preserved unselected accounts/progression, live sync and durable duplicate protection');
     console.log('PASS: admin-only age edits, whole-day validation, stale targets/edits, save rollback, private audit, online broadcasts, session sync and offline/restart persistence');
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
