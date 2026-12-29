@@ -1,4 +1,7 @@
 // Explicit vocabulary. Ambiguous everyday words are handled by context below.
+// Additional chat-only restrictions; these are not profanity or name rules.
+export const restrictedChatTerms = ['מיקמק', 'טרופי'];
+
 export const profanityTerms = [
     'זונה', 'זונות', 'בןזונה', 'בניזונה', 'מניאק', 'מניאקים', 'מניאקית', 'מניאקיות',
     'מאניאק', 'מנייק', 'מאנייק', 'מנייקים', 'מניאכ',
@@ -8,10 +11,15 @@ export const profanityTerms = [
     'חרא', 'חארא', 'זין', 'זיינתי', 'זיינת', 'זיינה', 'תזדיין', 'תזדייני', 'תזדיינו',
     'מזדיין', 'מזדיינת', 'מזדיינים', 'מזדיינות', 'להזדיין', 'לזיין',
     'מציצה', 'למצוץ', 'פורנו', 'פורנוגרפיה', 'סקס', 'פאק', 'פאקינג', 'פאקיו',
+    'שיט', 'בולשיט', 'בולשייט', 'פאקין', 'פאקיט', 'פאקוף', 'פאקר', 'פאקרים',
+    'מאדרפאקר', 'מאדארפאקר', 'וואטדהפאק', 'ואטדהפאק', 'ווטדהפאק',
+    'פאקינגשיט', 'ביץ', 'ביצ׳',
     'מטומטם', 'מטומטמת', 'מטומטמים', 'מטומטמות', 'דביל', 'דבילית', 'דבילים',
     'אידיוט', 'אידיוטית', 'אידיוטים', 'טמבל', 'טמבלית', 'טמבלים',
     'fuck', 'fucker', 'fuckers', 'fucking', 'fucked', 'fuckyou', 'fuk', 'fck',
     'motherfucker', 'motherfuckers', 'shit', 'shitty', 'bullshit',
+    'shite', 'bullshite', 'fuq', 'phuck', 'fuxk', 'fuker', 'fuking',
+    'wtf', 'stfu', 'gtfo', 'ffs', 'fml', 'crap', 'crappy', 'piss', 'pissed', 'damn', 'dammit',
     'bitch', 'bitches', 'biatch', 'bastard', 'bastards', 'asshole', 'assholes',
     'dick', 'dickhead', 'cock', 'cocksucker', 'cunt', 'whore', 'whores', 'slut',
     'porn', 'porno', 'pornography', 'sex', 'sexy', 'blowjob', 'handjob', 'masturbate',

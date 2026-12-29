@@ -349,7 +349,7 @@ io.on('connection', (socket) => {
                 [...accounts.users.values()].map(user => accounts.findUser(user.username)).filter(staff).map(user => user.id))
             : moderation.sanction(actor, target, request);
         io.to(`user:${target.id}`).emit('moderation:notice', { message: request.action === 'mute'
-            ? 'הצ׳אט שלכם הושתק על ידי הצוות.' : request.action === 'unmute' ? 'ההשתקה שלכם בוטלה.' : 'מצב ההרחקה עודכן.' });
+            ? moderation.muteMessage(target.id) : request.action === 'unmute' ? 'ההשתקה שלכם בוטלה.' : 'מצב ההרחקה עודכן.' });
         if (request.action === 'ban' || request.action === 'ipban') {
             trades.cancelForUser(target.id);
             accounts.revokeUserSessions(target.id);
@@ -753,6 +753,24 @@ io.on('connection', (socket) => {
             reply({ ok: true, user: updated });
         } catch (error) {
             reply({ ok: false, error: error instanceof AccountError ? error.message : 'לא ניתן לשמור את גיל הדמות כרגע.' });
+        }
+    });
+    socket.on('admin:characterAgeList', staffRequest(actor => ({ users: accounts.listCharacterAges(actor) })));
+    socket.on('admin:setCharacterAges', (request, reply) => {
+        if (typeof reply !== 'function') return;
+        try {
+            const actor = accounts.authenticate(token);
+            if (!actor?.isAdmin) throw new AccountError('הפעולה זמינה למנהלים בלבד.');
+            const result = accounts.setCharacterAges(actor, request);
+            if (!result.replayed) for (const player of players.values()) {
+                if (!result.userIds.includes(player.userId)) continue;
+                player.createdAt = result.createdAt;
+                broadcastPlayer(player);
+                io.to(`user:${player.userId}`).emit('account:ageUpdated', { createdAt: result.createdAt });
+            }
+            reply({ ok: true, ...result });
+        } catch (error) {
+            reply({ ok: false, error: error instanceof AccountError ? error.message : 'לא ניתן לשמור את גילאי השחקנים כרגע.' });
         }
     });
     socket.on('admin:editPlayerItem', (request, reply) => {

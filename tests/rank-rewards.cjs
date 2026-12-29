@@ -30,7 +30,7 @@ try {
         }
     }
     const changedThreshold={id:'previously-rank-eight'};
-    const oldProfile={...store.load(changedThreshold),rankingPoints:6500,level:8,currency:100};
+    const oldProfile={...store.load(changedThreshold),rankingPoints:ranks[7].minPoints-1,level:8,currency:100};
     delete oldProfile.rankRewardsThrough;
     store.persist(changedThreshold,oldProfile);
     const recalculated=store.snapshot(changedThreshold,catalog);
@@ -39,7 +39,7 @@ try {
     assert.equal(recalculated.rankRewardNotices[0].coins,440);
     assert.equal(recalculated.currency,540);
     store.acknowledgeRankReward(changedThreshold,recalculated.rankRewardNotices[0].id);
-    store.persist(changedThreshold,{...store.load(changedThreshold),rankingPoints:7700});
+    store.persist(changedThreshold,{...store.load(changedThreshold),rankingPoints:ranks[7].minPoints});
     const laterEight=store.snapshot(changedThreshold,catalog);
     assert.equal(laterEight.rankRewardNotices[0].coins,155,'Rank eight remains payable when actually reached');
     assert.equal(laterEight.currency,695);
@@ -56,7 +56,7 @@ try {
     assert.equal(store.snapshot(fresh,catalog).currency,starting+595);
     store.persist(fresh,{...store.load(fresh),rankingPoints:0});
     store.snapshot(fresh,catalog);
-    store.persist(fresh,{...store.load(fresh),rankingPoints:7700});
+    store.persist(fresh,{...store.load(fresh),rankingPoints:ranks[7].minPoints});
     assert.equal(store.snapshot(fresh,catalog).currency,starting+595,'Losing and regaining rank never repays rewards');
     const failure={id:'disk-failure'};
     store.persist(failure,{...store.load(failure),rankingPoints:940});

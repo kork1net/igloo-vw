@@ -169,6 +169,51 @@ class Accounts {
         return publicUser(next);
     }
 
+    listCharacterAges(actor) {
+        if (!actor?.isAdmin) throw new AccountError('הפעולה זמינה למנהלים בלבד.');
+        return [...this.users.values()].map(user => ({ id: user.id, username: user.username,
+            createdAt: characterCreatedAt(user) })).sort((a,b)=>a.username.localeCompare(b.username,'he'));
+    }
+
+    setCharacterAges(actor, request) {
+        if (!actor?.isAdmin) throw new AccountError('הפעולה זמינה למנהלים בלבד.');
+        if (request?.confirmed !== true || !Number.isSafeInteger(request.days) || request.days < 0 || request.days > 36500
+            || !Array.isArray(request.targets) || !request.targets.length || request.targets.length > this.users.size
+            || request.targets.some(target => !target || typeof target.id !== 'string')
+            || new Set(request.targets.map(target=>target.id)).size !== request.targets.length
+            || typeof request.id !== 'string' || !/^[a-zA-Z0-9_-]{8,100}$/.test(request.id)) {
+            throw new AccountError('בחרו שחקנים וגיל שלם בין 0 ל-36500 ימים ואשרו את השינוי.');
+        }
+        const signature=createHash('sha256').update(JSON.stringify({ days:request.days,
+            targets:[...request.targets].sort((a,b)=>a.id.localeCompare(b.id)) })).digest('hex');
+        for (const user of this.users.values()) {
+            const previous = user.ageChangeHistory?.find(entry => entry.batchId === request.id);
+            if (previous) {
+                if(previous.batchSignature!==signature) throw new AccountError('פרטי הבקשה השתנו. פתחו את הרשימה מחדש.');
+                return { count: previous.batchCount, createdAt: previous.createdAt, days:request.days, replayed: true };
+            }
+        }
+        const usersById=new Map([...this.users.values()].map(user=>[user.id,user]));
+        for(const target of request.targets) {
+            const saved=usersById.get(target.id);
+            if(!saved || target.createdAt!==characterCreatedAt(saved)) throw new AccountError('פרטי אחד השחקנים השתנו. רעננו את הרשימה ובחרו שוב.');
+        }
+        const at=new Date().toISOString(), createdAt = new Date(Date.parse(at)-request.days*86400000).toISOString();
+        const count = request.targets.length, selected=new Set(request.targets.map(target=>target.id));
+        const next = [...this.users.values()].map(user => !selected.has(user.id) ? user : ({ ...user, createdAt,
+            ageChangeHistory: [...(user.ageChangeHistory || []).slice(-99), {
+                actorId: actor.id, actorName: actor.username, before: characterCreatedAt(user),
+                createdAt, days: request.days, at, batchId: request.id, batchCount: count, batchSignature:signature
+            }] }));
+        // One atomic replacement prevents partially resetting the account list.
+        fs.mkdirSync(path.dirname(this.filename), { recursive: true });
+        fs.writeFileSync(this.filename + '.tmp', JSON.stringify({ users: next }, null, 2));
+        fs.renameSync(this.filename + '.tmp', this.filename);
+        this.users = new Map(next.map(user => [user.key, user]));
+        for (const session of this.sessions.values()) session.user = this.users.get(session.user.key) || session.user;
+        return { count, createdAt, userIds:[...selected], days:request.days, replayed: false };
+    }
+
     setGender(token, data) {
         const user = this.authenticate(token);
         if (!user) throw new AccountError('יש להתחבר שוב.');

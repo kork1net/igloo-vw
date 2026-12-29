@@ -1,5 +1,9 @@
 {
-  "cryo-full-survey": ["stage-1", "stage-2", "stage-3"],
+  "cryo-full-survey": [
+    "stage-1",
+    "stage-2",
+    "stage-3"
+  ],
   "lost-delivery": [
     "parcels",
     "rani-delivery",
@@ -30,5 +34,11 @@
     "reliable-rani",
     "reliable-mia",
     "reliable-return"
+  ],
+  "limit-star-pages": [
+    "stage-1",
+    "stage-2",
+    "stage-3",
+    "stage-4"
   ]
 }

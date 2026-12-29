@@ -55,6 +55,7 @@ const peers = [];
         const managed = await seed.register({ legalConsent: acceptedRegistrationConsent, username: 'ManagedTest', password: 'managed-test-password', birthDate: '2000-01-01' });
         const { Inventories } = require('../server/inventory.cjs');
         const profiles = new Inventories(path.join(directory, 'data', 'players'));
+        if(process.argv.includes('--quest-seven-find')) profiles.persist(auth.user,{...profiles.load(auth.user),rankRewardsThrough:8});
         profiles.persist(managed.user, { ...profiles.load(managed.user), currency: 456, rankingPoints: 123, superCoins: 7 });
         if (process.argv.includes('--leaderboards')) {
             profiles.persist(auth.user, { ...profiles.load(auth.user), snowBest: 100, coffeeBest: 200, magicBest: 300 });
@@ -90,7 +91,8 @@ const peers = [];
         Inventories.prototype.newProfile = function (...args) {
             const profile=original.apply(this,args);
             if(args[0].username==='ReleaseTest') {
-                profile.rankingPoints=process.argv.includes('--recalculated-rank') ? 6500 : 7700;
+                const maximum=require('../shared/ranks.json')[7].minPoints;
+                profile.rankingPoints=process.argv.includes('--recalculated-rank') ? maximum-1 : maximum;
                 profile.level=8;delete profile.rankRewardsThrough;
             }
             return profile;
@@ -165,6 +167,40 @@ const peers = [];
     }
     await send('Page.navigate', { url: origin });
     await until('!!document.querySelector(".account-panel")');
+    if (process.argv.includes('--age-direction')) {
+        await until(`!document.querySelector('.loading-screen')`);
+        await evaluate(`document.querySelector('[data-mode="register"]').click();document.querySelector('.registration-next').click()`);
+        await evaluate(`(() => {const f=document.querySelector('.account-panel form');f.elements.username.value='ReleaseTest';
+            f.elements.password.value=f.elements.confirm.value='release-test-password';f.elements.birthDate.value='2000-01-01';f.requestSubmit();})()`);
+        await until(`document.querySelector('.account-panel').dataset.registrationStep==='3'`);
+        await evaluate(`(() => {const f=document.querySelector('.account-panel form');for(const name of ['documentsAccepted','guardianDeclared'])
+            if(!f.elements[name].disabled)f.elements[name].checked=true;f.requestSubmit();})()`);
+        await until(`!!document.querySelector('.game-chat-input')?.phaser.scene.multiplayer.socket.connected`);
+        await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+            s.multiplayer.addRemotePlayer('age-layout-test',{username:'AgeView',x:700,y:500,
+                createdAt:new Date(Date.now()-37*86400000).toISOString(),equipped:{bodyColor:'body-color/white'}});
+            s.openPlayerCard(s.multiplayer.remotePlayers.get('age-layout-test'));})()`);
+        await sleep(600);
+        for(const days of [37,0,1234]) {
+            const result=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                s.multiplayer.remotePlayers.get('age-layout-test').createdAt=new Date(Date.now()-${days}*86400000).toISOString();
+                s.refreshPlayerCard();const age=s.playerCard.age;
+                return {text:age.text,numberLeft:age.numberLabel.x-age.numberLabel.width/2,
+                    unitRight:age.unitLabel.x+age.unitLabel.width/2};})()`);
+            assert.equal(result.text,days.toLocaleString('he-IL')+' ימים');
+            assert.ok(result.numberLeft>result.unitRight,'Hebrew card reads numeric age first from the right');
+        }
+        const screenshot=await send('Page.captureScreenshot');
+        fs.writeFileSync(path.join(os.tmpdir(),'igloo-age-card-fixed.png'),Buffer.from(screenshot.data,'base64'));
+        await evaluate(`document.querySelector('.game-chat-input').phaser.scene.closePlayerCard(false)`);
+        await evaluate(`document.querySelector('.game-chat-input').phaser.scene.children.list.find(o=>o.texture?.key==='settings-button').emit('pointerdown',{},0,0,{stopPropagation(){}})`);
+        await until(`!!document.querySelector('.settings-character-age .character-age-number')`);
+        assert.equal(await evaluate(`(() => {const number=document.querySelector('.settings-character-age .character-age-number').getBoundingClientRect(),
+            unit=document.querySelector('.settings-character-age .character-age-unit').getBoundingClientRect();return number.left>unit.right;})()`),true);
+        assert.deepEqual(await evaluate('releaseErrors'),[]);
+        console.log('PASS: actual Phaser player card and DOM settings, separate number/unit, Hebrew reading order, zero and thousands, live age updates');
+        await send('Browser.close').catch(()=>{});return;
+    }
     if (process.argv.includes('--rank-rewards')) {
         await until(`!document.querySelector('.loading-screen')`);
         await evaluate(`document.querySelector('[data-mode="register"]').click()`);
@@ -272,6 +308,36 @@ const peers = [];
         await until('document.querySelector(".profile-completion-dialog .recovery-status").textContent.includes("מגיל 5")');
         await evaluate(`(() => {const f=document.querySelector('.profile-completion-dialog form'); f.elements.birthDate.value='2000-01-01'; f.elements.email.value=''; f.requestSubmit();})()`);
         await until('!!document.querySelector(".game-chat-input")?.phaser.scene.staffButton'); await sleep(550);
+        if(process.argv.includes('--quest-seven-find')) {
+            const chain=require('../shared/resident-quests.json').find(q=>q.id==='limit-star-pages');
+            const spots=require('../shared/quest-find-spots.json');
+            const travel=async room=>{
+                const current=await evaluate(`document.querySelector('.game-chat-input').phaser.scene.sys.settings.key`);
+                if(current===room)return;
+                await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.scene.start(${JSON.stringify(room)},{fromMap:true})`);
+                await until(`document.querySelector('.game-chat-input')?.phaser.scene.sys.settings.key===${JSON.stringify(room)}&&document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.connected`);
+                await sleep(450);
+            };
+            await travel('IglooInterior');
+            await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.multiplayer.requestInventory('quest:accept',{chainId:'limit-star-pages'})`);
+            for(const step of chain.steps) {
+                const spot=spots.find(spot=>spot.id===step.findSpot);await travel(spot.room);
+                await until(`document.querySelector('.game-chat-input').phaser.scene.children.list.some(o=>o.getData('spotId')===${JSON.stringify(spot.id)})`);
+                const click=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                    const marker=s.children.list.find(o=>o.getData('spotId')===${JSON.stringify(spot.id)}),r=s.game.canvas.getBoundingClientRect();
+                    return {x:r.left+marker.x*r.width/1280,y:r.top+(marker.y-2)*r.height/720};})()`);
+                await send('Input.dispatchMouseEvent',{type:'mousePressed',...click,button:'left',clickCount:1});
+                await send('Input.dispatchMouseEvent',{type:'mouseReleased',...click,button:'left',clickCount:1});
+                await until(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').quests['limit-star-pages'].steps.find(s=>s.id===${JSON.stringify(step.id)}).ready`);
+                await travel('IglooInterior');
+                await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.multiplayer.requestInventory('quest:claim',{chainId:'limit-star-pages',stepId:${JSON.stringify(step.id)}})`);
+                await until(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').quests['limit-star-pages'].claimedIds.includes(${JSON.stringify(step.id)})`);
+            }
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').quests['limit-star-pages'].completed`),true);
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: all seven hidden seals receive real mouse clicks, walking reaches every marker, room returns and stage claims complete the atlas chain');
+            await send('Browser.close').catch(()=>{});return;
+        }
         if (process.argv.includes('--quest-expansion')) {
             const inventory=await evaluate(`Object.values(document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').quests).filter(q=>q.release==='island-quests').length`);
             assert.equal(inventory,22);
@@ -504,18 +570,19 @@ const peers = [];
             assert.equal(await evaluate(`document.querySelector('.settings-character-age').textContent`),'גיל הדמות: 20 ימים');
             await evaluate(`(async()=>{const s=document.querySelector('.game-chat-input').phaser.scene,user=s.registry.get('auth').user;
                 await s.multiplayer.requestInventory('admin:setCharacterAge',{username:user.username,userId:user.id,expectedCreatedAt:user.createdAt,days:22});})()`);
-            await until(`document.querySelector('.settings-character-age').textContent==='גיל הדמות: 22 ימים'`);
+            await until(`document.querySelector('.settings-character-age').textContent.replace(/[\u200e\u2066\u2069]/g,'')==='גיל הדמות: 22 ימים'`);
             await evaluate(`document.querySelector('.settings-screen .resident-close').click()`);
             await until(`!document.querySelector('.settings-screen')`);
             await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
                 s.multiplayer.addRemotePlayer('age-preview',{x:700,y:500,username:'ManagedTest',createdAt:new Date(Date.now()-4*86400000).toISOString(),equipped:{bodyColor:'body-color/white'}});
                 s.openPlayerCard(s.multiplayer.remotePlayers.get('age-preview'));})()`);
-            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.playerCard.age.text`),'4 ימים');
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.playerCard.age.text.replace(/[\u200e\u2066\u2069]/g,'')`),'4 ימים');
             const ageTexture=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
                 s.multiplayer.remotePlayers.get('age-preview').createdAt=new Date().toISOString();s.refreshPlayerCard();
-                const age=s.playerCard.age;return {text:age.text,direction:age.canvas.dir,image:age.canvas.toDataURL()};})()`);
-            assert.equal(ageTexture.text,'0 ימים');assert.equal(ageTexture.direction,'ltr');
-            fs.writeFileSync(path.join(os.tmpdir(),'igloo-character-age-zero.png'),Buffer.from(ageTexture.image.split(',')[1],'base64'));
+                const age=s.playerCard.age;return {text:age.text,numberLeft:age.numberLabel.x-age.numberLabel.width/2,unitRight:age.unitLabel.x+age.unitLabel.width/2};})()`);
+            assert.equal(ageTexture.text,'0 ימים');assert.ok(ageTexture.numberLeft>ageTexture.unitRight);
+            const ageCapture=await send('Page.captureScreenshot');
+            fs.writeFileSync(path.join(os.tmpdir(),'igloo-character-age-zero.png'),Buffer.from(ageCapture.data,'base64'));
             await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;s.closePlayerCard(false);
                 s.multiplayer.remotePlayers.get('age-preview').container.destroy();s.multiplayer.remotePlayers.delete('age-preview');})()`);
             for (const [room,entry,game,score,parent] of [

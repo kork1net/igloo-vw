@@ -1,4 +1,13 @@
 const assert = require('node:assert/strict');
+const { containsInappropriateText } = require('../shared/profanity-filter.js');
+for (const term of ['מיקמק', 'טרופי']) {
+    for (const separator of ['', ' ', '.', '-', '*', '#', '\u200b']) {
+        assert.equal(containsInappropriateText([...term].join(separator)), true, term+' separated by '+separator);
+    }
+    assert.equal(containsInappropriateText('שיחקתי ב'+term+' היום'),true);
+    assert.equal(containsInappropriateText(term,{names:true}),false,'Chat-only restriction does not change name policy');
+}
+assert.equal(containsInappropriateText('אקלים טרופיים'),false,'Other words are not matched by substring');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { performance } = require('node:perf_hooks');
 const { containsInappropriateText: blocked } = require('../shared/profanity-filter.js');
@@ -17,8 +26,11 @@ const bad = ['fuck', 'FUUUCCCK', 'ＦＵＣＫ', 'f.u.c.k', 'f _ u _ c _ k', 'fu
     'שלחי לי תמונה בעירום', 'פורנו', 'סקס', 'faggot', 'nigger', 'sharmuta', 'kus emek'];
 // "u r" is deliberately covered by split chunks rather than a language model.
 bad.push('בולבול', 'ב ו ל ב ו ל', 'בולבול123', 'זיןענק', 'זין ענק', 'זיןגדול', 'הזיןשלי', 'פיןענק', 'ציציגדול');
+bad.push('פאק', 'שיט', 'פ*ק', 'ש*ט', 'ש#ט', 'בולשיט', 'בול שיט', 'פאקין', 'פאקיט', 'פאקוף', 'מאדרפאקר',
+    'וואט דה פאק', 'wtf', 'W T F', 'stfu', 'gtfo', 'ffs', 'fml', 'phuck', 'fuq', 'fuking',
+    'crap', 'crappy', 'damn', 'dammit', 'piss', 'pissed', 'shite', 'bullshite', 'פאאאאאק', 'שיייטטט');
 for (const text of bad) assert.equal(blocked(text), true, text);
-for (const word of ['fuck', 'מניאק', 'שרמוטה', 'bitch']) {
+for (const word of ['fuck', 'מניאק', 'שרמוטה', 'bitch', 'פאק', 'שיט', 'בולשיט', 'stfu']) {
     for (const separator of [' ', '.', '-', '_', '\t']) {
         assert.equal(blocked([...word].join(separator)), true, word + '/' + separator);
     }
@@ -30,6 +42,8 @@ const good = ['שלום חברים', 'כוס קפה', 'כוסמין', 'מגזי�
     'pitch', 'batch', 'a little bit?', 'what?', 'the shirt is blue', 'I like this game',
     'יש לי 150 מטבעות', 'I have 35 coins', 'אפשר לקנות חולצה', 'a good class assignment', 'יש לי אפס מטבעות', 'צריך שמן למטבח'];
 good.push('מאזין למוזיקה', 'דולפין', 'ספינה', 'פינה', 'פינחס', 'המגזין החדש');
+good.push('שיטה טובה', 'השיטות האלה עובדות', 'תכשיט יפה', 'תכשיטים כחולים', 'אני אוהב שייט',
+    'יצאנו לשייט', 'השייטים חזרו', 'scrap paper', 'a shipment arrived', 'the dam is open');
 for (const text of good) assert.equal(blocked(text), false, text);
 for (const text of [...bad, ...good]) assert.equal(containsProfanity(text), blocked(text), 'Server/client parity: ' + text);
 for (const name of ['בולבול', 'זיןענק', 'בולבולגדול', 'זיןגדול123', 'Kingבולבול', 'ענקזין', 'אחלהזין', 'B1tch99', '5h1t123', 'מנ1אק', 'מניאק123', 'NiceBitch', 'KingDick', 'YouAreStupid', 'הומו', 'הווומוו']) {

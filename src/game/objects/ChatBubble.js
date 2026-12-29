@@ -111,7 +111,8 @@ export function showChatMessage(owner, message) {
         [bubbleBackground, bubbleText]
     );
 
-    owner.chatBubble.setDepth(20);
+    // Player names use depth 85; dialogue stays above names and below HUD.
+    owner.chatBubble.setDepth(86);
 
     // Automatically hide after 4 seconds
     owner.chatTimer = owner.scene.time.delayedCall(4000, () => {

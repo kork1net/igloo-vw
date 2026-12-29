@@ -34,6 +34,21 @@ class Moderation {
         return sanction.banUntil === -1 ? 'החשבון מורחק מהמשחק ללא הגבלת זמן.'
             : `החשבון מורחק עד ${new Date(sanction.banUntil).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem' })}.`;
     }
+    muteMessage(id) {
+        const until = this.data.sanctions[id]?.muteUntil, now = this.now();
+        if (!active(until, now)) return null;
+        if (until === -1) return 'הצאט שלך הושתק ללא הגבלת זמן.';
+        let remaining = Math.ceil((until - now) / 1000);
+        const parts = [];
+        for (const [seconds, one, two, plural] of [
+            [86400, 'יום אחד', 'יומיים', 'ימים'], [3600, 'שעה אחת', 'שעתיים', 'שעות'],
+            [60, 'דקה אחת', 'שתי דקות', 'דקות'], [1, 'שנייה אחת', 'שתי שניות', 'שניות']
+        ]) {
+            const count = Math.floor(remaining / seconds); remaining %= seconds;
+            if (count) parts.push(count === 1 ? one : count === 2 ? two : `${count} ${plural}`);
+        }
+        return `הצאט שלך הושתק ל-${parts.join(' ו-')}.`;
+    }
     networkHash(address) {
         const ip = normalizeIp(address);
         return ip ? createHmac('sha256', this.data.networkKey).update(ip).digest('hex') : null;
@@ -77,8 +92,8 @@ class Moderation {
     }
     chat(user, room, message) {
         if (this.banMessage(user.id)) throw Error(this.banMessage(user.id));
-        const sanction = this.data.sanctions[user.id];
-        if (active(sanction?.muteUntil, this.now())) throw Error('הצ׳אט שלכם מושתק כרגע.');
+        const muted = this.muteMessage(user.id);
+        if (muted) throw Error(muted);
         if (typeof message !== 'string' || !message.trim()) throw Error('ההודעה ריקה.');
         const text = message.trim().slice(0, 70);
         if (!isAllowedChatText(message)) throw Error(chatTextError);

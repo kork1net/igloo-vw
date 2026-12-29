@@ -20,7 +20,7 @@ export function createQuestFind(scene) {
             for (const [key, spot] of active) {
                 if (objects.get(key)?.getData('spotId') === spot.id) continue;
                 objects.get(key)?.destroy();
-                const object = scene.add.container(spot.x, spot.y).setDepth(1).setData('spotId', spot.id);
+                const object = scene.add.container(spot.x, spot.y).setDepth(spot.depth ?? 1).setData('spotId', spot.id);
                 const art = scene.add.graphics();
                 if (spot.art === 'label') {
                     art.fillStyle(0x315078).fillRect(-8, -6, 16, 10);
@@ -31,12 +31,19 @@ export function createQuestFind(scene) {
                     art.fillStyle(0xb98bda).fillRect(-5, -6, 10, 8);
                     art.fillStyle(0xdab5f4).fillRect(-4, -4, 8, 1);
                     art.fillStyle(0x9872b9).fillRect(5, 1, 9, 1);
+                } else if (spot.art === 'star-fragment') {
+                    // Small ink-like seals blend into the scenery without glow
+                    // or a floating marker; their visible pixels remain clickable.
+                    art.fillStyle(0x77708c).fillRect(-3, -3, 6, 5);
+                    art.fillStyle(0xada3c8).fillRect(-5, -1, 10, 1).fillRect(0, -5, 1, 9);
+                    art.fillStyle(0xd4cde0).fillRect(0, -1, 1, 1);
                 } else {
                     art.fillStyle(0x7350ab).fillRect(-5, -6, 10, 10);
                     art.fillStyle(0xc9a7ff).fillRect(-7, -2, 14, 2).fillRect(-1, -8, 2, 14);
                     art.fillStyle(0xf1e6ff).fillRect(-1, -2, 2, 2);
                 }
-                const hit = scene.add.rectangle(0, -2, 26, 24, 0xffffff, .001).setInteractive({ useHandCursor: true });
+                const hidden = spot.art === 'star-fragment';
+                const hit = scene.add.rectangle(0, -2, hidden ? 16 : 26, hidden ? 16 : 24, 0xffffff, .001).setInteractive({ useHandCursor: true });
                 hit.on('pointerover', () => art.setScale(1.1));
                 hit.on('pointerout', () => art.setScale(1));
                 hit.on('pointerdown', (pointer, x, y, event) => {

@@ -16,7 +16,8 @@ export function showPlayerEmoji(owner, index) {
     registerEmojiFrames(owner.scene);
     owner.emojiCleanup?.();
     const scene = owner.scene;
-    const image = scene.add.image(0, 0, 'emojis', String(index)).setDepth(21).setScale(1.1);
+    // Above both the raised name layer (85) and speech bubbles (86).
+    const image = scene.add.image(0, 0, 'emojis', String(index)).setDepth(87).setScale(1.1);
     image.setData('playerEmoji', index);
     const motion = { offset: 0, y: -84 };
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;

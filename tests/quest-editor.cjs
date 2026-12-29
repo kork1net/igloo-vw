@@ -25,6 +25,8 @@ try {
     const oldSpool=stale.find(value=>value.id==='rani-runaway-spool').steps[0];
     delete oldSpool.textVersion;
     oldSpool.story='Outdated explicit location hint';
+    const oldStar=stale.find(value=>value.id==='limit-star-pages');
+    oldStar.steps=[...oldStar.steps.slice(0,3),{...oldStar.steps.at(-1),rule:'magicScore',target:4100,textVersion:2,story:'Old 4100 score requirement'}];
     stale.splice(stale.findIndex(value => value.id === 'square-winter'), 1);
     fs.writeFileSync(path.join(directory, 'resident-quests.json'), JSON.stringify(stale));
     const editor = new QuestEditor(directory);
@@ -39,6 +41,10 @@ try {
     const currentSpool=editor.list('rani').find(value=>value.id==='rani-runaway-spool').steps[0];
     assert.equal(currentSpool.textVersion,3);
     assert.notEqual(currentSpool.story,'Outdated explicit location hint');
+    const currentStar=editor.list('limit').find(value=>value.id==='limit-star-pages');
+    assert.equal(currentStar.steps.length,7);
+    assert.ok(currentStar.steps.every(step=>step.rule==='find'));
+    assert.notEqual(currentStar.steps.at(-1).story,'Old 4100 score requirement');
     assert.ok(chains.some(value => value.id === 'square-winter'), 'New shipped quests survive an older persistent copy');
     assert.equal(views({ rankingPoints: 259 }, {})['rani-display'], undefined);
     assert.equal(views({ rankingPoints: 260 }, {})['rani-display'].residentId, 'rani');

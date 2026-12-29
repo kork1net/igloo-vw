@@ -1,12 +1,15 @@
 const { randomUUID } = require('node:crypto');
+const { performance } = require('node:perf_hooks');
 const config = require('../shared/ice-escape.json');
+const monotonicNow = () => performance.now();
+const maxSessionMs = 2 * 60 * 60000;
 
 function escapeRewards(score) {
     if (!Number.isSafeInteger(score) || score < 0) throw Error('תוצאה לא תקינה.');
     return { coins: Math.floor(score / 30), rankingPoints: Math.floor(score / 80) };
 }
 class IceEscapeRound {
-    constructor(owner, clock = Date.now, random = Math.random) {
+    constructor(owner, clock = monotonicNow, random = Math.random) {
         this.id = randomUUID(); this.owner = owner; this.clock = clock; this.random = random;
         this.startedAt = this.lastClock = clock(); this.elapsed = 0; this.phase = 'playing'; this.score = 0;
         this.player = { x: config.left + config.columns * config.tileSize / 2, y: config.top + config.rows * config.tileSize / 2, vx: 0, vy: 0 };
@@ -159,9 +162,16 @@ class IceEscapeRound {
     }
     advance() {
         if (this.finished) return;
-        const now = this.clock(), elapsed = Math.max(0, Math.min(2000, now - this.lastClock)); this.lastClock = now;
-        if (now - this.startedAt >= 2 * 60 * 60000) { this.finish('session', false); return; }
-        for (let left = elapsed; left > 0 && !this.finished;) { const ms = Math.min(20, left); this.step(ms); left -= ms; }
+        const now = Math.max(this.lastClock, this.clock());
+        const elapsed = now - this.lastClock; this.lastClock = now;
+        // Account for the entire delay, including server stalls. Small steps
+        // preserve collision/deadline ordering and stop at the actual fall;
+        // assigning wall time directly would incorrectly credit time in water.
+        const remaining = Math.max(0, maxSessionMs - this.elapsed);
+        for (let left = Math.min(elapsed, remaining); left > 0 && !this.finished;) {
+            const ms = Math.min(20, left); this.step(ms); left -= ms;
+        }
+        if (!this.finished && elapsed >= remaining) this.finish('session', false);
     }
     finish(reason = 'exit', advance = true) {
         if (advance) this.advance(); if (this.finished) return;

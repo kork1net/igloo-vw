@@ -14,3 +14,4 @@ export function characterAgeLabel(createdAt, compact = false) {
     const value = days === null ? 'לא ידוע' : `${days.toLocaleString('he-IL')} ימים`;
     return compact ? value : `גיל הדמות: ${value}`;
 }
+

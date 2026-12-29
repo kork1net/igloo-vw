@@ -31,6 +31,8 @@ function client(auth){const peer=connect(`http://localhost:${server.httpServer.a
     await request(player,'admin:vanish',{active:false});
     const badge=event(viewer,'playerMoved',data=>data.username==='EscapeOwner'&&data.minigame==='ice-escape');
     const started=await request(player,'escape:start',{score:999999,coins:999999});assert.equal(started.ok,true);await badge;
+    const stopwatchStart=performance.now()-started.state.elapsed;
+    const startingCurrency=auths[0].inventory.currency;
     const id=started.state.id;assert.equal(started.state.score,0);
     assert.equal((await request(viewer,'escape:finish',{id})).ok,false);
     assert.equal((await request(player,'escape:finish',{id:'stale'})).ok,false);
@@ -43,9 +45,10 @@ function client(auth){const peer=connect(`http://localhost:${server.httpServer.a
     const finished=await request(player,'escape:finish',{id,score:999999,coins:999999});
     assert.equal(finished.ok,true);assert.ok(finished.state.result.coins>0&&finished.state.result.coins<10);
     assert.equal(finished.state.score,45,'Only the server-confirmed collectible counts, not survival or forged scores');
+    if(finished.state.reason==='exit') assert.ok(Math.abs(finished.state.elapsed-(performance.now()-stopwatchStart))<150,'Network result survival time matches a real stopwatch');
     assert.deepEqual((await request(player,'escape:finish',{id})).state.result,finished.state.result);
     const store=new Inventories(path.join(directory,'players'));
-    assert.equal(store.load(users[0]).currency,100+finished.state.result.coins);
+    assert.equal(store.load(users[0]).currency,startingCurrency+finished.state.result.coins);
     assert.equal((await request(player,'minigame:leaderboard',{game:'escape'})).entries[0].score,finished.state.score);
     const next=await request(player,'escape:start',{});assert.notEqual(next.state.id,id);
     await request(player,'escape:cancel',{id});assert.equal((await request(player,'escape:state',{id:next.state.id})).ok,true);

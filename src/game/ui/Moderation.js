@@ -3,6 +3,7 @@ import config from '../../../shared/moderation.json';
 import { openCouponAdmin } from './Coupons';
 import { openAdminInventory } from './AdminInventory';
 import { openAdminReset } from './AdminReset';
+import { setCharacterAgeElement } from './CharacterAge';
 
 function panel(scene, title, owner) {
     const overlay = document.createElement('div');
@@ -36,6 +37,61 @@ const button = (label, action) => {
     const element = text('button', label); element.type = 'button';
     element.className = 'moderation-button'; element.addEventListener('click', action); return element;
 };
+
+function openCharacterAges(scene) {
+    if (!scene.registry.get('auth')?.user?.isAdmin || scene.characterAgesModal) return;
+    const view = panel(scene, 'עריכת גיל שחקנים', 'characterAgesModal');
+    const render = ({users}) => {
+        view.body.replaceChildren(text('p', 'בחרו שחקנים מהרשימה והגדירו להם גיל דמות בימים. ניתן לבחור גם שחקנים שאינם מחוברים.'));
+        const form=document.createElement('form');form.className='moderation-form character-ages-form';
+        form.innerHTML=`<fieldset><label>חיפוש שחקן<input name="search" type="search" placeholder="שם שחקן" autocomplete="off" /></label>
+            <div class="character-ages-selection" role="status"></div><div class="character-ages-list"></div>
+            <label>גיל חדש בימים<input name="days" type="number" required min="0" max="36500" step="1" value="0" /></label></fieldset>
+            <p class="character-ages-review" hidden></p><button class="moderation-button" type="submit">המשך לאישור</button>`;
+        const selected=new Set(),list=form.querySelector('.character-ages-list');
+        const count=form.querySelector('.character-ages-selection'),submit=form.querySelector('[type=submit]');
+        const rows=[];
+        const updateCount=()=>{count.textContent=`נבחרו ${selected.size} שחקנים`;};
+        for(const user of users) {
+            const row=document.createElement('label');row.className='character-ages-row';
+            const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.value=user.id;
+            checkbox.addEventListener('change',()=>{checkbox.checked?selected.add(user.id):selected.delete(user.id);updateCount();});
+            const age = document.createElement('small');setCharacterAgeElement(age, user.createdAt, true);
+            row.append(checkbox,text('span',user.username),age);
+            rows.push({row,user});list.append(row);
+        }
+        if(!users.length)list.append(text('p','לא נמצאו שחקנים.'));
+        form.elements.search.addEventListener('input',()=>{
+            const query=form.elements.search.value.trim().toLocaleLowerCase();
+            for(const {row,user} of rows)row.hidden=!user.username.toLocaleLowerCase().includes(query);
+        });
+        let pending;
+        const back=button('חזרה לבחירה',()=>{
+            pending=null;form.querySelector('fieldset').disabled=false;
+            form.querySelector('.character-ages-review').hidden=true;back.hidden=true;submit.textContent='המשך לאישור';
+        });back.hidden=true;form.append(back);
+        form.addEventListener('submit',event=>{
+            event.preventDefault();
+            if(!pending) {
+                if(!selected.size){view.status.textContent='בחרו לפחות שחקן אחד.';return;}
+                const targets=users.filter(user=>selected.has(user.id));
+                pending={id:crypto.randomUUID(),confirmed:true,days:Number(form.elements.days.value),
+                    targets:targets.map(({id,createdAt})=>({id,createdAt}))};
+                const review=form.querySelector('.character-ages-review');review.hidden=false;
+                review.textContent=`להגדיר גיל של ${pending.days} ימים ל-${targets.length} שחקנים? ${targets.map(user=>user.username).join(', ')}`;
+                form.querySelector('fieldset').disabled=true;back.hidden=false;submit.textContent='אישור עדכון הגיל';view.status.textContent='';return;
+            }
+            view.request('admin:setCharacterAges',pending,result=>{
+                for(const user of users)if(selected.has(user.id))user.createdAt=result.createdAt;
+                render({users});view.status.textContent=`גילם של ${result.count} שחקנים עודכן ל-${result.days} ימים.`;
+                scene.sound.play('wood-tap-ui');
+            });
+        });
+        updateCount();view.body.append(form,button('רענון הרשימה',refresh));
+    };
+    const refresh=()=>view.request('admin:characterAgeList',{},render);
+    refresh();
+}
 
 export function openReport(scene, username) {
     if (scene.reportModal) return;
@@ -135,6 +191,7 @@ export function openStaffInbox(scene) {
         if (scene.registry.get('auth')?.user?.isAdmin) {
             const inventories = section('חשבונות ותיקי שחקנים');
             inventories.append(button('פתיחת כרטיס ועריכת תיק', () => openAdminInventory(scene)), button('איפוס או מחיקת שחקן', () => openAdminReset(scene)));
+            inventories.append(button('רשימת שחקנים ועריכת גיל', () => openCharacterAges(scene)));
             const beta = section('ניהול הבטא');
             beta.append(text('p', current.updateMode ? 'מצב עדכון פעיל - הכניסה למנהלים בלבד.' : 'מצב עדכון כבוי.'),
                 button(current.updateMode ? 'סיום עדכון - אישור כניסה למשחק' : 'הפעלת מצב עדכון', () =>

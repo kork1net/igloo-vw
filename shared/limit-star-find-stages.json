@@ -1,0 +1,70 @@
+[
+  {
+    "id": "star-trace-4",
+    "residentId": "limit",
+    "rule": "find",
+    "target": 1,
+    "title": "כוכב שלא עומד למכירה",
+    "findSpot": "star-shop-hidden",
+    "textVersion": 4,
+    "story": "רני מצא סימן על פתק מחיר, ומיד בדק אם מישהו שינה לו את המספרים. החותם כבר לא על הפתק. הוא אוהב קצוות, ובעיקר כאלה שאנשים חולפים על פניהם.",
+    "description": "מצאו בחנות את חותם הכוכב הרביעי וחזרו ללימיט.",
+    "completion": "לא, אין לו מחיר. רני שאל. עכשיו יש עליו ריח של קפה, וזה מצמצם מאוד את האפשרויות.",
+    "rewardOverride": {
+      "coins": 20,
+      "rankingPoints": 20
+    }
+  },
+  {
+    "id": "star-trace-5",
+    "residentId": "limit",
+    "rule": "find",
+    "target": 1,
+    "title": "בלי סוכר",
+    "findSpot": "star-cafe-hidden",
+    "textVersion": 4,
+    "story": "מיה אמרה שראתה משהו סגול בין שתי הזמנות. אל תבדקו בתוך הספלים שלה. הסימן הזה מעדיף מקום שממנו אפשר לראות אנשים בלי שהם יסתכלו בחזרה.",
+    "description": "מצאו בבית הקפה את חותם הכוכב החמישי וחזרו ללימיט.",
+    "completion": "חמישה. הוא מתעקש לצאת לטיול האחרון לפני שסוגרים את הספר. הפעם קריו ראה אותו בקצה לב האי, לא ליד החפירות.",
+    "rewardOverride": {
+      "coins": 20,
+      "rankingPoints": 20
+    }
+  },
+  {
+    "id": "star-trace-6",
+    "residentId": "limit",
+    "rule": "find",
+    "target": 1,
+    "title": "השקט שבקצה",
+    "findSpot": "star-heart-edge",
+    "textVersion": 4,
+    "story": "בלב האי יש מקומות שהרוח עוברת בהם ואף אחד לא עוצר. הסימן נח שם. תחפשו נמוך, אבל אל תצפו שהוא יאיר בשבילכם. הוא כבר בזבז מספיק אור היום.",
+    "description": "מצאו בלב האי את חותם הכוכב השישי וחזרו ללימיט.",
+    "completion": "הנה הוא. נשאר חותם אחד, והוא כבר חזר הביתה בלעדינו. כמובן שהוא לא טרח לחזור למקום שלו.",
+    "rewardOverride": {
+      "coins": 20,
+      "rankingPoints": 20
+    }
+  },
+  {
+    "id": "stage-4",
+    "residentId": "limit",
+    "rule": "find",
+    "target": 1,
+    "title": "העמוד שסוף סוף נסגר",
+    "findSpot": "star-igloo-last",
+    "textVersion": 4,
+    "progressVersion": 1,
+    "story": "האחרון נמצא כאן באיגלו. רחוק מהעמוד שממנו ברח, קרוב למשהו שלא זז כבר שנים. אם תמצאו אותו, אוכל סוף סוף לסגור את האטלס. בעדינות הפעם.",
+    "description": "מצאו באיגלו את חותם הכוכב השביעי וחזרו ללימיט.",
+    "completion": "שבעה חותמים, כולם במקום. קחו את העותק הזה של האטלס. הוא שלכם. אם משהו יברח ממנו, אתם כבר יודעים לחפש.",
+    "itemReward": "hands/atlas",
+    "itemRewardName": "אטלס הכוכבים",
+    "rewardPending": true,
+    "rewardOverride": {
+      "coins": 20,
+      "rankingPoints": 20
+    }
+  }
+]

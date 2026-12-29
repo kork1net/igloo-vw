@@ -15,14 +15,15 @@ vm.runInContext(source + '\nthis.Multiplayer = Multiplayer;', context);
     client.socket = { connected: true, timeout() { return this; }, emit(event, text, callback) {
         sent.push(text); callback(null, { ok: true, message: text });
     } };
-    for (const text of ['f**k', 'אתה ממש אפס', 'מ.נ.י.א.ק']) {
+    const rejected = ['f**k', 'אתה ממש אפס', 'מ.נ.י.א.ק', 'פאק', 'שיט', 'ש*ט', 'פ*ק', 'בולשיט', 'W T F', 'stfu'];
+    for (const text of rejected) {
         assert.equal(await client.sendChatMessage(text), false);
         assert.equal(client.lastChatError, filter.inappropriateChatError);
     }
     assert.equal(sent.length, 0);
     assert.equal(bubbles.length, 0);
-    assert.equal(notices.length, 3);
-    assert.deepEqual(sounds, Array(3).fill('hurt-sfx'));
+    assert.equal(notices.length, rejected.length);
+    assert.deepEqual(sounds, Array(rejected.length).fill('hurt-sfx'));
     assert.equal(await client.sendChatMessage('אפשר כוס קפה'), true);
     assert.deepEqual(sent, ['אפשר כוס קפה']);
     assert.deepEqual(bubbles, sent);

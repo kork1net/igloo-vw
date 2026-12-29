@@ -1,5 +1,5 @@
 import { profanityTerms, embeddedProfanityTerms, restrictedNameTerms,
-    directedInsults, blockedPhrases, sexualCompoundRoots, sexualCompoundEndings } from './profanity-terms.js';
+    directedInsults, blockedPhrases, sexualCompoundRoots, sexualCompoundEndings, restrictedChatTerms } from './profanity-terms.js';
 
 export const inappropriateChatError = 'ההודעה מכילה מילים שאינן מתאימות לצ׳אט. נסו לנסח אותה אחרת.';
 const finals = { ך: 'כ', ם: 'מ', ן: 'נ', ף: 'פ', ץ: 'צ' };
@@ -8,6 +8,7 @@ const canonical = word => compact(word.toLowerCase().replace(/[^a-zא-ת]/g, '')
 const prefixes = ['', 'ו', 'ה', 'ב', 'ל', 'מ', 'כ', 'ש', 'י', 'יא', 'וה', 'ול', 'וב', 'ומ', 'וכ', 'שה', 'שב', 'מה', 'בה', 'לה', 'וכש',
     'אתה', 'את', 'אתם', 'אתן', 'אני', 'הוא', 'היא', 'הם', 'הן'];
 const words = new Set(profanityTerms.map(canonical));
+const chatOnly = new Set(restrictedChatTerms.map(canonical));
 const embedded = embeddedProfanityTerms.map(canonical);
 const nameOnly = new Set(restrictedNameTerms.map(canonical));
 const sexualRoots = sexualCompoundRoots.map(canonical);
@@ -15,6 +16,9 @@ const sexualEndings = sexualCompoundEndings.map(canonical);
 const safeWords = new Set(['מזין', 'מזינה', 'מזינים', 'מזינות', 'תזונה', 'בתזונה', 'לתזונה', 'התזונה', 'מגזין', 'מגזינים', 'קוזין',
     'מאזין', 'מאזינה', 'מאזינים', 'מאזינות', 'אפין', 'אופין', 'לפינת', 'פינה', 'פינת', 'פינות', 'פינתי', 'פינתית',
     'ספינה', 'ספינות', 'דולפין', 'דולפינים', 'פינק', 'פינקי', 'פינחס', 'דפינה', 'דלפין', 'פינלנד', 'פיניש', 'פינוק', 'פינוקים'].map(canonical));
+// Preserve legitimate double-yod spellings before repetition normalization.
+// Otherwise "שייט" (sailing) becomes identical to the swear word "שיט".
+const surfaceSafeWords = new Set(['שייט', 'שייטים', 'שייטת', 'שייטות']);
 const phrases = new Set(blockedPhrases.map(canonical));
 for (const target of ['אתה', 'את', 'אתם', 'אתן']) for (const qualifier of ['', 'ממש', 'פשוט', 'סתם', 'כל כך']) {
     for (const insult of directedInsults) phrases.add(canonical(`${target} ${qualifier} ${insult}`));
@@ -28,9 +32,10 @@ const typoWords = new Set();
 for (const word of words) if (word.length >= 5) for (let i = 0; i < word.length - 1; i++) {
     typoWords.add(word.slice(0, i) + word[i + 1] + word[i] + word.slice(i + 2));
 }
-const maskWords = [...words].filter(word => word.length >= 4);
+const shortMaskedWords = new Set(['פאק', 'שיט'].map(canonical));
+const maskWords = [...words].filter(word => word.length >= 4 || shortMaskedWords.has(word));
 const maxJoined = Math.max(...[...words, ...phrases].map(word => word.length)) + 3;
-const nameSubstringExceptions = new Set(['shit', 'dick', 'cock', 'cunt', 'slut', 'zona']);
+const nameSubstringExceptions = new Set(['shit', 'dick', 'cock', 'cunt', 'slut', 'zona', 'damn', 'piss', 'crap']);
 const nameSubstrings = [...words].filter(word => word.length >= 4 && !nameSubstringExceptions.has(word));
 const nameDecorations = ['x', 'xx', 'the', 'mr', 'dr', 'king', 'queen', 'super', 'mega', 'nice', 'big', 'little', 'im'];
 
@@ -79,6 +84,7 @@ function repeatedWord(word) {
 }
 
 function blockedCandidate(candidate, names) {
+    if (prefixes.some(prefix => candidate.startsWith(prefix) && surfaceSafeWords.has(candidate.slice(prefix.length)))) return false;
     const word = compact(candidate);
     if (prefixes.some(prefix => word.startsWith(prefix) && safeWords.has(word.slice(prefix.length)))
         && !(names && nameOnly.has(word))) return false;
@@ -87,6 +93,7 @@ function blockedCandidate(candidate, names) {
     for (const prefix of prefixes) {
         if (!word.startsWith(prefix)) continue;
         const core = word.slice(prefix.length);
+        if (!names && chatOnly.has(canonical(core))) return true;
         if (safeWords.has(core)) continue;
         if (sexualRoots.some(root => core === root || sexualEndings.some(ending => core === root + ending || core === ending + root))) return true;
         if (words.has(core) || phrases.has(core) || typoWords.has(core) || names && nameOnly.has(core)) return true;
@@ -111,9 +118,9 @@ export function containsInappropriateText(value, { names = false } = {}) {
             if (!/[a-zא-ת]/.test(tokens[start])) continue;
             let joined = '';
             for (let end = start; end < tokens.length && end - start < maxJoined; end++) {
-                joined = compact(joined + tokens[end]);
+                joined += tokens[end];
                 if (blockedCandidate(joined, names)) return true;
-                if (joined.length > maxJoined) break;
+                if (compact(joined).length > maxJoined) break;
             }
         }
     }

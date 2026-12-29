@@ -5,7 +5,11 @@
   { "id": "spool-shop", "room": "Shop", "x": 1180, "y": 380, "art": "spool" },
   { "id": "spool-heart", "room": "IglooCenter", "x": 1110, "y": 440, "art": "spool" },
   { "id": "spool-igloo", "room": "IglooInterior", "x": 210, "y": 440, "art": "spool" },
-  { "id": "star-igloo", "room": "IglooInterior", "x": 1190, "y": 460, "art": "star" },
-  { "id": "star-heart", "room": "IglooCenter", "x": 950, "y": 515, "art": "star" },
-  { "id": "star-square", "room": "Game", "x": 450, "y": 555, "art": "star" }
+  { "id": "star-igloo", "room": "IglooInterior", "x": 1182, "y": 427, "art": "star-fragment", "depth": 12 },
+  { "id": "star-heart", "room": "IglooCenter", "x": 1082, "y": 392, "art": "star-fragment", "depth": 12 },
+  { "id": "star-square", "room": "Game", "x": 369, "y": 521, "art": "star-fragment", "depth": 12 },
+  { "id": "star-shop-hidden", "room": "Shop", "x": 1193, "y": 487, "art": "star-fragment", "depth": 12 },
+  { "id": "star-cafe-hidden", "room": "Cafe", "x": 178, "y": 445, "art": "star-fragment", "depth": 12 },
+  { "id": "star-heart-edge", "room": "IglooCenter", "x": 83, "y": 468, "art": "star-fragment", "depth": 12 },
+  { "id": "star-igloo-last", "room": "IglooInterior", "x": 211, "y": 471, "art": "star-fragment", "depth": 12 }
 ]

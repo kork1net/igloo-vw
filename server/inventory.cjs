@@ -363,7 +363,9 @@ class Inventories {
             || Math.hypot(player.x - spot.x, player.y - spot.y) > 38) {
             throw new InventoryError('התקרבו לחפץ של המשימה הפעילה.');
         }
-        if ((profile.quests[definition.id].progress?.[step.id] || 0) >= step.target) return;
+        const saved = profile.quests[definition.id];
+        if ((!step.progressVersion || saved.progressVersions?.[step.id] === step.progressVersion)
+            && (saved.progress?.[step.id] || 0) >= step.target) return;
         const quests = residentQuests.advance(profile, 'find', 1, { [definition.id]: step.id });
         this.persist(user, { ...profile, quests, revision: (profile.revision || 0) + 1 });
     }

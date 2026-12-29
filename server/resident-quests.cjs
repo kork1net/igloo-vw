@@ -6,7 +6,12 @@ const cupSearch = require('../shared/cup-search.json');
 
 function claimedIds(saved, chain) {
     const known = chain.steps.map(step => step.id);
-    if (Array.isArray(saved?.claimedIds)) return [...new Set(saved.claimedIds.filter(id => known.includes(id)))];
+    if (Array.isArray(saved?.claimedIds)) {
+        // stage-4 remains the terminal receipt of the former four-stage chain.
+        // Players who already earned its atlas keep the chain completed.
+        if (chain.id === 'limit-star-pages' && saved.claimedIds.includes('stage-4')) return known;
+        return [...new Set(saved.claimedIds.filter(id => known.includes(id)))];
+    }
     const previous = legacySteps[chain.id] || known;
     const count = Number.isSafeInteger(saved?.claimed) ? Math.max(0, saved.claimed) : 0;
     // Preserve completed chains. Removed stages never shift progress onto another task.

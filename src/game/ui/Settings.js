@@ -1,7 +1,7 @@
 import { mountModal } from './AdminGrants';
 import { audioSettings } from './AudioSettings';
 import { emailError } from '../../../shared/registration-profile';
-import { characterAgeLabel } from '../../../shared/character-age';
+import { setCharacterAgeElement } from './CharacterAge';
 
 export function restoreVolume(sound) {
     audioSettings(sound);
@@ -19,8 +19,8 @@ export function openSettings(scene) {
     </section>`;
     const audio = audioSettings(scene.sound);
     const age = document.createElement('p'); age.className = 'settings-character-age';
-    age.textContent = characterAgeLabel(scene.registry.get('auth')?.user?.createdAt);
-    const refreshAge = () => { age.textContent = characterAgeLabel(scene.registry.get('auth')?.user?.createdAt); };
+    const refreshAge = () => setCharacterAgeElement(age, scene.registry.get('auth')?.user?.createdAt);
+    refreshAge();
     const cleanupAge = () => {
         scene.registry.events.off('changedata-auth', refreshAge);
         scene.events.off('shutdown', cleanupAge);

@@ -1,5 +1,5 @@
 import rankSettings from '../../../shared/rank-settings.json';
-import { characterAgeLabel } from '../../../shared/character-age';
+import { createCharacterAgeLabel } from '../ui/CharacterAge';
 import { openSettings } from '../ui/Settings';
 import { addSuperCoinEffect } from '../ui/SuperCoinEffect';
 import { openActiveQuests } from '../ui/ActiveQuests';
@@ -642,18 +642,9 @@ export class BaseRoom extends Scene {
             shadow: { offsetX: 2, offsetY: 2, color: '#68acd1', blur: 0, fill: true, stroke: false },
             align: 'center', wordWrap: { width: 290, useAdvancedWrap: true }
         }).setOrigin(0.5));
-        const age = add(this.add.text(centerX, centerY - 122, characterAgeLabel(remotePlayer.createdAt, true), {
+        const age = add(createCharacterAgeLabel(this, centerX, centerY - 122, remotePlayer.createdAt, {
             fontFamily: 'Rubik, Arial, sans-serif', resolution: 2, fontSize: '15px', color: '#526f88'
-        }).setOrigin(0.5));
-        // Keep the number visually before the Hebrew unit, including on reused
-        // high-resolution canvases whose inherited direction may be RTL.
-        const syncAgeStyle = age.style.syncStyle;
-        age.canvas.dir = 'ltr';
-        age.style.syncStyle = function (canvas, context) {
-            syncAgeStyle.call(this, canvas, context);
-            context.direction = 'ltr'; context.textAlign = 'left';
-        };
-        age.updateText();
+        }));
         add(this.add.nineslice(centerX, centerY + 15, 'quest-entry-frame',
             undefined, 250, 250, 4, 4, 4, 4));
         const previewBody = add(this.add.sprite(centerX, centerY + 115, 'player', 0)
@@ -721,7 +712,7 @@ export class BaseRoom extends Scene {
             return;
         }
         name.setText(remotePlayer.username);
-        age.setText(characterAgeLabel(remotePlayer.createdAt, true));
+        age.setCreatedAt(remotePlayer.createdAt);
         adminBadge.setVisible(remotePlayer.adminBadge?.visible === true);
         moderatorBadge.setVisible(remotePlayer.isModerator && !remotePlayer.isAdmin);
         const level = Math.max(1, Math.min(rankSettings.maxLevel, remotePlayer.level || 1));

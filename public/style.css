@@ -1344,6 +1344,14 @@ body:has(#game-container:fullscreen) > .world-site-navigation { display: none; }
 @media (max-width: 680px) { .staff-center-grid { grid-template-columns: minmax(0, 1fr); } }
 .moderation-form { display: grid; gap: 12px; margin: 18px 0; padding: 14px; background: #e4f2fa; }
 .moderation-form label { display: grid; gap: 6px; font-size: 14px; }
+.character-ages-form fieldset { display: grid; gap: 12px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.character-ages-list { max-height: 240px; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; border: 2px solid #7fa9c5; background: #f2f9ff; }
+.character-ages-list .character-ages-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid #d3e5f2; cursor: pointer; }
+.character-ages-row input[type=checkbox] { width: 20px; height: 20px; flex-shrink: 0; accent-color: #3975a1; }
+.character-ages-row span { flex: 1; overflow-wrap: anywhere; }
+.character-ages-row small { color: #56738c; }
+.character-ages-list .character-ages-row[hidden], .character-ages-form [hidden] { display: none; }
+.character-ages-review { overflow-wrap: anywhere; }
 .moderation-form [hidden] { display: none; }
 .moderation-form input, .moderation-form textarea, .moderation-form select { box-sizing: border-box; width: 100%; padding: 9px; font: inherit; color: #17324d; background: #fff; border: 2px solid #9cbfd5; border-radius: 4px; }
 .moderation-form textarea { resize: vertical; }
@@ -1427,6 +1435,9 @@ body:has(#game-container:fullscreen) > .world-site-navigation { display: none; }
     .escape-banner { font-size: 20px; }
 }
 .settings-character-age { margin: 8px 0 14px; color: #426883; font-weight: 600; }
+.character-age-value { display: inline-flex; direction: rtl; align-items: baseline; gap: .3em; unicode-bidi: isolate; }
+.character-age-value .character-age-number { flex: 0 0 auto; direction: ltr; }
+.character-age-value .character-age-unit { flex: 0 0 auto; direction: rtl; }
 .world-map-screen .world-map-dialogue { width: min(1040px, 100%, calc(167.66dvh - 150px)); padding: 12px; background: none;
     border-image-source: url('assets/ui/map-window-frame.svg'); filter: drop-shadow(0 6px 0 #75421f40); }
 .world-map-dialogue > .window-content { overflow: visible; }

@@ -2,7 +2,8 @@ import { mountModal } from './AdminGrants';
 import { createTradeAvatar, createTradeItemImage } from './TradeImages';
 import { createCoinIcon } from './CoinIcon';
 import { createRankingIcon } from './RankingIcon';
-import { characterAgeDays, characterAgeLabel } from '../../../shared/character-age';
+import { characterAgeDays } from '../../../shared/character-age';
+import { setCharacterAgeElement } from './CharacterAge';
 
 export function openAdminInventory(scene, username = '') {
     if (!scene.registry.get('auth')?.user?.isAdmin || scene.adminInventoryModal) return;
@@ -21,7 +22,7 @@ export function openAdminInventory(scene, username = '') {
         const avatar = createTradeAvatar(scene, { ...data.user, equipped: data.inventory.equipped });
         const identity = document.createElement('div'); identity.className = 'admin-inventory-identity'; identity.append(avatar, heading);
         const age = document.createElement('p'); age.className = 'admin-player-age';
-        age.textContent = characterAgeLabel(data.user.createdAt);
+        setCharacterAgeElement(age, data.user.createdAt);
         const ageForm = document.createElement('form'); ageForm.className = 'admin-player-age-form';
         ageForm.innerHTML = `<label>גיל הדמות בימים<input type="number" name="days" min="0" max="36500" step="1" required /></label>
             <button class="moderation-button" type="submit">שמירת גיל</button>`;
@@ -36,7 +37,7 @@ export function openAdminInventory(scene, username = '') {
                     expectedCreatedAt: data.user.createdAt ?? null
                 });
                 if (!overlay.isConnected) return;
-                data.user = result.user; age.textContent = characterAgeLabel(result.user.createdAt);
+                data.user = result.user; setCharacterAgeElement(age, result.user.createdAt);
                 ageForm.elements.days.value = characterAgeDays(result.user.createdAt);
                 status.textContent = 'גיל הדמות עודכן.'; scene.sound.play('wood-tap-ui');
             } catch (error) {
