@@ -7,7 +7,7 @@ const prizes = require('../shared/rank-rewards.json');
 const directory = fs.mkdtempSync(path.join(os.tmpdir(),'igloo-rank-prizes-'));
 try {
     const catalog=buildCatalog(); let store=new Inventories(directory);
-    for(const [level,total] of [[1,0],[2,25],[3,65],[4,125],[5,205],[6,310],[7,440],[8,595]]) {
+    for(const [level,total] of [[1,0],[2,25],[3,65],[4,125],[5,205],[6,310],[7,440],[8,595],[9,825]]) {
         const user={id:'legacy-'+level};
         const profile={...store.load(user),rankingPoints:ranks[level-1].minPoints,currency:100};
         delete profile.rankRewardsThrough;
@@ -46,18 +46,18 @@ try {
     const fresh={id:'fresh-player'};
     assert.deepEqual(store.snapshot(fresh,catalog).rankRewardNotices,[]);
     const starting=store.load(fresh).currency;
-    for(let level=2;level<=8;level++) {
+    for(let level=2;level<=9;level++) {
         store.persist(fresh,{...store.load(fresh),rankingPoints:ranks[level-1].minPoints});
         const result=store.snapshot(fresh,catalog);
         const notice=result.rankRewardNotices.at(-1);
         assert.equal(notice.coins,prizes[level]);
         assert.equal(notice.retroactive,false);
     }
-    assert.equal(store.snapshot(fresh,catalog).currency,starting+595);
+    assert.equal(store.snapshot(fresh,catalog).currency,starting+825);
     store.persist(fresh,{...store.load(fresh),rankingPoints:0});
     store.snapshot(fresh,catalog);
     store.persist(fresh,{...store.load(fresh),rankingPoints:ranks[7].minPoints});
-    assert.equal(store.snapshot(fresh,catalog).currency,starting+595,'Losing and regaining rank never repays rewards');
+    assert.equal(store.snapshot(fresh,catalog).currency,starting+825,'Losing and regaining rank never repays rewards');
     const failure={id:'disk-failure'};
     store.persist(failure,{...store.load(failure),rankingPoints:940});
     const before=store.load(failure), rename=fs.renameSync;

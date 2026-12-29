@@ -3,10 +3,11 @@ import { createQuestButton } from './QuestButton';
 import { hasOpenMinigame } from './NotificationGate';
 import settings from '../../../shared/rank-settings.json';
 import { createCoinIcon } from './CoinIcon';
+import { rankSymbol, rankSymbolDisplaySize } from '../../../shared/rank-symbol';
 
-// Match the eight frames in levels-symbols.png, ending with the ice crystal.
+// Colors follow the rank symbols across both sprite sheets.
 const rankColors = ['122, 111, 245', '71, 169, 247', '206, 89, 231',
-    '239, 80, 84', '245, 173, 47', '90, 207, 94', '157, 57, 239', '209, 184, 255'];
+    '239, 80, 84', '245, 173, 47', '90, 207, 94', '157, 57, 239', '209, 184, 255', '255, 121, 46'];
 
 export function queueRankUp(scene, previous, inventory) {
     if (!Number.isInteger(previous?.level) || !Number.isInteger(inventory?.level)
@@ -39,9 +40,10 @@ export function showNextRankUp(scene) {
     const overlay = document.createElement('div');
     overlay.className = 'resident-screen rank-up-screen'; overlay.dir = 'rtl';
     overlay.style.setProperty('--rank-rgb', rankColors[entry.to - 1] || rankColors[0]);
-    if (entry.to === 8) {
-        overlay.style.setProperty('--rank-accent-rgb', '142, 223, 242');
-        overlay.classList.add('rank-up-crystal');
+    if (entry.to === 9) overlay.classList.add('rank-up-ember', 'rank-up-lava');
+    if (entry.to >= 8) {
+        overlay.style.setProperty('--rank-accent-rgb', entry.to === 9 ? '255, 219, 97' : '142, 223, 242');
+        if (entry.to === 8) overlay.classList.add('rank-up-crystal');
     }
     overlay.innerHTML = `<section class="resident-dialogue rank-up-dialogue" role="dialog" aria-modal="true" aria-labelledby="rank-up-title">
         <h2 id="rank-up-title">עליתם דרגה!</h2>
@@ -55,10 +57,15 @@ export function showNextRankUp(scene) {
     }
     const badges = entry.retroactive ? [[entry.to, 'new']] : [[entry.from, 'old'], [entry.to, 'new']];
     for (const [level, name] of badges) {
-        const frame = scene.textures.getFrame('levels-symbols', level - 1);
+        const symbol = rankSymbol(level);
+        const frame = scene.textures.getFrame(symbol.texture, symbol.frame);
         const canvas = document.createElement('canvas');
         canvas.width = frame.cutWidth; canvas.height = frame.cutHeight;
         canvas.className = `rank-up-badge rank-up-${name}`;
+        if (level === 9) {
+            const size = rankSymbolDisplaySize(level, 184);
+            canvas.style.width = `${size}px`; canvas.style.height = `${size}px`;
+        }
         canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', `דרגה ${level}`);
         canvas.getContext('2d').drawImage(frame.source.image, frame.cutX, frame.cutY,
             frame.cutWidth, frame.cutHeight, 0, 0, frame.cutWidth, frame.cutHeight);

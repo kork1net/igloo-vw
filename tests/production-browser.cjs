@@ -55,7 +55,8 @@ const peers = [];
         const managed = await seed.register({ legalConsent: acceptedRegistrationConsent, username: 'ManagedTest', password: 'managed-test-password', birthDate: '2000-01-01' });
         const { Inventories } = require('../server/inventory.cjs');
         const profiles = new Inventories(path.join(directory, 'data', 'players'));
-        if(process.argv.includes('--quest-seven-find')) profiles.persist(auth.user,{...profiles.load(auth.user),rankRewardsThrough:8});
+        if(process.argv.includes('--quest-seven-find')) profiles.persist(auth.user,{...profiles.load(auth.user),rankRewardsThrough:require('../shared/rank-settings.json').maxLevel});
+        if(process.argv.includes('--rank-nine')) profiles.persist(auth.user,{...profiles.load(auth.user),rankRewardsThrough:8});
         profiles.persist(managed.user, { ...profiles.load(managed.user), currency: 456, rankingPoints: 123, superCoins: 7 });
         if (process.argv.includes('--leaderboards')) {
             profiles.persist(auth.user, { ...profiles.load(auth.user), snowBest: 100, coffeeBest: 200, magicBest: 300 });
@@ -308,6 +309,56 @@ const peers = [];
         await until('document.querySelector(".profile-completion-dialog .recovery-status").textContent.includes("מגיל 5")');
         await evaluate(`(() => {const f=document.querySelector('.profile-completion-dialog form'); f.elements.birthDate.value='2000-01-01'; f.elements.email.value=''; f.requestSubmit();})()`);
         await until('!!document.querySelector(".game-chat-input")?.phaser.scene.staffButton'); await sleep(550);
+        if(process.argv.includes('--rank-nine')) {
+            await until(`!!document.querySelector('.rank-up-screen')`);
+            assert.equal(await evaluate(`document.querySelector('.rank-up-screen').classList.contains('rank-up-lava')`),true);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').level`),9);
+            assert.ok((await evaluate(`document.querySelector('.rank-reward-coins').textContent`)).includes('230'));
+            assert.equal(await evaluate(`document.querySelector('.rank-up-new').width`),56);
+            assert.equal(await evaluate(`document.querySelector('.rank-up-new').height`),58);
+            assert.equal(await evaluate(`document.querySelector('.rank-up-old').width`),50);
+            await evaluate(`document.querySelector('[data-quest-action=rank-up-done]').click()`);
+            await until(`!document.querySelector('.rank-up-screen')`);
+            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.openInventory()`);
+            const inventoryBadge=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                const badge=s.inventoryWindow.list.find(o=>o.getData('rankLevel')===9);
+                return {texture:badge.texture.key,frame:badge.frame.name,ratio:badge.displayWidth/badge.displayHeight};})()`);
+            assert.equal(inventoryBadge.texture,'levels-symbols2');assert.equal(String(inventoryBadge.frame),'0');
+            assert.ok(Math.abs(inventoryBadge.ratio-56/58)<.00001);
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;s.inventoryWindow.destroy();s.inventoryWindow=null;
+                s.multiplayer.addRemotePlayer('rank-nine-view',{username:'RankNine',level:9,x:700,y:500,equipped:{bodyColor:'body-color/white'}});
+                s.openPlayerCard(s.multiplayer.remotePlayers.get('rank-nine-view'));})()`);
+            for(const level of [9,8,9]) {
+                const badge=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                    s.multiplayer.remotePlayers.get('rank-nine-view').level=${level};s.refreshPlayerCard();
+                    const b=s.playerCard.levelBadge;return {texture:b.texture.key,frame:b.frame.name,ratio:b.displayWidth/b.displayHeight,level:b.getData('rankLevel')};})()`);
+                assert.equal(badge.texture,level===9?'levels-symbols2':'levels-symbols');
+                assert.equal(String(badge.frame),level===9?'0':'7');assert.equal(badge.level,level);
+                assert.ok(Math.abs(badge.ratio-(level===9?56/58:1))<.00001);
+                const tooltip=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene,b=s.playerCard.levelBadge;
+                    b.emit('pointerover',{x:600,y:500});const tip=s.children.list.find(o=>o.getData('buttonTooltip')&&o.visible);
+                    if(tip.list.length!==1||tip.list[0].type!=='Text')throw Error('Tooltip background must be transparent');
+                    b.emit('pointerdown',{x:600,y:500},0,0,{stopPropagation(){}});
+                    if(!tip.visible)throw Error('Clicking rank must keep tooltip visible');
+                    const label=tip.list.find(o=>typeof o.text==='string');const result=label.text;b.emit('pointerout');return result;})()`);
+                assert.equal(tooltip,'דרגה '+level);
+            }
+            for(const key of ['trade-symbol','report-button']) {
+                const transparent=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                    const b=s.playerCard.panel.list.find(o=>o.texture?.key===${JSON.stringify(key)});b.emit('pointerover',{x:600,y:500});
+                    const tip=s.children.list.find(o=>o.getData('buttonTooltip')&&o.visible);const result=tip.list.length===1&&tip.list[0].type==='Text';
+                    b.emit('pointerout');return result;})()`);
+                assert.equal(transparent,true);
+            }
+            assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;s.closePlayerCard(false);
+                s.showClickMarker(s.fountain.x,s.fountain.y);const m=s.children.list.find(o=>o.getData('worldClickMarker'));
+                return m.depth>s.fountain.depth&&m.depth>1000;})()`),true);
+            await sleep(500);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.children.list.some(o=>o.getData('worldClickMarker'))`),false);
+            await sleep(350);assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: rank-nine unlock, 230-coin celebration across two sheets, native aspect ratio, inventory, remote card, live rank changes and aura');
+            await send('Browser.close').catch(()=>{});return;
+        }
         if(process.argv.includes('--quest-seven-find')) {
             const chain=require('../shared/resident-quests.json').find(q=>q.id==='limit-star-pages');
             const spots=require('../shared/quest-find-spots.json');

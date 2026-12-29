@@ -786,6 +786,17 @@ body:has(#game-container:fullscreen) > .world-site-navigation { display: none; }
         -46px -90px rgb(var(--rank-rgb)), 55px 88px rgb(var(--rank-accent-rgb, var(--rank-rgb)));
     animation: rank-up-sparkle 1500ms ease-in-out infinite; }
 .rank-up-caption { color: #355f80; font: 700 20px Rubik, Arial, sans-serif; margin: 12px 0; }
+.rank-up-ember .rank-up-aura, .rank-up-ember .rank-up-rays { opacity: .55; }
+.rank-up-ember .rank-up-new { filter: drop-shadow(0 0 5px rgba(var(--rank-rgb), .3)); }
+.rank-up-lava .rank-up-aura { background: radial-gradient(ellipse, rgba(190, 46, 23, .12), transparent 65%); }
+.rank-up-lava .rank-up-aura::before, .rank-up-lava .rank-up-aura::after { content: ''; position: absolute; width: 4px; height: 6px; background: #ff9c3a;
+    box-shadow: -28px 8px #ec5528, 24px -5px #ffc667, -12px 16px #ff7a2a, 36px 10px #ec5528;
+    animation: rank-lava-embers 2300ms steps(12) infinite; left: 50%; top: 45%; }
+.rank-up-lava .rank-up-aura::after { animation-delay: -1150ms; left: 40%; }
+.rank-up-lava .rank-up-sparks { background: #ff9d42; box-shadow: -32px -12px #e95125, 28px -16px #ffc46a, -20px 12px #ff792e, 34px 8px #ed5727;
+    animation: rank-lava-embers 2600ms steps(14) infinite; }
+@keyframes rank-lava-embers { 0% { opacity: 0; transform: translate(0, 22px); } 20% { opacity: .65; } 75% { opacity: .4; } 100% { opacity: 0; transform: translate(8px, -64px); } }
+@media (prefers-reduced-motion: reduce) { .rank-up-lava .rank-up-aura::before, .rank-up-lava .rank-up-aura::after, .rank-up-lava .rank-up-sparks { animation: none; opacity: .35; } }
 .rank-reward-coins { display: flex; align-items: center; justify-content: center; gap: 10px; color: #244f76; font: 700 22px Rubik, Arial, sans-serif; }
 .rank-reward-retroactive .rank-up-new { opacity: 1; animation: rank-up-breathe 2s ease-in-out infinite; }
 .rank-up-crystal .rank-up-aura {

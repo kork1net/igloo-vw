@@ -1,4 +1,6 @@
 import rankSettings from '../../../shared/rank-settings.json';
+import { rankSymbolSheets } from '../../../shared/rank-symbol';
+import { createRankBadge, setRankBadge } from '../ui/RankBadge';
 import { createCharacterAgeLabel } from '../ui/CharacterAge';
 import { openSettings } from '../ui/Settings';
 import { addSuperCoinEffect } from '../ui/SuperCoinEffect';
@@ -245,7 +247,8 @@ export class BaseRoom extends Scene {
     }
 
     showClickMarker(x, y) {
-        const marker = this.add.graphics({ x: Math.round(x), y: Math.round(y) });
+        const marker = this.add.graphics({ x: Math.round(x), y: Math.round(y) })
+            .setDepth(1100).setData('worldClickMarker', true);
         const animation = { progress: 0 };
         const draw = () => {
             const radius = 8 + Math.floor(animation.progress * 5) * 2;
@@ -348,8 +351,8 @@ export class BaseRoom extends Scene {
         this.load.image('catching-snow-basket', 'assets/ui/catching-snow-basket.png');
         this.load.image('coin-symbol', 'assets/ui/coin-symbol.png');
         this.load.image('levelup-symbol', 'assets/ui/levelup-symbol.png');
-        this.load.spritesheet('levels-symbols', 'assets/ui/levels-symbols.png', {
-            frameWidth: 50, frameHeight: 50
+        for (const sheet of rankSymbolSheets) this.load.spritesheet(sheet.texture, sheet.path, {
+            frameWidth: sheet.frameWidth, frameHeight: sheet.frameHeight
         });
         this.load.svg('window-frame', 'assets/ui/window-frame.svg');
         this.load.svg('chat-bar-frame', 'assets/ui/chat-bar-frame.svg');
@@ -665,8 +668,11 @@ export class BaseRoom extends Scene {
         });
         this.addButtonHover(close);
 
-        const levelBadge = add(this.add.image(centerX, centerY + 184, 'levels-symbols', 0)
-            .setDisplaySize(80, 80));
+        const levelBadge = add(createRankBadge(this, centerX, centerY + 184,
+            Math.max(1, Math.min(rankSettings.maxLevel, remotePlayer.level || 1)), 80));
+        levelBadge.setInteractive({ pixelPerfect: true, alphaTolerance: 1 });
+        levelBadge.on('pointerdown', (pointer, x, y, event) => event.stopPropagation());
+        this.addButtonTooltip(levelBadge, () => `דרגה ${levelBadge.getData('rankLevel')}`);
         addLevelBadgePulse(this, levelBadge);
         const trade = add(this.add.image(centerX + 150, centerY + 179, 'trade-symbol')
             .setInteractive({ useHandCursor: true, pixelPerfect: true, alphaTolerance: 1 }));
@@ -716,7 +722,7 @@ export class BaseRoom extends Scene {
         adminBadge.setVisible(remotePlayer.adminBadge?.visible === true);
         moderatorBadge.setVisible(remotePlayer.isModerator && !remotePlayer.isAdmin);
         const level = Math.max(1, Math.min(rankSettings.maxLevel, remotePlayer.level || 1));
-        levelBadge.setFrame(level - 1);
+        setRankBadge(levelBadge, level);
         clothing.setGender(remotePlayer.gender);
         clothing.setEquipment(remotePlayer.equipped);
     }
@@ -891,8 +897,7 @@ export class BaseRoom extends Scene {
         if (exclusiveCatalog) addSuperCoinEffect(this, panel, currencyIcon);
         const level = Math.max(1, Math.min(rankSettings.maxLevel, inventory.level || 1));
         if (!this.catalogOpen) addRankingEffect(this, panel, previewX, centerY, level);
-        const levelBadge = add(this.add.image(previewX - 84, centerY + 224, 'levels-symbols', level - 1)
-            .setDisplaySize(96, 96));
+        const levelBadge = add(createRankBadge(this, previewX - 84, centerY + 224, level, 96));
         addLevelBadgePulse(this, levelBadge);
         const rankingText = text(previewX + 70, centerY + 210, (inventory.rankingPoints || 0).toLocaleString(), 32)
             .setStyle(metricStyle);
@@ -1008,27 +1013,25 @@ export class BaseRoom extends Scene {
     }
 
     addButtonTooltip(button, text) {
-        const label = this.add.text(0, 0, text, {
+        const value = () => typeof text === 'function' ? text() : text;
+        const label = this.add.text(0, 0, value(), {
             fontFamily: 'Rubik, Arial, sans-serif', fontSize: '13px', resolution: 2,
-            color: '#173f60', fontStyle: 'bold', padding: { x: 9, y: 5 }
+            color: '#173f60', fontStyle: 'bold', padding: { x: 9, y: 5 },
+            stroke: '#edf8ff', strokeThickness: 2
         });
-        const background = this.add.graphics();
-        background.fillStyle(0x17324d, 0.2);
-        background.fillRoundedRect(0, 2, label.width, label.height, 4);
-        background.fillStyle(0xeaf7ff, 0.98);
-        background.fillRoundedRect(0, 0, label.width, label.height, 4);
-        background.lineStyle(1, 0x6e9dbd, 1);
-        background.strokeRoundedRect(0, 0, label.width, label.height, 4);
-        const tooltip = this.add.container(0, 0, [background, label])
-            .setDepth(1000).setScrollFactor(0).setVisible(false);
-        const move = pointer => tooltip.setPosition(
+        const tooltip = this.add.container(0, 0, [label])
+            .setDepth(1000).setScrollFactor(0).setVisible(false).setData('buttonTooltip', true);
+        const move = pointer => {
+            const next = value();
+            if (label.text !== next) label.setText(next);
+            tooltip.setPosition(
             Math.max(4, Math.min(pointer.x + 14, this.scale.width - label.width - 4)),
             Math.max(4, Math.min(pointer.y + 16, this.scale.height - label.height - 6)));
+        };
         const hide = () => tooltip.setVisible(false);
         button.on('pointerover', pointer => { move(pointer); tooltip.setVisible(true); });
         button.on('pointermove', move);
         button.on('pointerout', hide);
-        button.on('pointerdown', hide);
         const cleanup = () => {
             this.events.off('shutdown', cleanup);
             tooltip.destroy();
