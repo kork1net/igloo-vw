@@ -13,7 +13,7 @@ try {
         originals[file] = fs.readFileSync(path.join(__dirname, '../shared', file), 'utf8');
         fs.writeFileSync(path.join(directory, file), originals[file]);
     }
-    const stale = JSON.parse(originals['resident-quests.json']);
+    const stale = JSON.parse(originals['resident-quests.json']).filter(value=>value.release!=='high-rank-quests');
     const display = stale.find(value => value.id === 'rani-display');
     display.level = 4;
     display.introduction = 'Preserved resident dialogue';
@@ -46,6 +46,7 @@ try {
     assert.ok(currentStar.steps.every(step=>step.rule==='find'));
     assert.notEqual(currentStar.steps.at(-1).story,'Old 4100 score requirement');
     assert.ok(chains.some(value => value.id === 'square-winter'), 'New shipped quests survive an older persistent copy');
+    assert.equal(chains.filter(value=>value.release==='high-rank-quests').length,5,'High-rank chains ship through an old persistent quest file');
     assert.equal(views({ rankingPoints: 259 }, {})['rani-display'], undefined);
     assert.equal(views({ rankingPoints: 260 }, {})['rani-display'].residentId, 'rani');
     assert.equal(views({ rankingPoints: 260 }, {})['rani-display'].completed, false);

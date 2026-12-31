@@ -28,7 +28,7 @@ export function addHoverOutline(scene, sprite, { color = '#ffffff', thickness = 
             (radius + sprite.originY * height) / (height + radius * 2))
         .setScale(sprite.scaleX, sprite.scaleY)
         .setFlipX(sprite.flipX).setFlipY(sprite.flipY)
-        .setDepth(sprite.depth).setAlpha(persistent ? 1 : 0);
+        .setDepth(sprite.depth).setAlpha(persistent ? 1 : 0).setData('hoverOnlyOutline', !persistent);
     if (sprite.parentContainer) {
         sprite.parentContainer.addAt(outline, sprite.parentContainer.getIndex(sprite));
     }

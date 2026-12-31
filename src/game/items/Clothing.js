@@ -1,9 +1,14 @@
 import catalog from './catalog.generated.json';
 import { createPlayerBlink } from '../objects/PlayerBlink';
-import { getHandheldTexture, hasRaisedDiagonalGrip } from './ExpandedHandSheet';
+import { getSeatedClothingTexture, getSeatedArmTexture, getSeatedKneeTexture, getSeatedLegTexture } from './SeatedClothing';
+import { getHandheldTexture, hasRaisedDiagonalGrip, usesCafeHandGrip } from './ExpandedHandSheet';
 import { createHandheldGlow } from './HandheldGlow';
+import { createCoffeeSteam, hasCoffeeSteam } from './CoffeeSteam';
+import { createPlayerDance } from '../objects/PlayerDance';
+import { jumpPose } from '../objects/PlayerJump';
 import { createDarkEyeGlow } from './DarkEyeGlow';
 import { createCrystalSweaterGlow, hasCrystalEffect } from './CrystalSweaterGlow';
+import { balloonRainbowColors } from './NewYearBalloon';
 
 export const clothingItems = catalog.items;
 export const clothingSlots = catalog.slots;
@@ -49,7 +54,10 @@ export function loadClothing(scene) {
     }
 }
 
-export function getClothingTexture(scene, item, bodyTexture = 'player') {
+export function getClothingTexture(scene, item, bodyTexture = 'player', hasShoes = false) {
+    if (bodyTexture === 'player-sit') {
+        return getSeatedClothingTexture(scene, getClothingTexture(scene, item, 'player'), item, hasShoes);
+    }
     let texture = item.handheld ? getHandheldTexture(scene, item, bodyTexture)
         : item.walkTextures?.[bodyTexture]?.texture || item.texture;
     if (item.palette) {
@@ -62,11 +70,12 @@ export function getClothingTexture(scene, item, bodyTexture = 'player') {
             context.drawImage(source, 0, 0);
             const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
             const colors = new Map(Object.entries(item.palette).map(([from, to]) => [parseInt(from.slice(1), 16), parseInt(to.slice(1), 16)]));
+            const balloonRainbow = balloonRainbowColors(item, pixels, item.frameWidth, item.frameHeight);
             for (let i = 0; i < pixels.data.length; i += 4) {
                 if (!pixels.data[i + 3]) continue;
                 const original = (pixels.data[i] << 16) | (pixels.data[i + 1] << 8) | pixels.data[i + 2];
                 const pixel = i / 4;
-                const color = hanukiaRainbowColor(item, original,
+                const color = balloonRainbow?.(original, pixel % canvas.width, Math.floor(pixel / canvas.width)) ?? hanukiaRainbowColor(item, original,
                     (pixel % canvas.width) % item.frameWidth,
                     Math.floor(pixel / canvas.width) % item.frameHeight,
                     Math.floor((pixel % canvas.width) / item.frameWidth)) ?? colors.get(original);
@@ -222,6 +231,10 @@ export class ClothingLayers {
             if (sprite.texture.key !== texture) sprite.setTexture(texture, 0);
             applyClothingColor(this.scene, sprite, item);
             sprite.setVisible(true);
+            if (slot === 'hands' && hasCoffeeSteam(item) && !sprite.coffeeSteam) {
+                sprite.coffeeSteam = createCoffeeSteam(this.scene, this.container, sprite,
+                    () => getClothingItem(this.equipped.hands));
+            }
             if (hasCrystalEffect(item) && !sprite.crystalGlow) {
                 sprite.crystalGlow = createCrystalSweaterGlow(this.scene, this.container, sprite,
                     () => getClothingItem(this.equipped[slot]));
@@ -241,6 +254,11 @@ export class ClothingLayers {
                 }
             }
         }
+        this.restoreLayerOrder();
+        this.seatedLayerOrder = null;
+    }
+
+    restoreLayerOrder() {
         // Restore layer order even when items were equipped in a different order.
         const layerOrder = slot => {
             const item = getClothingItem(this.equipped[slot]);
@@ -261,32 +279,121 @@ export class ClothingLayers {
         if (this.hanukiaFlames) this.container.bringToTop(this.hanukiaFlames);
     }
 
+    setDancing(active, startedAt = Date.now()) {
+        this.dancing = active === true;
+        this.danceStartedAt = Number.isFinite(startedAt) ? startedAt : Date.now();
+        if (!this.dancing && this.dance) {
+            this.dance.restore(); this.dance.update();
+        }
+    }
+
     update(direction = 0, facingLeft = false, offsetX = 0, bodyTexture = 'player') {
+        if (this.dancing || Number.isFinite(this.jumpStartedAt)) {
+            this.dance ||= createPlayerDance(this);
+            this.dance.restore();
+            direction = 0; facingLeft = false; offsetX = 0; bodyTexture = 'player';
+            this.body.setTexture('player', 0).setFlipX(false).setPosition(this.x, this.y);
+        }
+        this.jumpHeight = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+            ? 0 : jumpPose(this.jumpStartedAt).height;
+        const seated = bodyTexture === 'player-sit';
+        const hasShoes = Boolean(getClothingItem(this.equipped.shoes));
+        const layerMode = seated ? [0, 2, 3].includes(direction) ? 'front' : 'seated' : 'standing';
+        if (this.seatedLayerOrder !== layerMode) {
+            this.restoreLayerOrder();
+            const shoes = this.sprites.get('shoes');
+            if (seated && shoes?.visible) {
+                const top = this.sprites.get('jacket')?.visible ? this.sprites.get('jacket')
+                    : this.sprites.get('shirt')?.visible ? this.sprites.get('shirt') : this.sprites.get('pants');
+                if (top) this.container.moveAbove(shoes, top);
+            }
+            this.seatedLayerOrder = layerMode;
+        }
         if (this.eyelashes) {
             this.eyelashes.setFrame(direction).setFlipX(facingLeft);
             this.eyelashes.x = this.x + offsetX * this.scale;
+            this.eyelashes.y = this.y + (bodyTexture === 'player-sit' ? 6 * this.scale : 0);
         }
         for (const [slot, sprite] of this.sprites) {
             const item = getClothingItem(this.equipped[slot]);
             if (!item) continue;
-            const texture = getClothingTexture(this.scene, item, bodyTexture);
+            const texture = getClothingTexture(this.scene, item, bodyTexture, hasShoes);
             if (sprite.texture.key !== texture) sprite.setTexture(texture, direction);
             else sprite.setFrame(direction);
             sprite.setFlipX(facingLeft);
             sprite.x = this.x + offsetX * this.scale;
             sprite.y = this.y;
             const raisedDiagonal = hasRaisedDiagonalGrip(item) && [2, 3].includes(direction);
-            if (item.handheld && direction === 2 && !raisedDiagonal) {
+            const cafeGrip = usesCafeHandGrip(item);
+            if (item.handheld && !cafeGrip && direction === 2 && !raisedDiagonal) {
                 sprite.x += 3 * this.scale;
-            } else if (item.handheld && [3, 4, 5].includes(direction) && !raisedDiagonal) {
+            } else if (item.handheld && !cafeGrip && [3, 4, 5].includes(direction) && !raisedDiagonal) {
                 sprite.x += ([2, 5].includes(direction) ? 6 : -6) * this.scale;
                 sprite.y += ([2, 3].includes(direction) ? 6 : -6) * this.scale;
             }
             sprite.setScale(this.scale);
-            if (item.handheld && this.body) {
+            if (seated && direction === 6 && slot === 'shoes') {
+                sprite.x += (facingLeft ? -2 : 2) * this.scale;
+            }
+            if (item.handheld && !cafeGrip && this.body) {
                 if ([1, 4, 5].includes(direction)) this.container.moveBelow(sprite, this.body);
                 else this.container.bringToTop(sprite);
             }
         }
+        const foregroundKnees = seated && [0, 2, 3].includes(direction) && this.body;
+        if (foregroundKnees && !this.seatedKnees) {
+            this.seatedKnees = this.scene.add.sprite(this.body.x, this.body.y, getSeatedKneeTexture(this.scene), 0);
+            this.container.add(this.seatedKnees);
+        }
+        this.seatedKnees?.setVisible(Boolean(foregroundKnees));
+        this.seatedLegPants?.setVisible(false);
+        if (foregroundKnees) {
+            this.seatedKnees.setFrame(direction).setPosition(this.body.x, this.body.y)
+                .setOrigin(this.body.originX, this.body.originY)
+                .setScale(this.body.scaleX, this.body.scaleY).setFlipX(this.body.flipX)
+                .setTint(this.body.tintTopLeft).setAlpha(this.body.alpha);
+            const top = this.sprites.get('jacket')?.visible ? this.sprites.get('jacket')
+                : this.sprites.get('shirt')?.visible ? this.sprites.get('shirt') : this.body;
+            this.container.moveAbove(this.seatedKnees, top);
+            const pants = this.sprites.get('pants');
+            let legTop = this.seatedKnees;
+            if (pants?.visible) {
+                const texture = getSeatedLegTexture(this.scene, pants.texture.key);
+                if (!this.seatedLegPants) {
+                    this.seatedLegPants = this.scene.add.sprite(pants.x, pants.y, texture, direction);
+                    this.container.add(this.seatedLegPants);
+                }
+                this.seatedLegPants.setTexture(texture, direction).setVisible(true)
+                    .setPosition(pants.x, pants.y).setOrigin(pants.originX, pants.originY)
+                    .setScale(pants.scaleX, pants.scaleY).setFlipX(pants.flipX).setAlpha(pants.alpha);
+                applyClothingColor(this.scene, this.seatedLegPants, getClothingItem(this.equipped.pants));
+                this.container.moveAbove(this.seatedLegPants, this.seatedKnees);
+                legTop = this.seatedLegPants;
+            }
+            const shoes = this.sprites.get('shoes');
+            if (shoes?.visible) this.container.moveAbove(shoes, legTop);
+        }
+        // Repaint just the near arm above the folded thigh. The sleeve and
+        // gloves keep their normal position above it; the body stays intact.
+        const foregroundArm = seated && direction === 6 && this.body;
+        if (foregroundArm && !this.seatedArm) {
+            this.seatedArm = this.scene.add.sprite(this.body.x, this.body.y, getSeatedArmTexture(this.scene), 6);
+            this.container.add(this.seatedArm);
+        }
+        this.seatedArm?.setVisible(Boolean(foregroundArm));
+        if (foregroundArm) {
+            this.seatedArm.setPosition(this.body.x, this.body.y)
+                .setOrigin(this.body.originX, this.body.originY)
+                .setScale(this.body.scaleX, this.body.scaleY).setFlipX(this.body.flipX)
+                .setTint(this.body.tintTopLeft).setAlpha(this.body.alpha);
+            const anchor = this.sprites.get('pants') || this.body;
+            const armIndex = this.container.getIndex(this.seatedArm);
+            const anchorIndex = this.container.getIndex(anchor);
+            // moveAbove only moves an object upward; a newly appended arm is
+            // already above the shirt. Place it immediately after its anchor
+            // so the sleeve and gloves cover it on the very first sit too.
+            this.container.moveTo(this.seatedArm, anchorIndex + (armIndex > anchorIndex ? 1 : 0));
+        }
+        this.dance?.update();
     }
 }

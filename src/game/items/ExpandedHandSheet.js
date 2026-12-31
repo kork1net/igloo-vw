@@ -18,6 +18,8 @@ const diagonalGrips = {
 };
 const diagonalGrip = item => diagonalGrips[item?.sourceItem || item?.id];
 export const hasRaisedDiagonalGrip = item => Boolean(diagonalGrip(item));
+const cafeHandItems = new Set(['hands/strawberry-shake', 'hands/croissant']);
+export const usesCafeHandGrip = item => cafeHandItems.has(item?.sourceItem || item?.id);
 
 function handPosition(pixels, width, frame, pose, bottom = 58) {
     const [left, right] = pose.side === 'left' ? [10, 21] : pose.side === 'right' ? [42, 54] : [20, 32];
@@ -77,11 +79,53 @@ export function createExpandedHandSheet(source, body, frames, frontBody, frontFr
     return canvas;
 }
 
+// These compact cafe props follow the authored coffee cup's visible hand in
+// every direction. Copy only the new prop's front art; never resize it or copy
+// any cup pixels. The empty rear cup frame deliberately hides the prop too.
+export function createCafeHandSheet(source, reference, frames) {
+    const frameWidth = layout.cellWidth + layout.paddingLeft * 2;
+    const frameHeight = layout.cellHeight + layout.paddingTop;
+    const canvas = document.createElement('canvas');
+    canvas.width = frameWidth * layout.directions; canvas.height = frameHeight;
+    const context = canvas.getContext('2d'); context.imageSmoothingEnabled = false;
+    const sample = document.createElement('canvas'); sample.width = reference.width; sample.height = reference.height;
+    const sampleContext = sample.getContext('2d', { willReadFrequently: true });
+    sampleContext.drawImage(reference, 0, 0);
+    const pixels = sampleContext.getImageData(0, 0, sample.width, sample.height).data;
+    const bounds = frames.map(frame => {
+        let left = frame.cutWidth, right = -1, top = frame.cutHeight;
+        for (let y = 0; y < frame.cutHeight; y++) for (let x = 0; x < frame.cutWidth; x++) {
+            if (pixels[((frame.cutY + y) * sample.width + frame.cutX + x) * 4 + 3] <= 128) continue;
+            left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y);
+        }
+        return right < 0 ? null : { centerX: (left + right) / 2, top };
+    });
+    bounds.forEach((target, direction) => {
+        if (!target || !bounds[0]) return;
+        // The legacy cup's down-left frame uses the far hand. The new cafe
+        // props belong on the wide, near arm on the right side of that pose.
+        const nearHandOffset = direction === 2 ? 32 : 0;
+        const dx = Math.round(target.centerX - bounds[0].centerX) + nearHandOffset;
+        const dy = target.top - bounds[0].top;
+        context.save();
+        context.beginPath(); context.rect(direction * frameWidth, 0, frameWidth, frameHeight); context.clip();
+        context.drawImage(source, 0, 0, layout.cellWidth + layout.paddingLeft, frameHeight,
+            direction * frameWidth + dx, dy, layout.cellWidth + layout.paddingLeft, frameHeight);
+        context.restore();
+    });
+    return canvas;
+}
+
 export function getHandheldTexture(scene, item, bodyTexture = 'player') {
     const poseKey = ['player-walk-1', 'player-walk-2'].includes(bodyTexture) ? bodyTexture : 'player';
-    const key = `${item.texture}:held:${poseKey}:${JSON.stringify(item.handheld)}`;
+    const cafeGrip = usesCafeHandGrip(item);
+    const key = `${item.texture}:held:${poseKey}:${JSON.stringify(item.handheld)}${cafeGrip ? ':cafe-hand-v2' : ''}`;
     if (scene.textures.exists(key)) return key;
-    const canvas = createExpandedHandSheet(scene.textures.get(item.texture).getSourceImage(),
+    const source = scene.textures.get(item.texture).getSourceImage();
+    const canvas = cafeGrip ? createCafeHandSheet(source,
+        scene.textures.get('clothing:hands/coffee-cup').getSourceImage(),
+        poses.map((pose, direction) => scene.textures.getFrame('clothing:hands/coffee-cup', direction)))
+        : createExpandedHandSheet(source,
         scene.textures.get(poseKey).getSourceImage(),
         poses.map((pose, direction) => scene.textures.getFrame(poseKey, direction)),
         scene.textures.get('player').getSourceImage(), scene.textures.getFrame('player', 0), diagonalGrip(item));

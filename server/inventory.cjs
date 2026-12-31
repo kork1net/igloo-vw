@@ -12,6 +12,7 @@ const { magicRewards } = require('./magic-game.cjs');
 const { escapeRewards } = require('./ice-escape-game.cjs');
 const { rankForPoints } = require('./ranks.cjs');
 const rankRewards = require('../shared/rank-rewards.json');
+const rankSuperCoinRewards = require('../shared/rank-supercoin-rewards.json');
 const rooms = require('../shared/rooms.json');
 const { canEnterRoom } = require('../shared/room-access.js');
 const { canAutoCompleteQuest } = require('../shared/quest-permissions.js');
@@ -19,6 +20,8 @@ const { chain, questView, activeQuestStep } = require('./quests.cjs');
 const residentQuests = require('./resident-quests.cjs');
 const cupSearch = require('../shared/cup-search.json');
 const findSpots = require('../shared/quest-find-spots.json');
+const newYearGift = require('../shared/new-year-gift.json');
+const { isBalloonCatalogActive, balloonCatalogEndsAt } = require('../shared/shop-access.js');
 const { randomInt } = require('node:crypto');
 
 class InventoryError extends Error {}
@@ -61,6 +64,8 @@ class Inventories {
         // Keep receipts without pending notices so retrying an old gift cannot restore wiped balances.
         profile.adminGrants = (previous.adminGrants || []).map(gift => ({ ...gift, acknowledged: true }));
         profile.couponReceipts = previous.couponReceipts || {};
+        profile.seasonalGifts = Object.fromEntries(Object.entries(previous.seasonalGifts || {})
+            .map(([id, gift]) => [id, { ...gift, acknowledged: true }]));
         profile.adminResetHistory = [...history, { id: request.id, adminId: admin.id, at: Date.now() }];
         this.persist(user, profile);
         return { reset: true, inventory: this.snapshot(user, catalog) };
@@ -128,6 +133,29 @@ class Inventories {
         return { version: 2, items: Object.keys(quantities), quantities };
     }
 
+    grantNewYearGift(user, catalog, now = Date.now()) {
+        if (!Number.isFinite(now) || now >= Date.parse(newYearGift.endsAt)
+            || !catalog.items.some(item => item.id === newYearGift.itemId)) return;
+        const profile = this.load(user);
+        if (profile.seasonalGifts?.[newYearGift.id]) return;
+        const pending = !user.isAdmin && (this.quantities(profile)[newYearGift.itemId] || 0) >= maxItemQuantity;
+        const itemChange = pending
+            ? { pendingQuestItems: [...new Set([...(profile.pendingQuestItems || []), newYearGift.itemId])] }
+            : user.isAdmin ? {} : this.addItem(profile, newYearGift.itemId);
+        this.persist(user, { ...profile, ...itemChange,
+            seasonalGifts: { ...profile.seasonalGifts, [newYearGift.id]: {
+                id: newYearGift.id, itemId: newYearGift.itemId, awardedAt: now, acknowledged: false
+            } }, revision: (profile.revision || 0) + 1 });
+    }
+
+    acknowledgeSeasonalGift(user, id) {
+        if (id !== newYearGift.id) throw new InventoryError('מתנת אירוע לא תקינה.');
+        const profile = this.load(user), gift = profile.seasonalGifts?.[id];
+        if (!gift || gift.acknowledged) return;
+        this.persist(user, { ...profile, seasonalGifts: { ...profile.seasonalGifts,
+            [id]: { ...gift, acknowledged: true } }, revision: (profile.revision || 0) + 1 });
+    }
+
     snapshot(user, catalog) {
         let profile = this.load(user);
         const level = rankForPoints(profile.rankingPoints || 0, user.isAdmin).level;
@@ -135,11 +163,15 @@ class Inventories {
         const earned = Object.entries(rankRewards).filter(([rank]) => Number(rank) > awarded && Number(rank) <= level);
         if (earned.length) {
             const coins = earned.reduce((sum, [, amount]) => sum + amount, 0);
+            const specialCoins = earned.reduce((sum, [rank]) => sum + (rankSuperCoinRewards[rank] || 0), 0);
             const currency = profile.currency + coins;
+            const superCoins = (profile.superCoins || 0) + specialCoins;
             if (!Number.isSafeInteger(currency)) throw new InventoryError('יתרת המטבעות חורגת מהמותר.');
+            if (!Number.isSafeInteger(superCoins)) throw new InventoryError('יתרת הסופר קוינס חורגת מהמותר.');
             const notice = { id: `rank-${awarded}-${level}`, from: awarded, to: level, coins,
+                ...(specialCoins ? { superCoins: specialCoins } : {}),
                 retroactive: profile.rankRewardsThrough === undefined };
-            profile = { ...profile, currency, rankRewardsThrough: level,
+            profile = { ...profile, currency, superCoins, rankRewardsThrough: level,
                 rankRewardNotices: [...(profile.rankRewardNotices || []), notice], revision: (profile.revision || 0) + 1 };
             this.persist(user, profile);
         } else if (profile.rankRewardsThrough === undefined) {
@@ -189,6 +221,8 @@ class Inventories {
             unlimitedItems: user.isAdmin === true, maxItemQuantity, equipped, currency: profile.currency, superCoins, revision: profile.revision || 0,
             rankingPoints, ...rankForPoints(rankingPoints, user.isAdmin), snowBest: profile.snowBest || 0,
             rankRewardNotices: profile.rankRewardNotices || [],
+            seasonalGifts: Object.values(profile.seasonalGifts || {}).filter(gift => !gift.acknowledged)
+                .map(gift => ({ ...gift, pending: (profile.pendingQuestItems || []).includes(gift.itemId) })),
             adminGifts: (profile.adminGrants || []).filter(gift => !gift.acknowledged),
             secrets: { cafePictureCup: Boolean(profile.secrets?.['cafe-picture-cup']) },
             quests: Object.fromEntries(Object.entries({ [chain.id]: questView(profile, user, catalog, equipped),
@@ -241,7 +275,7 @@ class Inventories {
         }
         const inventory = this.snapshot(user, catalog);
         if (user.isAdmin) throw new InventoryError('למנהלים כבר יש כמות אינסופית מכל הפריטים.');
-        const currency = catalogId === 'exclusive' ? 'superCoins' : 'currency';
+        const currency = offer.currency || 'currency';
         if (inventory[currency] < offer.price) {
             const error = new InventoryError('אין לך מספיק מטבעות.');
             if (currency === 'superCoins') error.message = 'אין לכם מספיק סופר קוינס.';
@@ -390,6 +424,11 @@ class Inventories {
         return activeQuestStep(this.load(user))?.id || null;
     }
 
+    rollQuestDrop(chanceBps) {
+        return Number.isSafeInteger(chanceBps) && chanceBps > 0 && chanceBps <= 10000
+            && randomInt(10000) < chanceBps;
+    }
+
     rewardSnow(user, round) {
         if (round.elapsed < snowConfig.duration && !round.finishedEarly) throw new InventoryError('הסיבוב עדיין לא הסתיים.');
         const profile = this.load(user);
@@ -403,11 +442,42 @@ class Inventories {
                 ...progress.snowScores, [step.id]: Math.max(progress.snowScores?.[step.id] || 0, round.score)
             } } };
         }
+        let itemChange = {};
+        let questItem = null;
+        if (round.elapsed >= snowConfig.duration && !round.finishedEarly) {
+            const drop = Object.values(residentQuests.views(profile, user)).find(view => {
+                const current = view.steps[view.claimedSteps];
+                return view.started && !view.completed && current?.rule === 'snowDrop' && !current.ready
+                    && round.questStages?.[view.id] === current.id;
+            });
+            if (drop) {
+                const current = drop.steps[drop.claimedSteps];
+                // Store the decision on the server round before persistence, so
+                // retries after a disk error never grant another random draw.
+                round.questDropRolls ||= {};
+                const key = `${drop.id}:${current.id}:${current.progressVersion || 0}`;
+                const saved = quests[drop.id];
+                const previousAttempts = saved.dropAttempts?.[key];
+                const attempts = (Number.isSafeInteger(previousAttempts) && previousAttempts >= 0 ? previousAttempts : 0) + 1;
+                quests = { ...quests, [drop.id]: { ...saved, dropAttempts: { ...saved.dropAttempts, [key]: attempts } } };
+                const guaranteed = Number.isSafeInteger(current.dropGuaranteedAfter)
+                    && current.dropGuaranteedAfter > 0 && attempts >= current.dropGuaranteedAfter;
+                if (!Object.hasOwn(round.questDropRolls, key)) round.questDropRolls[key] = guaranteed || this.rollQuestDrop(current.dropChanceBps);
+                if (round.questDropRolls[key]) {
+                    const pending = !user.isAdmin && (this.quantities(profile)[current.dropItemId] || 0) >= maxItemQuantity;
+                    if (pending) itemChange = { pendingQuestItems: [...new Set([...(profile.pendingQuestItems || []), current.dropItemId])] };
+                    else if (!user.isAdmin) itemChange = this.addItem(profile, current.dropItemId);
+                    quests = residentQuests.advance({ ...profile, quests }, 'snowDrop', 1, round.questStages);
+                    questItem = { itemId: current.dropItemId, pending };
+                }
+            }
+        }
         const rankingPoints = (profile.rankingPoints || 0) + earned.rankingPoints;
         const result = { id: round.id, score: round.score, ...earned,
+            ...(questItem ? { questItem } : {}),
             totalRankingPoints: rankingPoints, ...rankForPoints(rankingPoints, user.isAdmin),
             best: Math.max(profile.snowBest || 0, round.score) };
-        this.persist(user, { ...profile, currency: profile.currency + earned.coins,
+        this.persist(user, { ...profile, ...itemChange, currency: profile.currency + earned.coins,
             rankingPoints, snowBest: result.best, lastSnowRound: result,
             quests: residentQuests.advance({ ...profile, quests: residentQuests.advance({ ...profile, quests }, 'snowTotal', round.score, round.questStages) },
                 'snowScore', round.score, round.questStages, true),
@@ -682,17 +752,23 @@ class Inventories {
     }
 
     shopCatalog(catalog, catalogId = 'main') {
-        if (!['main', 'hair', 'colors', 'exclusive', 'wizard'].includes(catalogId)) throw new InventoryError('קטלוג לא תקין.');
+        if (!['main', 'hair', 'colors', 'exclusive', 'wizard', 'cafe', 'balloons'].includes(catalogId)) throw new InventoryError('קטלוג לא תקין.');
+        if (catalogId === 'balloons') {
+            if (!isBalloonCatalogActive()) return [];
+            const stock = JSON.parse(fs.readFileSync(path.join(__dirname, 'balloons-catalog.json'), 'utf8'));
+            return stock.filter(id => catalog.items.some(item => item.id === id))
+                .map(id => ({ id, price: 1, currency: 'superCoins', limitedUntil: balloonCatalogEndsAt }));
+        }
         // Read the explicit allowlist again so newly approved items do not wait
         // for a server restart. Unlisted assets still never go on sale.
         const filename = catalogId === 'main' ? shopCatalogFile
-            : path.join(__dirname, catalogId === 'wizard' ? 'wizard-catalog.json' : catalogId === 'exclusive' ? 'exclusive-catalog.json' : catalogId === 'hair' ? 'hair-catalog.json' : 'color-catalog.json');
+            : path.join(__dirname, catalogId === 'cafe' ? 'cafe-catalog.json' : catalogId === 'wizard' ? 'wizard-catalog.json' : catalogId === 'exclusive' ? 'exclusive-catalog.json' : catalogId === 'hair' ? 'hair-catalog.json' : 'color-catalog.json');
         const price = catalogId === 'hair' ? economy.hairPrice
             : catalogId === 'colors' ? economy.colorPrice : catalogId === 'exclusive' ? economy.exclusivePrice : economy.itemPrice;
         const shopItems = JSON.parse(fs.readFileSync(filename, 'utf8'));
         return catalog.items.filter(item => shopItems.includes(item.id))
             .map(item => ({ id: item.id, price: catalogId === 'exclusive' ? price : economy.itemPrices?.[item.id]
-                ?? (catalogId === 'wizard' ? economy.wizardPrices[item.slot] ?? price : price),
+                ?? (catalogId === 'cafe' ? economy.cafePrice : catalogId === 'wizard' ? economy.wizardPrices[item.slot] ?? price : price),
                 ...(catalogId === 'exclusive' ? { currency: 'superCoins' } : {}) }));
     }
 

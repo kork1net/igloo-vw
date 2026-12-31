@@ -43,6 +43,15 @@ export class Cafe extends BaseRoom {
         this.cafeDecor = createCafeDecor(this);
         this.colliders = getShopInteriorColliders(width, height);
         this.createPlayer(width / 2, height - 190, 'Player1');
+        const menu = this.cafeDecor.menu;
+        menu.setInteractive({ pixelPerfect: true, alphaTolerance: 128, useHandCursor: true });
+        this.cafeMenuOutline = addHoverOutline(this, menu);
+        this.addButtonHover(menu, [menu, this.cafeMenuOutline]);
+        menu.on('pointerdown', (pointer, localX, localY, event) => {
+            event.stopPropagation();
+            this.sound.play('wood-tap-ui');
+            this.openShopCatalog('cafe');
+        });
         this.coffeeGameEntry = createCoffeeGameEntry(this, this.cafeDecor.gamePosition);
         this.residents = new Map(residents.filter(resident => resident.room === 'Cafe')
             .map(definition => [definition.id, new Resident(this, definition)]));

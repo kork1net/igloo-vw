@@ -11,6 +11,10 @@ const ranks = require('../shared/ranks.json');
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'igloo-quest-expansion-'));
 const catalog = buildCatalog(), store = new Inventories(directory);
 const additions = chains.filter(chain => chain.release === 'island-quests');
+const highRankAdditions = chains.filter(chain => chain.release === 'high-rank-quests');
+assert.equal(highRankAdditions.length,5);
+assert.deepEqual([7,8,9].map(level=>highRankAdditions.filter(chain=>chain.level===level).length),[1,2,2]);
+assert.ok(!chains.some(chain=>chain.id==='mia-before-opening'));
 assert.equal(additions.length, 22);
 assert.ok(!chains.some(chain=>chain.id==='mia-double-shift'));
 assert.ok(!chains.some(chain=>chain.id==='mia-last-table'));
@@ -22,7 +26,7 @@ assert.equal(additions.filter(chain => chain.steps.some(step => step.rule === 'f
 const user = id => ({ id, username: id });
 let roundId = 0;
 function reward(player, step, amount, captured = store.questStages(player)) {
-    const round = { id: `expansion-${++roundId}`, finished: true, finishedEarly: true, elapsed: 45000,
+    const round = { id: `expansion-${++roundId}`, finished: true, finishedEarly: step.rule!=='snowDrop', elapsed: 45000,
         score: amount, catches: 1, orders: amount, rewardUnits: 0, solved: amount,
         gemsCollected: amount, questStages: captured };
     if (step.rule.startsWith('snow')) store.rewardSnow(player, round);
@@ -32,7 +36,22 @@ function reward(player, step, amount, captured = store.questStages(player)) {
     return round;
 }
 try {
-    for (const chain of additions) {
+    const revised = chains.find(chain=>chain.id==='limit-light-without-haste');
+    assert.deepEqual(revised.steps.map(step=>step.rule),['talk','find','find','talk','talk']);
+    const migrated=user('light-legacy');
+    const oldProfile=store.load(migrated);
+    store.persist(migrated,{...oldProfile,rankingPoints:8100,quests:{...oldProfile.quests,[revised.id]:{
+        started:true,claimedIds:[revised.steps[0].id],progress:{[revised.steps[1].id]:150,[revised.steps[2].id]:5500}
+    }}});
+    const oldView=store.snapshot(migrated,catalog).quests[revised.id];
+    assert.equal(oldView.steps[1].ready,false,'Old collected pages cannot complete the replacement glass search');
+    assert.equal(oldView.steps[2].progressText,'0 / 1','Old magic score cannot count as finding the clasp');
+    const completed=user('light-completed');
+    store.persist(completed,{...store.load(completed),rankingPoints:8100,quests:{[revised.id]:{
+        started:true,claimedIds:revised.steps.map(step=>step.id)
+    }}});
+    assert.equal(store.snapshot(completed,catalog).quests[revised.id].completed,true,'Completed chains stay completed');
+    for (const chain of [...additions,...highRankAdditions]) {
         assert.ok(chain.steps.length >= 2);
         assert.ok(!/[–—]/u.test(JSON.stringify(chain)), 'Use regular hyphens in content');
         const player = user(chain.id);
@@ -50,6 +69,10 @@ try {
             if (step.rule === 'collect') {
                 assert.throws(() => store.claimQuest(player, chain.id, step.id, catalog));
                 for (let i = 0; i < step.target; i++) store.collectQuestItem(player, chain.id, step.id, catalog);
+            } else if (step.rule === 'snowDrop') {
+                store.rollQuestDrop=()=>true;
+                reward(player,step,1);
+                assert.ok(snapshot().items.includes(step.dropItemId));
             } else if (step.rule === 'find') {
                 const spot = findSpots.find(spot => spot.id === step.findSpot);
                 assert.ok(spot, step.findSpot);
@@ -107,5 +130,5 @@ try {
     }
     assert.ok(canEnterRoom({},'IglooCenter'));assert.ok(canEnterRoom({},'IglooInterior'));
     assert.equal(canEnterRoom({},'fake-room'),false);
-    console.log('PASS: 22 complete chains, removed island shift and cafe chains, rank distribution, fresh progress, findings, handoffs and persistent rewards');
+    console.log('PASS: original chains plus five high-rank chains, full-round scarf drop, unlocks, fresh progress, reachable findings, handoffs and persistent one-time rewards');
 } finally { fs.rmSync(directory,{recursive:true,force:true}); }

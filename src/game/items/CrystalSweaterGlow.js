@@ -1,6 +1,7 @@
 const frames = new WeakMap();
 const crystalItems = new Set(['shirt/winter-sweater--turquoise-pearl', 'accessory/amethyst-necklace', 'hat/aurora-hat', 'hands/atlas', 'hat/minsara-crown']);
-export const hasCrystalEffect = item => crystalItems.has(item?.id);
+const isNewYearBalloon = item => (item?.sourceItem || item?.id) === 'hands/2027balloon';
+export const hasCrystalEffect = item => crystalItems.has(item?.id) || isNewYearBalloon(item);
 
 function crystalPixels(frame) {
     if (frames.has(frame)) return frames.get(frame);
@@ -17,7 +18,10 @@ function crystalPixels(frame) {
         if (Math.max(data[index], data[index + 1], data[index + 2]) > 140) highlights.push(pixel);
         if (data[index] > data[index + 1] && data[index + 2] > data[index + 1]) accents.push(pixel);
     }
-    const result = { pixels, accents, highlights }; frames.set(frame, result); return result;
+    const rows = new Map();
+    for (const pixel of pixels) rows.set(pixel.y, (rows.get(pixel.y) || 0) + 1);
+    const surfacePixels = pixels.filter(pixel => rows.get(pixel.y) >= 4);
+    const result = { pixels, accents, highlights, surfacePixels }; frames.set(frame, result); return result;
 }
 
 export function createCrystalSweaterGlow(scene, container, sprite, getItem) {
@@ -27,7 +31,8 @@ export function createCrystalSweaterGlow(scene, container, sprite, getItem) {
         glow.setVisible(sprite.visible && hasCrystalEffect(getItem()));
         if (!glow.visible) return;
         const sampled = crystalPixels(sprite.frame);
-        const { pixels } = sampled;
+        const balloon = isNewYearBalloon(getItem());
+        const pixels = balloon ? sampled.surfacePixels : sampled.pixels;
         const aurora = getItem()?.id === 'hat/aurora-hat';
         const crown = getItem()?.id === 'hat/minsara-crown';
         const atlas = getItem()?.id === 'hands/atlas';
@@ -44,13 +49,25 @@ export function createCrystalSweaterGlow(scene, container, sprite, getItem) {
             y: (sprite.flipY ? sprite.height - pixel.y - 1 : pixel.y) - sprite.displayOriginY
         });
         // A narrow diagonal glint only paints opaque garment pixels.
-        const sweep = (time % 4200) / 3000 * (sprite.width + sprite.height + 24) - 12;
+        const sweep = balloon
+            ? (time % 8000) / 6500 * (sprite.width + sprite.height + 64) - 32
+            : (time % 4200) / 3000 * (sprite.width + sprite.height + 24) - 12;
         for (const pixel of pixels) {
-            const strength = Math.max(0, 1 - Math.abs(pixel.x + pixel.y - sweep) / (compact ? 3 : crown ? 5 : 10));
+            const strength = Math.max(0, 1 - Math.abs(pixel.x + pixel.y - sweep) / (balloon ? 20 : compact ? 3 : crown ? 5 : 10));
             if (!strength) continue;
             const { x, y } = position(pixel);
-            const shine = crown && Math.sin(time / 650) > 0 ? 0xc9f8ff : aurora || crown ? 0xe9c6ff : 0xf4e5ff;
+            const shine = balloon ? 0xffffff : crown && Math.sin(time / 650) > 0 ? 0xc9f8ff : aurora || crown ? 0xe9c6ff : 0xf4e5ff;
             glow.fillStyle(shine, strength * .85).fillRect(x, y, 1, 1);
+        }
+        if (balloon) {
+            for (let i = 0; i < 3 && pixels.length; i++) {
+                const pixel = pixels[Math.floor((i + .5) * pixels.length / 3)];
+                const { x, y } = position(pixel);
+                const pulse = reduced ? .3 : Math.max(0, Math.sin(time / 500 + i * 2.1)) ** 6;
+                glow.fillStyle(0xdaf7ff, pulse * .25).fillRect(x - 2, y - 2, 5, 5);
+                glow.fillStyle(0xffffff, pulse).fillRect(x - 1, y, 3, 1).fillRect(x, y - 1, 1, 3);
+            }
+            return;
         }
         // The embroidered crystal colors pulse without spilling over the body.
         const shimmer = reduced ? .18 : .15 + .2 * (Math.sin(time / 450) + 1) / 2;

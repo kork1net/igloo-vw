@@ -5,6 +5,7 @@ function mixAuraColor(from, to, amount) {
 
 export function addLevelBadgePulse(scene, badge) {
     addLevelBadgeAura(scene, badge);
+    addLevelBadgeShine(scene, badge);
     if (typeof window !== 'undefined'
         && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const amount = { value: 1 }, initialScale = { x: badge.scaleX, y: badge.scaleY };
@@ -30,24 +31,33 @@ function addLevelBadgeAura(scene, badge) {
     panel.addAt(root, panel.getIndex(badge));
     const halo = scene.add.graphics(), sparks = scene.add.graphics();
     root.add([halo, sparks]);
-    const colors = [0x7a6ff5, 0x47a9f7, 0xce59e7, 0xef5054, 0xf5ad2f, 0x5acf5e, 0x9d39ef, 0xd1b8ff, 0xff792e];
+    const colors = [0x7a6ff5, 0x47a9f7, 0xce59e7, 0xef5054, 0xf5ad2f, 0x5acf5e, 0x9d39ef, 0xd1b8ff, 0xff792e, 0xffcf5a];
     const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     let disposed = false;
     const draw = time => {
         if (disposed || !badge.scene || panel.windowClosing) return;
         const level = badge.getData('rankLevel') || Number(badge.frame.name) + 1;
         root.setPosition(badge.x, badge.y).setVisible(badge.visible && level >= 4);
+        root.setData('rankAuraLevel', level).setData('rankAuraStyle', level === 10 ? 'gold-frost' : level === 9 ? 'lava' : 'standard');
         if (level < 4) return;
         halo.clear(); sparks.clear();
+        const auraPulse = level === 10 && !reduced ? (Math.sin(time / 720) + 1) / 2 : null;
+        halo.setScale(auraPulse === null ? 1 : .88 + auraPulse * .16)
+            .setAlpha(auraPulse === null ? 1 : .4 + auraPulse * .6);
         const color = colors[level - 1] || colors.at(-1);
-        const accent = level === 9 ? 0xffdb61 : level === 8 ? 0x8edff2 : color;
+        const accent = level === 10 ? 0xb6edff : level === 9 ? 0xffdb61 : level === 8 ? 0x8edff2 : color;
         const extra = Math.max(0, level - 4);
-        const strength = level === 9 ? .16 : level >= 8 ? Math.min(.32, .28 + (level - 8) * .02) : Math.min(0.3, 0.10 + extra * 0.012);
+        const strength = level === 10 ? .28 : level === 9 ? .16 : level >= 8 ? Math.min(.32, .28 + (level - 8) * .02) : Math.min(0.3, 0.10 + extra * 0.012);
         const phase = reduced ? 0 : time / 1400;
-        const crystalColor = level === 9
+        const crystalColor = level === 10
+            ? mixAuraColor(0xedaa27, 0xffdc73, reduced ? .5 : (Math.sin(time / 1400) + 1) / 2)
+            : level === 9
             ? mixAuraColor(0xc83420, 0xff8b2d, reduced ? .5 : (Math.sin(time / 1600) + 1) / 2)
             : level >= 8 ? mixAuraColor(color, accent, reduced ? 0.5 : (Math.sin(time / 1000) + 1) / 2) : color;
-        const radius = Math.max(badge.displayWidth, badge.displayHeight) / 2 + (level >= 8 ? 3 : 8 + Math.min(8, extra * 0.5));
+        const viewport = badge.getData('rankViewport');
+        const diameter = viewport ? Math.max(viewport.width * badge.scaleX, viewport.height * badge.scaleY)
+            : Math.max(badge.displayWidth, badge.displayHeight);
+        const radius = diameter / 2 + (level >= 8 ? 3 : 8 + Math.min(8, extra * 0.5));
         for (let layer = 3; layer >= 1; layer--) {
             const size = radius + layer * 3;
             halo.fillStyle(level >= 8 ? crystalColor : layer === 2 ? accent : color,
@@ -56,6 +66,28 @@ function addLevelBadgeAura(scene, badge) {
                 const half = Math.floor(Math.sqrt(Math.max(0, size * size - y * y)) / 4) * 4;
                 halo.fillRect(-half, Math.round(y / 4) * 4, half * 2, 4);
             }
+        }
+        if (level === 10) {
+            // Golden glints stay close to the crown. Ice droplets and tiny
+            // snowflakes fall from its lower edge and dissolve below it.
+            for (let i = 0; i < 3; i++) {
+                const x = Math.round(Math.sin(i * 2.7) * radius * .65 / 2) * 2;
+                const y = Math.round((-.45 + i * .35) * radius / 2) * 2;
+                const alpha = reduced ? .55 : Math.max(0, Math.sin(time / 520 + i * 2)) * .85;
+                sparks.fillStyle(i % 2 ? 0xffe6a0 : 0xffffff, alpha);
+                sparks.fillRect(x - 4, y, 10, 2).fillRect(x, y - 4, 2, 10);
+            }
+            for (let i = 0; i < 7; i++) {
+                const progress = reduced ? (i + .5) / 7 : ((time / (1900 + i * 110)) + i / 7) % 1;
+                const drift = reduced ? 0 : Math.sin(time / 750 + i) * 3;
+                const x = Math.round((Math.sin(i * 2.4) * radius * .65 + drift) / 2) * 2;
+                const y = Math.round((radius * .32 + progress * radius * .85) / 2) * 2;
+                const alpha = (1 - progress) * .75;
+                sparks.fillStyle(0x95d9f6, alpha * .7).fillRect(x, y - 4, 2, 6);
+                sparks.fillStyle(i % 2 ? 0xffffff : 0xd8f5ff, alpha);
+                sparks.fillRect(x - 2, y, 6, 2).fillRect(x, y - 2, 2, 6);
+            }
+            return;
         }
         if (level === 9) {
             // Cinders originate inside the badge and rise, rather than orbiting it.
@@ -86,6 +118,50 @@ function addLevelBadgeAura(scene, badge) {
     badge.once('destroy', () => { if (!disposed) root.destroy(); });
     scene.events.on('update', draw);
     draw(0);
+}
+
+const shinePixels = new WeakMap();
+function addLevelBadgeShine(scene, badge) {
+    const panel = badge.parentContainer;
+    if (!panel) return;
+    const shine = scene.add.graphics().setData('rankShine', true);
+    panel.addAt(shine, panel.getIndex(badge) + 1);
+    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const draw = () => {
+        const visible = badge.visible && badge.getData('rankLevel') === 10 && !panel.windowClosing;
+        shine.setVisible(visible);
+        if (!visible) return;
+        const frame = badge.frame;
+        let pixels = shinePixels.get(frame);
+        if (!pixels) {
+            const canvas = document.createElement('canvas'); canvas.width = frame.cutWidth; canvas.height = frame.cutHeight;
+            const context = canvas.getContext('2d', { willReadFrequently: true });
+            context.drawImage(frame.source.image, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight,
+                0, 0, frame.cutWidth, frame.cutHeight);
+            const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+            pixels = [];
+            for (let y = 0; y < canvas.height; y++) for (let x = 0; x < canvas.width; x++) {
+                if (data[(y * canvas.width + x) * 4 + 3] > 128) pixels.push({ x, y });
+            }
+            shinePixels.set(frame, pixels);
+        }
+        shine.setPosition(badge.x, badge.y).setScale(badge.scaleX, badge.scaleY).setAlpha(badge.alpha);
+        shine.clear();
+        const phase = reduced ? 1800 : scene.time.now % 5400;
+        const sweep = phase / 3800 * (frame.cutWidth + frame.cutHeight + 72) - 36;
+        for (const pixel of pixels) {
+            const amount = Math.max(0, 1 - Math.abs(pixel.x + pixel.y - sweep) / 24);
+            if (!amount) continue;
+            const x = (badge.flipX ? frame.cutWidth - pixel.x - 1 : pixel.x) - badge.displayOriginX;
+            const y = pixel.y - badge.displayOriginY;
+            shine.fillStyle(0xffe7a2, amount * (reduced ? .15 : .65)).fillRect(x, y, 1, 1);
+            if (amount > .6) shine.fillStyle(0xffffff, (amount - .6) * (reduced ? .2 : 1.5)).fillRect(x, y, 1, 1);
+        }
+    };
+    scene.events.on('prerender', draw);
+    shine.once('destroy', () => scene.events.off('prerender', draw));
+    badge.once('destroy', () => shine.destroy());
+    draw();
 }
 
 export function addRankingEffect(scene, panel, x, y, level) {

@@ -11,5 +11,9 @@
   { "id": "star-shop-hidden", "room": "Shop", "x": 1193, "y": 487, "art": "star-fragment", "depth": 12 },
   { "id": "star-cafe-hidden", "room": "Cafe", "x": 178, "y": 445, "art": "star-fragment", "depth": 12 },
   { "id": "star-heart-edge", "room": "IglooCenter", "x": 83, "y": 468, "art": "star-fragment", "depth": 12 },
-  { "id": "star-igloo-last", "room": "IglooInterior", "x": 211, "y": 471, "art": "star-fragment", "depth": 12 }
+  { "id": "star-igloo-last", "room": "IglooInterior", "x": 211, "y": 471, "art": "star-fragment", "depth": 12 },
+  { "id": "quiet-recipe-cafe", "room": "Cafe", "x": 1143, "y": 472, "art": "label", "depth": 12 },
+  { "id": "quiet-recipe-shop", "room": "Shop", "x": 153, "y": 448, "art": "label", "depth": 12 },
+  { "id": "soft-light-glass", "room": "IglooInterior", "x": 1139, "y": 448, "art": "soft-glass", "depth": 12 },
+  { "id": "soft-light-clasp", "room": "IglooCenter", "x": 1096, "y": 408, "art": "light-clasp", "depth": 12 }
 ]

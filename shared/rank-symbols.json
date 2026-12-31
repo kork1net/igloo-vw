@@ -1,4 +1,4 @@
 [
   { "firstLevel": 1, "texture": "levels-symbols", "path": "assets/ui/levels-symbols.png", "frameWidth": 50, "frameHeight": 50 },
-  { "firstLevel": 9, "texture": "levels-symbols2", "path": "assets/ui/levels-symbols2.png", "frameWidth": 56, "frameHeight": 58 }
+  { "firstLevel": 9, "texture": "levels-symbols2", "path": "assets/ui/levels-symbols2.png", "frameWidth": 69, "frameHeight": 72 }
 ]

@@ -5,6 +5,7 @@ const path = require('node:path');
 const slots = ['bodyColor', 'shoes', 'pants', 'shirt', 'jacket', 'necklace', 'hair', 'hat', 'accessory', 'glasses', 'hands'];
 const itemsDirectory = path.resolve(__dirname, '../public/assets/items');
 const catalogFile = path.resolve(__dirname, '../src/game/items/catalog.generated.json');
+const releaseFile = path.resolve(__dirname, '../shared/item-release-order.json');
 const handLayout = require('../shared/hand-layout.json');
 // Freeze the old hand sheets. New files in hands/ use the expanded template,
 // regardless of when the server starts or which files happen to be on disk.
@@ -146,11 +147,26 @@ function buildCatalog(directory = itemsDirectory) {
     if (new Set(items.map(item => item.id)).size !== items.length) {
         throw new Error('Duplicate clothing item or color variant ID');
     }
+    if (path.resolve(directory) === itemsDirectory && fs.existsSync(releaseFile)) {
+        const releases = JSON.parse(fs.readFileSync(releaseFile, 'utf8'));
+        const nextRelease = Math.max(0, ...Object.values(releases)) + 1;
+        for (const item of items) item.inventoryRelease = releases[item.id] ?? nextRelease;
+    }
     return { slots, items: items.sort((a, b) => a.id.localeCompare(b.id)) };
 }
 
 function writeCatalog() {
-    const data = JSON.stringify(buildCatalog(), null, 2) + '\n';
+    const catalog = buildCatalog();
+    // Commit this ledger with assets: release order must survive deployments,
+    // file copies and restarts, rather than depend on filesystem timestamps.
+    const releases = fs.existsSync(releaseFile) ? JSON.parse(fs.readFileSync(releaseFile, 'utf8')) : {};
+    let changed = false;
+    for (const item of catalog.items) if (!(item.id in releases)) {
+        releases[item.id] = item.inventoryRelease ?? 0;
+        changed = true;
+    }
+    if (changed) fs.writeFileSync(releaseFile, JSON.stringify(releases, null, 2) + '\n');
+    const data = JSON.stringify(catalog, null, 2) + '\n';
     fs.mkdirSync(path.dirname(catalogFile), { recursive: true });
     if (!fs.existsSync(catalogFile) || fs.readFileSync(catalogFile, 'utf8') !== data) {
         fs.writeFileSync(catalogFile, data);

@@ -21,7 +21,8 @@
       "path": "assets/items/accessory/amethyst-necklace.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "accessory/binoculars-glasses",
@@ -31,7 +32,8 @@
       "path": "assets/items/accessory/binoculars-glasses.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "accessory/black-sun-glasses",
@@ -41,7 +43,8 @@
       "path": "assets/items/accessory/black-sun-glasses.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "accessory/golden-necklace",
@@ -51,7 +54,8 @@
       "path": "assets/items/accessory/golden-necklace.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "accessory/golden-necklace--silver",
@@ -68,7 +72,8 @@
         "#ff9d00": "#8294a6",
         "#ffc400": "#becbd8",
         "#ffdf76": "#f1f7fc"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "accessory/gray-glasses",
@@ -78,7 +83,8 @@
       "path": "assets/items/accessory/gray-glasses.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "accessory/gray-glasses--black",
@@ -93,7 +99,8 @@
       "hue": 0,
       "palette": {
         "#707070": "#20242a"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "accessory/gray-glasses--blue",
@@ -108,7 +115,8 @@
       "hue": 0,
       "palette": {
         "#707070": "#477fd4"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "accessory/gray-glasses--gold",
@@ -123,7 +131,8 @@
       "hue": 0,
       "palette": {
         "#707070": "#e8b644"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "accessory/gray-glasses--purple",
@@ -138,7 +147,8 @@
       "hue": 0,
       "palette": {
         "#707070": "#9d61c5"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "accessory/gray-glasses--red",
@@ -153,7 +163,8 @@
       "hue": 0,
       "palette": {
         "#707070": "#d35151"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "accessory/gray-glasses--white",
@@ -168,7 +179,19 @@
       "hue": 0,
       "palette": {
         "#707070": "#e0e5eb"
-      }
+      },
+      "inventoryRelease": 0
+    },
+    {
+      "id": "accessory/mustache",
+      "slot": "accessory",
+      "name": "mustache",
+      "texture": "clothing:accessory/mustache",
+      "path": "assets/items/accessory/mustache.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "inventoryRelease": 3
     },
     {
       "id": "accessory/red-eyes",
@@ -179,7 +202,8 @@
       "path": "assets/items/accessory/red-eyes.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "accessory/red-eyes--blue",
@@ -196,7 +220,8 @@
       "palette": {
         "#c12625": "#267fc7",
         "#df4342": "#52b2f9"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "accessory/red-eyes--dark",
@@ -213,7 +238,8 @@
       "palette": {
         "#c12625": "#c12642",
         "#df4342": "#ff4d68"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "accessory/red-eyes--green",
@@ -230,7 +256,8 @@
       "palette": {
         "#c12625": "#27bf57",
         "#df4342": "#52f981"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "accessory/red-eyes--purple",
@@ -247,7 +274,8 @@
       "palette": {
         "#c12625": "#9232d3",
         "#df4342": "#b852f9"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "accessory/red-eyes--yellow",
@@ -264,7 +292,8 @@
       "palette": {
         "#c12625": "#9f7600",
         "#df4342": "#c89b10"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "accessory/scarf-necklace",
@@ -274,7 +303,8 @@
       "path": "assets/items/accessory/scarf-necklace.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "accessory/scarf-necklace--black",
@@ -292,7 +322,8 @@
         "#0f7700": "#141923",
         "#16a800": "#303541",
         "#149800": "#252b36"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "accessory/scarf-necklace--blue",
@@ -310,7 +341,8 @@
         "#0f7700": "#001a54",
         "#16a800": "#425888",
         "#149800": "#2f4c8e"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "accessory/scarf-necklace--purple",
@@ -328,7 +360,8 @@
         "#0f7700": "#4c216d",
         "#16a800": "#8d4eaf",
         "#149800": "#733994"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "accessory/scarf-necklace--red",
@@ -346,7 +379,8 @@
         "#0f7700": "#7b1e1e",
         "#16a800": "#c34848",
         "#149800": "#b43e3e"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "accessory/scarf-necklace--white",
@@ -364,7 +398,8 @@
         "#0f7700": "#8197ab",
         "#16a800": "#e4edf5",
         "#149800": "#bccbd9"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "body-color/blue",
@@ -372,7 +407,8 @@
       "slot": "bodyColor",
       "texture": "player",
       "tint": 9555711,
-      "order": 1
+      "order": 1,
+      "inventoryRelease": 0
     },
     {
       "id": "body-color/gray",
@@ -380,7 +416,8 @@
       "slot": "bodyColor",
       "texture": "player",
       "tint": 12175059,
-      "order": 7
+      "order": 7,
+      "inventoryRelease": 0
     },
     {
       "id": "body-color/mint",
@@ -388,7 +425,8 @@
       "slot": "bodyColor",
       "texture": "player",
       "tint": 10478266,
-      "order": 2
+      "order": 2,
+      "inventoryRelease": 0
     },
     {
       "id": "body-color/orange",
@@ -396,7 +434,8 @@
       "slot": "bodyColor",
       "texture": "player",
       "tint": 16753485,
-      "order": 5
+      "order": 5,
+      "inventoryRelease": 0
     },
     {
       "id": "body-color/pink",
@@ -404,7 +443,8 @@
       "slot": "bodyColor",
       "texture": "player",
       "tint": 16758224,
-      "order": 4
+      "order": 4,
+      "inventoryRelease": 0
     },
     {
       "id": "body-color/purple",
@@ -412,7 +452,8 @@
       "slot": "bodyColor",
       "texture": "player",
       "tint": 13349362,
-      "order": 6
+      "order": 6,
+      "inventoryRelease": 0
     },
     {
       "id": "body-color/skin",
@@ -420,7 +461,8 @@
       "slot": "bodyColor",
       "texture": "player",
       "tint": 15844773,
-      "order": 8
+      "order": 8,
+      "inventoryRelease": 0
     },
     {
       "id": "body-color/skin-dark",
@@ -428,7 +470,8 @@
       "slot": "bodyColor",
       "texture": "player",
       "tint": 8869951,
-      "order": 10
+      "order": 10,
+      "inventoryRelease": 0
     },
     {
       "id": "body-color/skin-light",
@@ -436,7 +479,8 @@
       "slot": "bodyColor",
       "texture": "player",
       "tint": 16768967,
-      "order": 11
+      "order": 11,
+      "inventoryRelease": 0
     },
     {
       "id": "body-color/skin-tan",
@@ -444,7 +488,8 @@
       "slot": "bodyColor",
       "texture": "player",
       "tint": 13605488,
-      "order": 9
+      "order": 9,
+      "inventoryRelease": 0
     },
     {
       "id": "body-color/white",
@@ -452,7 +497,8 @@
       "slot": "bodyColor",
       "texture": "player",
       "tint": 16777215,
-      "order": 0
+      "order": 0,
+      "inventoryRelease": 0
     },
     {
       "id": "body-color/yellow",
@@ -460,7 +506,8 @@
       "slot": "bodyColor",
       "texture": "player",
       "tint": 16770192,
-      "order": 3
+      "order": 3,
+      "inventoryRelease": 0
     },
     {
       "id": "hair/boy-messy-hair-1",
@@ -471,7 +518,8 @@
       "path": "assets/items/hair/boy-messy-hair-1.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "hair/boy-messy-hair-1--black",
@@ -490,7 +538,8 @@
         "#663931": "#171c27",
         "#8e625b": "#4a5261",
         "#5d403f": "#10151e"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hair/boy-messy-hair-1--blonde",
@@ -509,7 +558,8 @@
         "#663931": "#b88a42",
         "#8e625b": "#f4dc92",
         "#5d403f": "#8d6938"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hair/boy-messy-hair-1--blue",
@@ -528,7 +578,8 @@
         "#663931": "#2b4e95",
         "#8e625b": "#73a2ed",
         "#5d403f": "#263f74"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hair/boy-messy-hair-1--green",
@@ -547,7 +598,8 @@
         "#663931": "#356c60",
         "#8e625b": "#83c4ab",
         "#5d403f": "#284e46"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hair/boy-messy-hair-1--pink",
@@ -566,7 +618,8 @@
         "#663931": "#9c4b79",
         "#8e625b": "#f3a4cb",
         "#5d403f": "#703856"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hair/eye-cover-girl-hair",
@@ -576,7 +629,8 @@
       "path": "assets/items/hair/eye-cover-girl-hair.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "hair/eye-cover-girl-hair--black",
@@ -594,7 +648,8 @@
         "#663931": "#171c27",
         "#8e625b": "#4a5261",
         "#5d403f": "#10151e"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hair/eye-cover-girl-hair--blonde",
@@ -612,7 +667,8 @@
         "#663931": "#b88a42",
         "#8e625b": "#f4dc92",
         "#5d403f": "#8d6938"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hair/eye-cover-girl-hair--blue",
@@ -630,7 +686,8 @@
         "#663931": "#2b4e95",
         "#8e625b": "#73a2ed",
         "#5d403f": "#263f74"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hair/eye-cover-girl-hair--green",
@@ -648,7 +705,8 @@
         "#663931": "#356c60",
         "#8e625b": "#83c4ab",
         "#5d403f": "#284e46"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hair/eye-cover-girl-hair--pink",
@@ -666,7 +724,8 @@
         "#663931": "#9c4b79",
         "#8e625b": "#f3a4cb",
         "#5d403f": "#703856"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hair/long-hair-with-bangs",
@@ -677,7 +736,8 @@
       "path": "assets/items/hair/long-hair-with-bangs.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "hair/long-hair-with-bangs--black",
@@ -696,7 +756,8 @@
         "#663931": "#171c27",
         "#8e625b": "#4a5261",
         "#5d403f": "#10151e"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hair/long-hair-with-bangs--blonde",
@@ -715,7 +776,8 @@
         "#663931": "#b88a42",
         "#8e625b": "#f4dc92",
         "#5d403f": "#8d6938"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hair/long-hair-with-bangs--blue",
@@ -734,7 +796,8 @@
         "#663931": "#2b4e95",
         "#8e625b": "#73a2ed",
         "#5d403f": "#263f74"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hair/long-hair-with-bangs--green",
@@ -753,7 +816,8 @@
         "#663931": "#356c60",
         "#8e625b": "#83c4ab",
         "#5d403f": "#284e46"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hair/long-hair-with-bangs--pink",
@@ -772,7 +836,8 @@
         "#663931": "#9c4b79",
         "#8e625b": "#f3a4cb",
         "#5d403f": "#703856"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hair/short-hair",
@@ -782,7 +847,8 @@
       "path": "assets/items/hair/short-hair.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "hair/short-hair--black",
@@ -800,7 +866,8 @@
         "#663931": "#171c27",
         "#8e625b": "#4a5261",
         "#5d403f": "#10151e"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hair/short-hair--blonde",
@@ -818,7 +885,8 @@
         "#663931": "#b88a42",
         "#8e625b": "#f4dc92",
         "#5d403f": "#8d6938"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hair/short-hair--blue",
@@ -836,7 +904,8 @@
         "#663931": "#2b4e95",
         "#8e625b": "#73a2ed",
         "#5d403f": "#263f74"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hair/short-hair--green",
@@ -854,7 +923,8 @@
         "#663931": "#356c60",
         "#8e625b": "#83c4ab",
         "#5d403f": "#284e46"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hair/short-hair--pink",
@@ -872,7 +942,152 @@
         "#663931": "#9c4b79",
         "#8e625b": "#f3a4cb",
         "#5d403f": "#703856"
-      }
+      },
+      "inventoryRelease": 0
+    },
+    {
+      "id": "hands/2027balloon",
+      "slot": "hands",
+      "name": "בלון 2027 טורקיז",
+      "texture": "clothing:hands/2027balloon",
+      "path": "assets/items/hands/2027balloon.png",
+      "frameWidth": 104,
+      "frameHeight": 101,
+      "walkTextures": {},
+      "handheld": {
+        "layout": "expanded"
+      },
+      "inventoryRelease": 5
+    },
+    {
+      "id": "hands/2027balloon--lavender",
+      "slot": "hands",
+      "name": "בלון 2027 סגול בהיר",
+      "texture": "clothing:hands/2027balloon",
+      "path": "assets/items/hands/2027balloon.png",
+      "frameWidth": 104,
+      "frameHeight": 101,
+      "walkTextures": {},
+      "handheld": {
+        "layout": "expanded"
+      },
+      "sourceItem": "hands/2027balloon",
+      "hue": 0,
+      "palette": {
+        "#005b5d": "#552987",
+        "#008b8f": "#7d3fc4",
+        "#009ca2": "#9253da",
+        "#00a9ae": "#a064eb",
+        "#30c5ca": "#b57bfa",
+        "#33dce2": "#c496ff",
+        "#55faff": "#ddbdff",
+        "#c3fdff": "#f0e1ff"
+      },
+      "inventoryRelease": 6
+    },
+    {
+      "id": "hands/2027balloon--light-gold",
+      "slot": "hands",
+      "name": "בלון 2027 זהב בהיר",
+      "texture": "clothing:hands/2027balloon",
+      "path": "assets/items/hands/2027balloon.png",
+      "frameWidth": 104,
+      "frameHeight": 101,
+      "walkTextures": {},
+      "handheld": {
+        "layout": "expanded"
+      },
+      "sourceItem": "hands/2027balloon",
+      "hue": 0,
+      "palette": {
+        "#005b5d": "#8b5a12",
+        "#008b8f": "#bc831b",
+        "#009ca2": "#d69c25",
+        "#00a9ae": "#eab22f",
+        "#30c5ca": "#f8c84b",
+        "#33dce2": "#ffdd68",
+        "#55faff": "#ffeca2",
+        "#c3fdff": "#fff7d5"
+      },
+      "inventoryRelease": 6
+    },
+    {
+      "id": "hands/2027balloon--pink",
+      "slot": "hands",
+      "name": "בלון 2027 ורוד בהיר",
+      "texture": "clothing:hands/2027balloon",
+      "path": "assets/items/hands/2027balloon.png",
+      "frameWidth": 104,
+      "frameHeight": 101,
+      "walkTextures": {},
+      "handheld": {
+        "layout": "expanded"
+      },
+      "sourceItem": "hands/2027balloon",
+      "hue": 0,
+      "palette": {
+        "#005b5d": "#8f2059",
+        "#008b8f": "#c62b7a",
+        "#009ca2": "#dd388b",
+        "#00a9ae": "#ec499b",
+        "#30c5ca": "#fa68b2",
+        "#33dce2": "#ff87c8",
+        "#55faff": "#ffb3df",
+        "#c3fdff": "#ffe0f3"
+      },
+      "inventoryRelease": 6
+    },
+    {
+      "id": "hands/2027balloon--rainbow",
+      "slot": "hands",
+      "name": "בלון 2027 צבעוני",
+      "texture": "clothing:hands/2027balloon",
+      "path": "assets/items/hands/2027balloon.png",
+      "frameWidth": 104,
+      "frameHeight": 101,
+      "walkTextures": {},
+      "handheld": {
+        "layout": "expanded"
+      },
+      "sourceItem": "hands/2027balloon",
+      "hue": 0,
+      "palette": {
+        "#005b5d": "#70518c",
+        "#008b8f": "#a47ec5",
+        "#009ca2": "#dc9dc5",
+        "#00a9ae": "#efb4bd",
+        "#30c5ca": "#f4d58e",
+        "#33dce2": "#b9e5b2",
+        "#55faff": "#a8e5f2",
+        "#c3fdff": "#efe4ff"
+      },
+      "inventoryRelease": 6
+    },
+    {
+      "id": "hands/2027balloon--sky-blue",
+      "slot": "hands",
+      "name": "בלון 2027 תכלת",
+      "texture": "clothing:hands/2027balloon",
+      "path": "assets/items/hands/2027balloon.png",
+      "frameWidth": 104,
+      "frameHeight": 101,
+      "walkTextures": {},
+      "handheld": {
+        "layout": "expanded"
+      },
+      "sourceItem": "hands/2027balloon",
+      "hue": 0,
+      "palette": {
+        "#005b5d": "#1c568c",
+        "#008b8f": "#247fc9",
+        "#009ca2": "#3196e4",
+        "#00a9ae": "#42a8f4",
+        "#30c5ca": "#5cbfff",
+        "#33dce2": "#79d5ff",
+        "#55faff": "#b1eaff",
+        "#c3fdff": "#dff7ff"
+      },
+      "inventoryRelease": 6
     },
     {
       "id": "hands/atlas",
@@ -885,7 +1100,8 @@
       "walkTextures": {},
       "handheld": {
         "layout": "expanded"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hands/BlueWand",
@@ -908,7 +1124,8 @@
           13757950,
           10804223
         ]
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hands/BlueWand--dark",
@@ -944,7 +1161,8 @@
         "#925b45": "#292735",
         "#ae7760": "#494354",
         "#cf9881": "#73687e"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hands/BlueWand--green",
@@ -976,7 +1194,8 @@
         "#80cafc": "#80fca2",
         "#d1edfe": "#d1fedd",
         "#a4dbff": "#a4ffc1"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hands/BlueWand--purple",
@@ -1008,7 +1227,8 @@
         "#80cafc": "#d080fc",
         "#d1edfe": "#edd1fe",
         "#a4dbff": "#dba4ff"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hands/BlueWand--red",
@@ -1040,7 +1260,8 @@
         "#80cafc": "#fc8093",
         "#d1edfe": "#fed1d9",
         "#a4dbff": "#ffa4b5"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hands/BlueWand--yellow",
@@ -1072,7 +1293,8 @@
         "#80cafc": "#fcea80",
         "#d1edfe": "#fef7d1",
         "#a4dbff": "#fff0a4"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hands/box-hold",
@@ -1082,17 +1304,76 @@
       "path": "assets/items/hands/box-hold.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "hands/coffee-cup",
       "slot": "hands",
-      "name": "coffee-cup",
+      "name": "קפה",
       "texture": "clothing:hands/coffee-cup",
       "path": "assets/items/hands/coffee-cup.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 1
+    },
+    {
+      "id": "hands/coffee-cup--espresso",
+      "slot": "hands",
+      "name": "אספרסו",
+      "texture": "clothing:hands/coffee-cup",
+      "path": "assets/items/hands/coffee-cup.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hands/coffee-cup",
+      "hue": 0,
+      "palette": {
+        "#865100": "#42291f",
+        "#9c7333": "#73503a",
+        "#427ac9": "#725044",
+        "#92bfff": "#c4a08a"
+      },
+      "inventoryRelease": 1
+    },
+    {
+      "id": "hands/coffee-cup--latte",
+      "slot": "hands",
+      "name": "לאטה",
+      "texture": "clothing:hands/coffee-cup",
+      "path": "assets/items/hands/coffee-cup.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hands/coffee-cup",
+      "hue": 0,
+      "palette": {
+        "#865100": "#c49a69",
+        "#9c7333": "#ead0a2",
+        "#427ac9": "#ac7954",
+        "#92bfff": "#f0cf9b"
+      },
+      "inventoryRelease": 1
+    },
+    {
+      "id": "hands/coffee-cup--mocha",
+      "slot": "hands",
+      "name": "מוקה",
+      "texture": "clothing:hands/coffee-cup",
+      "path": "assets/items/hands/coffee-cup.png",
+      "frameWidth": 64,
+      "frameHeight": 78,
+      "walkTextures": {},
+      "sourceItem": "hands/coffee-cup",
+      "hue": 0,
+      "palette": {
+        "#865100": "#704632",
+        "#9c7333": "#b98663",
+        "#427ac9": "#865b81",
+        "#92bfff": "#d7b6d1"
+      },
+      "inventoryRelease": 1
     },
     {
       "id": "hands/compass",
@@ -1105,7 +1386,22 @@
       "walkTextures": {},
       "handheld": {
         "layout": "expanded"
-      }
+      },
+      "inventoryRelease": 0
+    },
+    {
+      "id": "hands/croissant",
+      "slot": "hands",
+      "name": "croissant",
+      "texture": "clothing:hands/croissant",
+      "path": "assets/items/hands/croissant.png",
+      "frameWidth": 104,
+      "frameHeight": 101,
+      "walkTextures": {},
+      "handheld": {
+        "layout": "expanded"
+      },
+      "inventoryRelease": 2
     },
     {
       "id": "hands/flashlight",
@@ -1118,7 +1414,8 @@
       "walkTextures": {},
       "handheld": {
         "layout": "expanded"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hands/notebook",
@@ -1131,7 +1428,22 @@
       "walkTextures": {},
       "handheld": {
         "layout": "expanded"
-      }
+      },
+      "inventoryRelease": 0
+    },
+    {
+      "id": "hands/red-balloon",
+      "slot": "hands",
+      "name": "red-balloon",
+      "texture": "clothing:hands/red-balloon",
+      "path": "assets/items/hands/red-balloon.png",
+      "frameWidth": 104,
+      "frameHeight": 101,
+      "walkTextures": {},
+      "handheld": {
+        "layout": "expanded"
+      },
+      "inventoryRelease": 4
     },
     {
       "id": "hands/sofgania-choco",
@@ -1141,7 +1453,8 @@
       "path": "assets/items/hands/sofgania-choco.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "hands/sofgania-riba",
@@ -1151,7 +1464,85 @@
       "path": "assets/items/hands/sofgania-riba.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
+    },
+    {
+      "id": "hands/strawberry-shake",
+      "slot": "hands",
+      "name": "שייק תות",
+      "texture": "clothing:hands/strawberry-shake",
+      "path": "assets/items/hands/strawberry-shake.png",
+      "frameWidth": 104,
+      "frameHeight": 101,
+      "walkTextures": {},
+      "handheld": {
+        "layout": "expanded"
+      },
+      "inventoryRelease": 1
+    },
+    {
+      "id": "hands/strawberry-shake--chocolate",
+      "slot": "hands",
+      "name": "שייק שוקולד",
+      "texture": "clothing:hands/strawberry-shake",
+      "path": "assets/items/hands/strawberry-shake.png",
+      "frameWidth": 104,
+      "frameHeight": 101,
+      "walkTextures": {},
+      "handheld": {
+        "layout": "expanded"
+      },
+      "sourceItem": "hands/strawberry-shake",
+      "hue": 0,
+      "palette": {
+        "#ffb5e8": "#b77d5d",
+        "#ffdff5": "#e5b18a",
+        "#e48cc9": "#86513e"
+      },
+      "inventoryRelease": 1
+    },
+    {
+      "id": "hands/strawberry-shake--pistachio",
+      "slot": "hands",
+      "name": "שייק פיסטוק",
+      "texture": "clothing:hands/strawberry-shake",
+      "path": "assets/items/hands/strawberry-shake.png",
+      "frameWidth": 104,
+      "frameHeight": 101,
+      "walkTextures": {},
+      "handheld": {
+        "layout": "expanded"
+      },
+      "sourceItem": "hands/strawberry-shake",
+      "hue": 0,
+      "palette": {
+        "#ffb5e8": "#b9dc91",
+        "#ffdff5": "#e5f2c8",
+        "#e48cc9": "#85af67"
+      },
+      "inventoryRelease": 1
+    },
+    {
+      "id": "hands/strawberry-shake--vanilla",
+      "slot": "hands",
+      "name": "שייק וניל",
+      "texture": "clothing:hands/strawberry-shake",
+      "path": "assets/items/hands/strawberry-shake.png",
+      "frameWidth": 104,
+      "frameHeight": 101,
+      "walkTextures": {},
+      "handheld": {
+        "layout": "expanded"
+      },
+      "sourceItem": "hands/strawberry-shake",
+      "hue": 0,
+      "palette": {
+        "#ffb5e8": "#ffe2a3",
+        "#ffdff5": "#fff4d5",
+        "#e48cc9": "#d8b779"
+      },
+      "inventoryRelease": 1
     },
     {
       "id": "hands/winter-gloves",
@@ -1161,7 +1552,8 @@
       "path": "assets/items/hands/winter-gloves.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "hands/winter-gloves--black",
@@ -1180,7 +1572,8 @@
         "#7b1e1e": "#131720",
         "#ffe0e0": "#aeb4bf",
         "#b43e3e": "#242933"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hands/winter-gloves--blue",
@@ -1199,7 +1592,8 @@
         "#7b1e1e": "#001a54",
         "#ffe0e0": "#e0eaff",
         "#b43e3e": "#2f4c8e"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hands/winter-gloves--gray",
@@ -1218,7 +1612,8 @@
         "#7b1e1e": "#454c58",
         "#ffe0e0": "#edf0f4",
         "#b43e3e": "#707884"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hands/winter-gloves--green",
@@ -1237,7 +1632,8 @@
         "#7b1e1e": "#0f7700",
         "#ffe0e0": "#e5ffe0",
         "#b43e3e": "#149800"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hands/winter-gloves--purple",
@@ -1256,7 +1652,8 @@
         "#7b1e1e": "#4c216d",
         "#ffe0e0": "#f2e0ff",
         "#b43e3e": "#733994"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hat/aurora-hat",
@@ -1266,7 +1663,8 @@
       "path": "assets/items/hat/aurora-hat.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "hat/coffee-hat",
@@ -1276,7 +1674,8 @@
       "path": "assets/items/hat/coffee-hat.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "hat/green-hat1",
@@ -1286,7 +1685,8 @@
       "path": "assets/items/hat/green-hat1.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "hat/green-hat1--black",
@@ -1304,7 +1704,8 @@
         "#1e7b1f": "#141923",
         "#9effa0": "#4a5261",
         "#318f32": "#252b36"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hat/green-hat1--blue",
@@ -1325,7 +1726,8 @@
         "#595959": "#595959",
         "#8b8b8b": "#8b8b8b",
         "#9effa0": "#9ebcff"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hat/green-hat1--burgundy",
@@ -1347,7 +1749,8 @@
         "#8b8b8b": "#8b8b8b",
         "#9effa0": "#ff9eac"
       },
-      "tint": 11579568
+      "tint": 11579568,
+      "inventoryRelease": 0
     },
     {
       "id": "hat/green-hat1--gray",
@@ -1365,7 +1768,8 @@
         "#1e7b1f": "#3f3f3f",
         "#9effa0": "#a6a6a6",
         "#318f32": "#626262"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hat/green-hat1--purple",
@@ -1386,7 +1790,8 @@
         "#595959": "#595959",
         "#8b8b8b": "#8b8b8b",
         "#9effa0": "#e19eff"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hat/green-hat1--white",
@@ -1404,7 +1809,8 @@
         "#1e7b1f": "#8197ab",
         "#9effa0": "#fafcff",
         "#318f32": "#bccbd9"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hat/hanukia-bow",
@@ -1414,7 +1820,8 @@
       "path": "assets/items/hat/hanukia-bow.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "hat/hanukia-bow--colorful",
@@ -1433,7 +1840,8 @@
         "#747474": "#bc9238",
         "#5c5c5c": "#96732c",
         "#ffffff": "#f7d65a"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hat/hanukia-bow--gold",
@@ -1451,7 +1859,8 @@
         "#aaaaaa": "#f2c34f",
         "#747474": "#d99a30",
         "#5c5c5c": "#a86c25"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hat/minsara-crown",
@@ -1461,7 +1870,8 @@
       "path": "assets/items/hat/minsara-crown.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "hat/winter-beanie",
@@ -1471,7 +1881,8 @@
       "path": "assets/items/hat/winter-beanie.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "hat/winter-beanie--blue",
@@ -1489,7 +1900,8 @@
         "#0f7700": "#001a54",
         "#16a800": "#425888",
         "#149800": "#2f4c8e"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hat/winter-beanie--purple",
@@ -1507,7 +1919,8 @@
         "#0f7700": "#4c216d",
         "#16a800": "#8d4eaf",
         "#149800": "#733994"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hat/winter-beanie--red",
@@ -1525,7 +1938,8 @@
         "#0f7700": "#7b1e1e",
         "#16a800": "#c34848",
         "#149800": "#b43e3e"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "hat/wizard-hat",
@@ -1540,7 +1954,8 @@
       "path": "assets/items/hat/wizard-hat.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "hat/wizard-hat--blue",
@@ -1559,7 +1974,8 @@
       "frameHeight": 78,
       "walkTextures": {},
       "sourceItem": "hat/wizard-hat",
-      "hue": 0
+      "hue": 0,
+      "inventoryRelease": 0
     },
     {
       "id": "hat/wizard-hat--dark",
@@ -1579,7 +1995,8 @@
       "frameHeight": 78,
       "walkTextures": {},
       "sourceItem": "hat/wizard-hat",
-      "hue": 0
+      "hue": 0,
+      "inventoryRelease": 0
     },
     {
       "id": "hat/wizard-hat--green",
@@ -1598,7 +2015,8 @@
       "frameHeight": 78,
       "walkTextures": {},
       "sourceItem": "hat/wizard-hat",
-      "hue": 0
+      "hue": 0,
+      "inventoryRelease": 0
     },
     {
       "id": "hat/wizard-hat--purple",
@@ -1617,7 +2035,8 @@
       "frameHeight": 78,
       "walkTextures": {},
       "sourceItem": "hat/wizard-hat",
-      "hue": 0
+      "hue": 0,
+      "inventoryRelease": 0
     },
     {
       "id": "hat/wizard-hat--yellow",
@@ -1636,7 +2055,8 @@
       "frameHeight": 78,
       "walkTextures": {},
       "sourceItem": "hat/wizard-hat",
-      "hue": 0
+      "hue": 0,
+      "inventoryRelease": 0
     },
     {
       "id": "pants/baggy-gray-pants",
@@ -1646,7 +2066,8 @@
       "path": "assets/items/pants/baggy-gray-pants.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "pants/baggy-gray-pants--black",
@@ -1664,7 +2085,8 @@
         "#3f3f3f": "#141923",
         "#a6a6a6": "#4a5261",
         "#626262": "#252b36"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "pants/baggy-gray-pants--white",
@@ -1682,7 +2104,8 @@
         "#3f3f3f": "#8197ab",
         "#a6a6a6": "#fafcff",
         "#626262": "#bccbd9"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "pants/blue-jeans",
@@ -1692,7 +2115,8 @@
       "path": "assets/items/pants/blue-jeans.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "pants/blue-jeans--black",
@@ -1710,7 +2134,8 @@
         "#001a54": "#141923",
         "#4f669a": "#4a5261",
         "#1b356e": "#252b36"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "pants/blue-jeans--burgundy",
@@ -1728,7 +2153,8 @@
         "#1b356e": "#6e1b35",
         "#425888": "#884258",
         "#4f669a": "#9a4f66"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "pants/blue-jeans--gray",
@@ -1746,7 +2172,8 @@
         "#001a54": "#3f3f3f",
         "#4f669a": "#a6a6a6",
         "#1b356e": "#626262"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "pants/blue-jeans--green",
@@ -1764,7 +2191,8 @@
         "#1b356e": "#1b6e1d",
         "#425888": "#428843",
         "#4f669a": "#4f9a51"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "pants/blue-jeans--purple",
@@ -1782,7 +2210,8 @@
         "#1b356e": "#541b6e",
         "#425888": "#724288",
         "#4f669a": "#834f9a"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "pants/blue-shorts",
@@ -1792,7 +2221,8 @@
       "path": "assets/items/pants/blue-shorts.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "pants/blue-shorts--black",
@@ -1809,7 +2239,8 @@
         "#486bba": "#4a5261",
         "#00277d": "#171c27",
         "#2f4c8e": "#303541"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "pants/blue-shorts--burgundy",
@@ -1827,7 +2258,8 @@
         "#2f4c8e": "#8e2f4c",
         "#486bba": "#ba486b",
         "#ffffff": "#ffffff"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "pants/blue-shorts--gray",
@@ -1844,7 +2276,8 @@
         "#486bba": "#a6a6a6",
         "#00277d": "#3f3f3f",
         "#2f4c8e": "#626262"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "pants/blue-shorts--green",
@@ -1862,7 +2295,8 @@
         "#2f4c8e": "#2f8e32",
         "#486bba": "#48ba4b",
         "#ffffff": "#ffffff"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "pants/blue-shorts--purple",
@@ -1880,7 +2314,8 @@
         "#2f4c8e": "#712f8e",
         "#486bba": "#9748ba",
         "#ffffff": "#ffffff"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "pants/training-pants",
@@ -1890,7 +2325,8 @@
       "path": "assets/items/pants/training-pants.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "pants/training-pants--black",
@@ -1907,7 +2343,8 @@
         "#486bba": "#4a5261",
         "#00277d": "#171c27",
         "#2f4c8e": "#303541"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "pants/training-pants--burgundy",
@@ -1925,7 +2362,8 @@
         "#2f4c8e": "#8e2f4c",
         "#486bba": "#ba486b",
         "#ffffff": "#ffffff"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "pants/training-pants--gray",
@@ -1942,7 +2380,8 @@
         "#486bba": "#a6a6a6",
         "#00277d": "#3f3f3f",
         "#2f4c8e": "#626262"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "pants/training-pants--green",
@@ -1960,7 +2399,8 @@
         "#2f4c8e": "#2f8e32",
         "#486bba": "#48ba4b",
         "#ffffff": "#ffffff"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "pants/training-pants--purple",
@@ -1978,7 +2418,8 @@
         "#2f4c8e": "#712f8e",
         "#486bba": "#9748ba",
         "#ffffff": "#ffffff"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "pants/training-pants--white",
@@ -1995,7 +2436,8 @@
         "#486bba": "#fafcff",
         "#00277d": "#8197ab",
         "#2f4c8e": "#bccbd9"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/black-shirt",
@@ -2006,7 +2448,8 @@
       "path": "assets/items/shirt/black-shirt.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/blue-shirt",
@@ -2017,7 +2460,8 @@
       "path": "assets/items/shirt/blue-shirt.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/expedition-coat",
@@ -2027,7 +2471,8 @@
       "path": "assets/items/shirt/expedition-coat.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/green-shirt",
@@ -2038,7 +2483,8 @@
       "path": "assets/items/shirt/green-shirt.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/red-dress",
@@ -2048,7 +2494,8 @@
       "path": "assets/items/shirt/red-dress.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/red-dress--black",
@@ -2065,7 +2512,8 @@
         "#ed4949": "#303541",
         "#ff5e5e": "#4a5261",
         "#bc2300": "#141923"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/red-dress--blue",
@@ -2082,7 +2530,8 @@
         "#bc2300": "#003bbc",
         "#ed4949": "#499bed",
         "#ff5e5e": "#5eafff"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/red-dress--green",
@@ -2099,7 +2548,8 @@
         "#bc2300": "#00bc23",
         "#ed4949": "#49ed49",
         "#ff5e5e": "#5eff5e"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/red-dress--purple",
@@ -2116,7 +2566,8 @@
         "#bc2300": "#b000bc",
         "#ed4949": "#c449ed",
         "#ff5e5e": "#d75eff"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/red-dress--white",
@@ -2133,7 +2584,8 @@
         "#ed4949": "#e4edf5",
         "#ff5e5e": "#fafcff",
         "#bc2300": "#8197ab"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/red-shirt",
@@ -2144,7 +2596,8 @@
       "path": "assets/items/shirt/red-shirt.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/red-shirt--gray",
@@ -2162,7 +2615,8 @@
         "#d35151": "#8f8f8f",
         "#b43e3e": "#626262",
         "#7b1e1e": "#3f3f3f"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/red-shirt--pink",
@@ -2180,7 +2634,8 @@
         "#d35151": "#d35d9f",
         "#b43e3e": "#b44884",
         "#7b1e1e": "#7b2455"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/simple-red-shirt",
@@ -2190,7 +2645,8 @@
       "path": "assets/items/shirt/simple-red-shirt.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/simple-red-shirt--black",
@@ -2207,7 +2663,8 @@
         "#f56666": "#505050",
         "#e04a4a": "#444444",
         "#a72c2c": "#2e2e2e"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/simple-red-shirt--blue",
@@ -2224,7 +2681,8 @@
         "#f56666": "#6692f5",
         "#e04a4a": "#4a77e0",
         "#a72c2c": "#2c51a7"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/simple-red-shirt--gray",
@@ -2241,7 +2699,8 @@
         "#f56666": "#a6a6a6",
         "#e04a4a": "#8f8f8f",
         "#a72c2c": "#626262"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/simple-red-shirt--green",
@@ -2258,7 +2717,8 @@
         "#f56666": "#66f568",
         "#e04a4a": "#4ae04c",
         "#a72c2c": "#2ca72e"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/simple-red-shirt--pink",
@@ -2275,7 +2735,8 @@
         "#f56666": "#f587bd",
         "#e04a4a": "#e068a2",
         "#a72c2c": "#a74574"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/winter-sweater",
@@ -2285,7 +2746,8 @@
       "path": "assets/items/shirt/winter-sweater.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/winter-sweater--black-white",
@@ -2307,7 +2769,8 @@
         "#6159d4": "#bccbd9",
         "#847ed3": "#e4edf5",
         "#655ecb": "#9eafbf"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/winter-sweater--blue",
@@ -2329,7 +2792,8 @@
         "#6159d4": "#597ed4",
         "#847ed3": "#7e97d3",
         "#655ecb": "#5e7dcb"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/winter-sweater--green",
@@ -2351,7 +2815,8 @@
         "#6159d4": "#59d461",
         "#847ed3": "#7ed384",
         "#655ecb": "#5ecb65"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/winter-sweater--red",
@@ -2373,7 +2838,8 @@
         "#6159d4": "#d45961",
         "#847ed3": "#d37e84",
         "#655ecb": "#cb5e65"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/winter-sweater--turquoise-pearl",
@@ -2395,7 +2861,8 @@
         "#6159d4": "#a27ae5",
         "#847ed3": "#d8b8ff",
         "#655ecb": "#7757bc"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/wizard-torso",
@@ -2410,7 +2877,8 @@
       "path": "assets/items/shirt/wizard-torso.png",
       "frameWidth": 64,
       "frameHeight": 78,
-      "walkTextures": {}
+      "walkTextures": {},
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/wizard-torso--blue",
@@ -2431,7 +2899,8 @@
       "frameHeight": 78,
       "walkTextures": {},
       "sourceItem": "shirt/wizard-torso",
-      "hue": 0
+      "hue": 0,
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/wizard-torso--dark",
@@ -2453,7 +2922,8 @@
       "frameHeight": 78,
       "walkTextures": {},
       "sourceItem": "shirt/wizard-torso",
-      "hue": 0
+      "hue": 0,
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/wizard-torso--green",
@@ -2474,7 +2944,8 @@
       "frameHeight": 78,
       "walkTextures": {},
       "sourceItem": "shirt/wizard-torso",
-      "hue": 0
+      "hue": 0,
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/wizard-torso--purple",
@@ -2495,7 +2966,8 @@
       "frameHeight": 78,
       "walkTextures": {},
       "sourceItem": "shirt/wizard-torso",
-      "hue": 0
+      "hue": 0,
+      "inventoryRelease": 0
     },
     {
       "id": "shirt/wizard-torso--yellow",
@@ -2516,7 +2988,8 @@
       "frameHeight": 78,
       "walkTextures": {},
       "sourceItem": "shirt/wizard-torso",
-      "hue": 0
+      "hue": 0,
+      "inventoryRelease": 0
     },
     {
       "id": "shoes/gray-shoes",
@@ -2535,7 +3008,8 @@
           "texture": "clothing:shoes/gray-shoes:walk-2",
           "path": "assets/items/shoes/gray-shoes-walk-2.png"
         }
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "shoes/gray-shoes--blue",
@@ -2557,7 +3031,8 @@
       },
       "sourceItem": "shoes/gray-shoes",
       "hue": 0,
-      "tint": 7845871
+      "tint": 7845871,
+      "inventoryRelease": 0
     },
     {
       "id": "shoes/gray-shoes--burgundy",
@@ -2579,7 +3054,8 @@
       },
       "sourceItem": "shoes/gray-shoes",
       "hue": 0,
-      "tint": 13402777
+      "tint": 13402777,
+      "inventoryRelease": 0
     },
     {
       "id": "shoes/gray-shoes--green",
@@ -2601,7 +3077,8 @@
       },
       "sourceItem": "shoes/gray-shoes",
       "hue": 0,
-      "tint": 9423255
+      "tint": 9423255,
+      "inventoryRelease": 0
     },
     {
       "id": "shoes/red-sneakers",
@@ -2620,7 +3097,8 @@
           "texture": "clothing:shoes/red-sneakers:walk-2",
           "path": "assets/items/shoes/red-sneakers-walk-2.png"
         }
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "shoes/red-sneakers--black",
@@ -2646,7 +3124,8 @@
         "#551010": "#171c27",
         "#ac3232": "#303541",
         "#d76b6b": "#4a5261"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "shoes/red-sneakers--blue",
@@ -2672,7 +3151,8 @@
         "#551010": "#102755",
         "#ac3232": "#325bac",
         "#d76b6b": "#6b8fd7"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "shoes/red-sneakers--green",
@@ -2698,7 +3178,8 @@
         "#551010": "#10551b",
         "#ac3232": "#32ac47",
         "#d76b6b": "#6bd77d"
-      }
+      },
+      "inventoryRelease": 0
     },
     {
       "id": "shoes/red-sneakers--purple",
@@ -2724,7 +3205,8 @@
         "#551010": "#3d1b60",
         "#ac3232": "#8650b5",
         "#d76b6b": "#b888df"
-      }
+      },
+      "inventoryRelease": 0
     }
   ]
 }

@@ -1,0 +1,32 @@
+{
+  "name": "שייק תות",
+  "variants": [
+    {
+      "id": "vanilla",
+      "name": "שייק וניל",
+      "palette": {
+        "#ffb5e8": "#ffe2a3",
+        "#ffdff5": "#fff4d5",
+        "#e48cc9": "#d8b779"
+      }
+    },
+    {
+      "id": "chocolate",
+      "name": "שייק שוקולד",
+      "palette": {
+        "#ffb5e8": "#b77d5d",
+        "#ffdff5": "#e5b18a",
+        "#e48cc9": "#86513e"
+      }
+    },
+    {
+      "id": "pistachio",
+      "name": "שייק פיסטוק",
+      "palette": {
+        "#ffb5e8": "#b9dc91",
+        "#ffdff5": "#e5f2c8",
+        "#e48cc9": "#85af67"
+      }
+    }
+  ]
+}

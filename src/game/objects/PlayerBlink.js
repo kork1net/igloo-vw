@@ -16,7 +16,8 @@ function closedEyesTexture(scene, sourceKey) {
         const frame = texture.get(name);
         // Eyes are isolated 5x7 pixel blocks in the provided character sheets.
         // Exclude the face outline and mouth; back-facing frames have no eyes.
-        for (let y = 22; y <= 28; y++) for (let x = 8; x < 52; x++) {
+        const faceOffset = sourceKey === 'player-sit' ? 6 : 0;
+        for (let y = 22 + faceOffset; y <= 28 + faceOffset; y++) for (let x = 8; x < 52; x++) {
             const sx = frame.cutX + x, sy = frame.cutY + y;
             if (!dark(sx, sy) || dark(sx - 1, sy) || dark(sx, sy - 1)) continue;
             let eye = true;

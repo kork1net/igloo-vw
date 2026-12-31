@@ -385,6 +385,7 @@ io.on('connection', (socket) => {
     let inventory;
     try {
         inventories.rememberRoom(user, room);
+        inventories.grantNewYearGift(user, getCatalog());
         inventory = inventories.snapshot(user, getCatalog());
     }
     catch (error) {
@@ -429,6 +430,10 @@ io.on('connection', (socket) => {
         isMoving: false,
         minigame: null,
         afk: false,
+        seated: false,
+        dancing: false,
+        danceStartedAt: null,
+        jumpStartedAt: null,
         trading: false
     });
     socket.emit('inventoryUpdated', inventory);
@@ -858,6 +863,8 @@ io.on('connection', (socket) => {
         () => inventories.acknowledgeGift(user, request?.id, request?.senderId), reply));
     socket.on('rank:ackReward', (request, reply) => inventoryAction(
         () => inventories.acknowledgeRankReward(user, request?.id), reply));
+    socket.on('event:ackGift', (request, reply) => inventoryAction(
+        () => inventories.acknowledgeSeasonalGift(user, request?.id), reply));
     const questGround = new QuestGround(roomColliders, resolveMovement);
     socket.on('quest:search', (request, reply) => {
         if (typeof reply !== 'function') return;
@@ -955,6 +962,71 @@ io.on('connection', (socket) => {
         reply({ ok: true, active: player.afk });
     });
 
+    socket.on('player:sit', (request, reply) => {
+        if (typeof reply !== 'function') return;
+        if (!accounts.authenticate(token) || typeof request?.active !== 'boolean'
+            || request.direction !== undefined && (!Number.isInteger(request.direction) || request.direction < 0 || request.direction > 6)
+            || request.facingLeft !== undefined && typeof request.facingLeft !== 'boolean') {
+            reply({ ok: false, error: 'בקשת ישיבה לא תקינה.' }); return;
+        }
+        const player = players.get(socket.id);
+        if (!player) { reply({ ok: false, error: 'השחקן אינו מחובר.' }); return; }
+        if (request.direction !== undefined) player.direction = request.direction;
+        if (request.facingLeft !== undefined) player.facingLeft = request.facingLeft;
+        player.seated = request.active;
+        player.jumpStartedAt = null;
+        player.dancing = false;
+        player.danceStartedAt = null;
+        player.isMoving = false;
+        player.isRunning = false;
+        if (background) background.target = null;
+        broadcastPlayer(player);
+        reply({ ok: true, active: player.seated });
+    });
+
+    socket.on('player:dance', (request, reply) => {
+        if (typeof reply !== 'function') return;
+        if (!accounts.authenticate(token) || typeof request?.active !== 'boolean') {
+            reply({ ok: false, error: 'בקשת תנועה לא תקינה.' }); return;
+        }
+        const player = players.get(socket.id);
+        if (!player) { reply({ ok: false, error: 'השחקן אינו מחובר.' }); return; }
+        player.dancing = request.active;
+        player.jumpStartedAt = null;
+        player.danceStartedAt = request.active ? Date.now() : null;
+        if (request.active) player.seated = false;
+        player.isMoving = false; player.isRunning = false;
+        if (background) background.target = null;
+        broadcastPlayer(player);
+        reply({ ok: true, active: player.dancing, startedAt: player.danceStartedAt });
+    });
+
+    socket.on('player:jump', (request, reply) => {
+        if (typeof reply !== 'function') return;
+        if (!accounts.authenticate(token) || !request || typeof request !== 'object' || Array.isArray(request)
+            || request.active !== undefined && typeof request.active !== 'boolean'
+            || request.direction !== undefined && (!Number.isInteger(request.direction) || request.direction < 0 || request.direction > 6)
+            || request.facingLeft !== undefined && typeof request.facingLeft !== 'boolean') {
+            reply({ ok: false, error: 'בקשת קפיצה לא תקינה.' }); return;
+        }
+        const player = players.get(socket.id);
+        if (!player) { reply({ ok: false, error: 'השחקן אינו מחובר.' }); return; }
+        if (request.active === false) {
+            player.jumpStartedAt = null;
+            broadcastPlayer(player);
+        } else if (player.jumpStartedAt === null) {
+            if (request.direction !== undefined) player.direction = request.direction;
+            if (request.facingLeft !== undefined) player.facingLeft = request.facingLeft;
+            // Keep a stable phase for every loop and for late room observers.
+            player.jumpStartedAt = Date.now();
+            player.seated = false; player.dancing = false; player.danceStartedAt = null;
+            player.isMoving = false; player.isRunning = false;
+            if (background) background.target = null;
+            broadcastPlayer(player);
+        }
+        reply({ ok: true, startedAt: player.jumpStartedAt });
+    });
+
     socket.on('admin:vanish', (request, reply) => {
         if (typeof reply !== 'function') return;
         if (!accounts.authenticate(token)?.isAdmin || typeof request?.active !== 'boolean') {
@@ -1024,6 +1096,9 @@ io.on('connection', (socket) => {
         const requestedY = Math.max(margin, Math.min(720 - margin, position.y));
         const dx = requestedX - player.x, dy = requestedY - player.y;
         const distance = Math.hypot(dx, dy);
+        if (distance > 0.01 || position.isMoving === true) {
+            player.seated = false; player.dancing = false; player.danceStartedAt = null; player.jumpStartedAt = null;
+        }
         const ratio = distance > movementCredit ? movementCredit / distance : 1;
         const limited = { x: player.x + dx * ratio, y: player.y + dy * ratio };
         const bounded = {
@@ -1058,6 +1133,9 @@ io.on('connection', (socket) => {
         const target = background.target;
         const previous = { x: player.x, y: player.y };
         if (target) {
+            player.seated = false;
+            player.dancing = false; player.danceStartedAt = null;
+            player.jumpStartedAt = null;
             const dx = target.x - player.x;
             const dy = target.y - player.y;
             const distance = Math.hypot(dx, dy);

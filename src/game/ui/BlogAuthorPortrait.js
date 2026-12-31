@@ -1,6 +1,7 @@
 import { clothingSlots, getClothingItem } from '../items/Clothing';
 import { requestBlogAuthor } from '../network/Auth';
 import { createExpandedHandSheet } from '../items/ExpandedHandSheet';
+import { balloonRainbowColors } from '../items/NewYearBalloon';
 
 function loadImage(path) {
     return new Promise((resolve, reject) => {
@@ -22,10 +23,12 @@ async function layer(item, fallback) {
     context.drawImage(image, 0, 0, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
     if (item?.tint !== undefined || item?.palette) {
         const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+        const rainbow = balloonRainbowColors(item, pixels, canvas.width, canvas.height);
         for (let i = 0; i < pixels.data.length; i += 4) {
             const key = '#' + [pixels.data[i], pixels.data[i + 1], pixels.data[i + 2]]
                 .map(channel => channel.toString(16).padStart(2, '0')).join('');
-            const replacement = item.palette?.[key];
+            const striped = rainbow?.(parseInt(key.slice(1), 16), (i / 4) % canvas.width, Math.floor(i / 4 / canvas.width));
+            const replacement = striped === undefined ? item.palette?.[key] : '#' + striped.toString(16).padStart(6, '0');
             if (replacement) {
                 const color = parseInt(replacement.slice(1), 16);
                 pixels.data[i] = color >> 16; pixels.data[i + 1] = (color >> 8) & 255; pixels.data[i + 2] = color & 255;

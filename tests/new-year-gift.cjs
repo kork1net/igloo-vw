@@ -1,0 +1,56 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const { Inventories } = require('../server/inventory.cjs');
+const { buildCatalog } = require('../scripts/item-catalog.cjs');
+const event = require('../shared/new-year-gift.json');
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'igloo-new-year-'));
+const catalog = buildCatalog(), store = new Inventories(directory);
+const before = Date.parse(event.endsAt) - 1;
+try {
+    const user = { id: 'old-account', username: 'OldPlayer' };
+    store.load(user);
+    store.grantNewYearGift(user, catalog, before);
+    assert.equal(store.snapshot(user, catalog).quantities[event.itemId], 1);
+    assert.equal(store.snapshot(user, catalog).seasonalGifts.length, 1);
+    store.grantNewYearGift(user, catalog, before);
+    assert.equal(store.snapshot(user, catalog).quantities[event.itemId], 1);
+    const restarted = new Inventories(directory);
+    restarted.grantNewYearGift(user, catalog, before);
+    assert.equal(restarted.snapshot(user, catalog).quantities[event.itemId], 1);
+    restarted.acknowledgeSeasonalGift(user, event.id);
+    restarted.acknowledgeSeasonalGift(user, event.id);
+    restarted.grantNewYearGift(user, catalog, before);
+    assert.equal(restarted.snapshot(user, catalog).seasonalGifts.length, 0);
+    assert.equal(restarted.snapshot(user, catalog).quantities[event.itemId], 1);
+    const fresh = { id: 'new-account', username: 'NewPlayer' };
+    store.grantNewYearGift(fresh, catalog, before);
+    assert.equal(store.snapshot(fresh, catalog).quantities[event.itemId], 1);
+    for (const [id, time] of [['cutoff', before + 1], ['after', before + 1000]]) {
+        const late = { id, username: id };
+        store.grantNewYearGift(late, catalog, time);
+        assert.equal(store.snapshot(late, catalog).quantities[event.itemId], undefined);
+        assert.deepEqual(store.snapshot(late, catalog).seasonalGifts, []);
+    }
+    assert.equal(new Date(before).toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' }), '2027-01-07');
+    const failed = { id: 'failed-save', username: 'FailedSave' };
+    const profile = store.load(failed), persist = store.persist;
+    store.persist = () => { throw Error('disk failure'); };
+    assert.throws(() => store.grantNewYearGift(failed, catalog, before), /disk failure/);
+    assert.deepEqual(store.load(failed), profile);
+    store.persist = persist;
+    store.grantNewYearGift(failed, catalog, before);
+    assert.equal(store.snapshot(failed, catalog).quantities[event.itemId], 1);
+    const full = { id: 'full-inventory', username: 'FullInventory' }, p = store.load(full);
+    store.persist(full, { ...p, items: [...p.items, event.itemId], quantities: { ...p.quantities, [event.itemId]: 20 } });
+    store.grantNewYearGift(full, catalog, before);
+    assert.equal(store.snapshot(full, catalog).seasonalGifts[0].pending, true);
+    const free = store.load(full);
+    store.persist(full, { ...free, quantities: { ...free.quantities, [event.itemId]: 19 } });
+    assert.equal(store.snapshot(full, catalog).quantities[event.itemId], 20);
+    assert.equal(store.snapshot(full, catalog).seasonalGifts[0].pending, false);
+    store.resetPlayer(user, { id: 'admin', isAdmin: true }, { id: 'reset-newyear-test', confirmUsername: user.username }, catalog);
+    store.grantNewYearGift(user, catalog, before);
+    assert.deepEqual(store.snapshot(user, catalog).seasonalGifts, []);
+    assert.equal(store.snapshot(user, catalog).quantities[event.itemId], undefined, 'A staff reset does not reissue a claimed seasonal gift');
+    console.log('PASS: existing and new accounts receive one atomic balloon gift, durable acknowledgement, Israel cutoff, cap reservation, failed-save retry and reset receipts');
+} finally { fs.rmSync(directory, { recursive: true, force: true }); }

@@ -9,6 +9,7 @@ import { resolveMovement } from '../../../shared/collision';
 import { roomMovementMargin } from '../../../shared/room-access';
 import { raisePlayerName } from './PlayerNameLayer';
 import { createAfkEffect } from './AfkEffect';
+import { updateJumpShadow } from './PlayerJump';
 
 // Keep movement math stable if another script replaces the global function.
 // The server independently enforces travel speed; this is only client stability.
@@ -37,7 +38,7 @@ export class Player {
 
 
         // Shadow
-        const shadow = scene.add.ellipse(
+        const shadow = this.shadow = scene.add.ellipse(
             0, 16, 42, 12, 0x7897a8, 0.35
         );
 
@@ -108,10 +109,53 @@ export class Player {
         this.afkBadge.setVisible(this.afk);
     }
 
+    setSeated(active) {
+        const seated = active === true;
+        if (seated) this.setJump(null);
+        if (seated) this.setDancing(false);
+        if (this.seated === seated) return;
+        this.seated = seated;
+        if (seated) {
+            this.moveTarget = null; this.isMoving = false; this.isRunning = false;
+            this.scene.pendingTransition = null;
+        }
+        this.updateAnimation(0, false);
+    }
+
     setTrading(active) {
         this.trading = active === true;
         this.tradeBadge.setVisible(this.trading);
         this.minigameBadge.setVisible(Boolean(this.minigame) && !this.trading);
+    }
+
+    setDancing(active, startedAt) {
+        const dancing = active === true;
+        if (dancing) {
+            this.setJump(null);
+            this.seated = false;
+            this.moveTarget = null; this.isMoving = false; this.isRunning = false;
+            this.scene.pendingTransition = null;
+        }
+        this.dancing = dancing;
+        this.clothing.setDancing(dancing, startedAt);
+        this.updateAnimation(0, false);
+    }
+
+    setJump(startedAt) {
+        const next = Number.isFinite(startedAt) ? startedAt : null;
+        if (this.jumpStartedAt === next) return;
+        this.jumpStartedAt = next;
+        this.clothing.jumpStartedAt = next;
+        if (next !== null) {
+            this.setDancing(false);
+            this.setSeated(false);
+            this.moveTarget = null; this.isMoving = false; this.isRunning = false;
+            this.scene.pendingTransition = null;
+        }
+        if (next === null && this.clothing.dance) {
+            this.clothing.dance.restore(); this.clothing.dance.update();
+        }
+        this.updateAnimation(0, false);
     }
 
     setShirtEquipped(equipped) {
@@ -148,6 +192,9 @@ export class Player {
     }
 
     setMoveTarget(x, y, run = false) {
+        this.setJump(null);
+        if (this.dancing) this.setDancing(false);
+        this.setSeated(false);
         this.isRunning = run;
 
         this.moveTarget = {
@@ -186,7 +233,7 @@ export class Player {
 
             // Idle when standing still
             this.body.setTexture(
-                'player',
+                this.seated ? 'player-sit' : 'player',
                 this.currentDirectionFrame
             );
         } else {
@@ -220,6 +267,7 @@ export class Player {
             this.body.x = 0;
         }
         this.clothing.update(this.currentDirectionFrame, this.facingLeft, this.body.x, this.body.texture.key);
+        updateJumpShadow(this.shadow, this.clothing.jumpHeight || 0);
     }
 
     update(delta) {

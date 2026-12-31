@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const registry = new Map([['auth', { user: { id: 'player' } }]]);
+const registry = new Map([['auth', { user: { id: 'player' } }], ['inventory', {level:3}]]);
 const scene = { registry, sys: { isActive: () => true }, input: { enabled: true },
     multiplayer: { socket: { connected: true } } };
 const context = vm.createContext({ settings: require('../shared/rank-settings.json'),
@@ -32,5 +32,7 @@ showNextRankUp(scene);
 assert.equal(registry.get('rankUpQueue').length, 0, 'Queued celebrations never leak across accounts');
 queueRankUp(scene, { level: 7 }, { level: 8 });
 queueRankUp(scene, { level: 8 }, { level: 9 });
-assert.deepEqual(Array.from(registry.get('rankUpQueue'), entry => [entry.from, entry.to]), [[7, 8]]);
+queueRankUp(scene, { level: 9 }, { level: 10 });
+queueRankUp(scene, { level: 10 }, { level: 11 });
+assert.deepEqual(Array.from(registry.get('rankUpQueue'), entry => [entry.from, entry.to]), [[7, 8], [8, 9], [9, 10]]);
 console.log('PASS: rank-up detection, no login/duplicate/demotion popup, ordered queue, minigame/modal deferral and account isolation');

@@ -1,0 +1,45 @@
+{
+  "name": "בלון 2027 טורקיז",
+  "variants": [
+    {
+      "id": "pink", "name": "בלון 2027 ורוד בהיר",
+      "palette": {
+        "#005b5d": "#8f2059", "#008b8f": "#c62b7a", "#009ca2": "#dd388b",
+        "#00a9ae": "#ec499b", "#30c5ca": "#fa68b2", "#33dce2": "#ff87c8",
+        "#55faff": "#ffb3df", "#c3fdff": "#ffe0f3"
+      }
+    },
+    {
+      "id": "lavender", "name": "בלון 2027 סגול בהיר",
+      "palette": {
+        "#005b5d": "#552987", "#008b8f": "#7d3fc4", "#009ca2": "#9253da",
+        "#00a9ae": "#a064eb", "#30c5ca": "#b57bfa", "#33dce2": "#c496ff",
+        "#55faff": "#ddbdff", "#c3fdff": "#f0e1ff"
+      }
+    },
+    {
+      "id": "sky-blue", "name": "בלון 2027 תכלת",
+      "palette": {
+        "#005b5d": "#1c568c", "#008b8f": "#247fc9", "#009ca2": "#3196e4",
+        "#00a9ae": "#42a8f4", "#30c5ca": "#5cbfff", "#33dce2": "#79d5ff",
+        "#55faff": "#b1eaff", "#c3fdff": "#dff7ff"
+      }
+    },
+    {
+      "id": "light-gold", "name": "בלון 2027 זהב בהיר",
+      "palette": {
+        "#005b5d": "#8b5a12", "#008b8f": "#bc831b", "#009ca2": "#d69c25",
+        "#00a9ae": "#eab22f", "#30c5ca": "#f8c84b", "#33dce2": "#ffdd68",
+        "#55faff": "#ffeca2", "#c3fdff": "#fff7d5"
+      }
+    },
+    {
+      "id": "rainbow", "name": "בלון 2027 צבעוני",
+      "palette": {
+        "#005b5d": "#70518c", "#008b8f": "#a47ec5", "#009ca2": "#dc9dc5",
+        "#00a9ae": "#efb4bd", "#30c5ca": "#f4d58e", "#33dce2": "#b9e5b2",
+        "#55faff": "#a8e5f2", "#c3fdff": "#efe4ff"
+      }
+    }
+  ]
+}

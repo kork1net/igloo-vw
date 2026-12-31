@@ -31,6 +31,14 @@ export function createQuestFind(scene) {
                     art.fillStyle(0xb98bda).fillRect(-5, -6, 10, 8);
                     art.fillStyle(0xdab5f4).fillRect(-4, -4, 8, 1);
                     art.fillStyle(0x9872b9).fillRect(5, 1, 9, 1);
+                } else if (spot.art === 'soft-glass') {
+                    art.fillStyle(0x819eb5).fillRect(-5, -4, 10, 8);
+                    art.fillStyle(0xcce6ef).fillRect(-4, -3, 8, 6);
+                    art.fillStyle(0xf0f8fc).fillRect(-3, -2, 2, 4);
+                } else if (spot.art === 'light-clasp') {
+                    art.fillStyle(0x626579).fillRect(-4, -3, 8, 6);
+                    art.fillStyle(0xa5a6b3).fillRect(-3, -2, 6, 4);
+                    art.fillStyle(0x626579).fillRect(-1, -1, 2, 2);
                 } else if (spot.art === 'star-fragment') {
                     // Small ink-like seals blend into the scenery without glow
                     // or a floating marker; their visible pixels remain clickable.

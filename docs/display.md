@@ -1,5 +1,15 @@
 # Display and fullscreen
 
+Admins have a `רקע בלבד` button above VANISH. It locally hides the HUD, site
+navigation, chat, players, residents, the snowman, names/status markers and
+temporary quest pickups, while keeping scenery and weather. F8 toggles it;
+Escape or a double click/tap on the map also restores the UI. Scene input cannot
+interact with the hidden world. Camera filters preserve each object's original
+visibility, alpha and vanish state, including peers joining during the view.
+Notifications wait until the view closes. Room shutdown restores the page and
+removes the capture listeners. No server permissions or other players' view are
+changed. Check: `--account-management --background-view`.
+
 F11 toggles fullscreen for the entire game container, including HTML chat and
 dialogs. F11 again or Escape exits fullscreen. Holding F11 does not toggle repeatedly.
 

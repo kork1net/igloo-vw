@@ -12,7 +12,7 @@ import { Player } from '../objects/Player';
 import { createAdminBadge } from '../objects/AdminBadge';
 import { createModeratorBadge } from '../objects/ModeratorBadge';
 import { openReport, openStaffInbox } from '../ui/Moderation';
-import { compareItems } from '../../../shared/item-order';
+import { compareItems, compareInventoryItems } from '../../../shared/item-order';
 import { openCoupon } from '../ui/Coupons';
 import { mountMobileWorld, mountMobileChat, anchorMobileHud, isPhone } from '../ui/MobileDisplay';
 import { mountWorldSiteNavigation } from '../ui/WorldSiteNavigation';
@@ -30,6 +30,7 @@ import { addItemRarityEffect } from '../ui/ItemRarityEffect';
 import { addRankingEffect, addLevelBadgePulse } from '../ui/RankingEffect';
 import { openAdminGrants } from '../ui/AdminGrants';
 import { createEmojiMenu } from '../ui/EmojiMenu';
+import { createMovementMenu } from '../ui/MovementMenu';
 import { openPurchaseConfirmation } from '../ui/PurchaseConfirmation';
 import { createQuestGround } from '../objects/QuestGround';
 import { createQuestFind } from '../objects/QuestFind';
@@ -37,6 +38,7 @@ import { createDarkEyeGlow } from '../items/DarkEyeGlow';
 import { createCrystalSweaterGlow, hasCrystalEffect } from '../items/CrystalSweaterGlow';
 import { catalogAllowedInRoom } from '../../../shared/shop-access';
 import { openWorldMap, preloadWorldMap } from '../ui/WorldMap';
+import { installBackgroundView } from '../ui/BackgroundView';
 
 export class BaseRoom extends Scene {
     constructor(key) {
@@ -237,6 +239,7 @@ export class BaseRoom extends Scene {
         anchorMobileHud(this, [logoutButton], { x: logoutButton.x, y: 14, right: true });
         anchorMobileHud(this, [exclusiveButton, exclusiveGlow, exclusiveDollar], { x: exclusiveButton.x, y: 14 });
         this.events.once('shutdown', () => this.closePlayerCard(false));
+        installBackgroundView(this);
         return this.player;
     }
 
@@ -312,6 +315,9 @@ export class BaseRoom extends Scene {
                 frameHeight: 78
             }
         );
+        this.load.spritesheet('player-sit', 'assets/characters/sit-tilemap.png', {
+            frameWidth: 64, frameHeight: 78
+        });
 
         this.load.spritesheet(
             'player-walk-2',
@@ -327,6 +333,7 @@ export class BaseRoom extends Scene {
         );
         this.load.image('admin-symbol', 'assets/ui/admin-symbol.png');
         this.load.image('emoji-button', 'assets/ui/emoji-button.png');
+        this.load.image('movement-button', 'assets/ui/movement-button.png');
         this.load.image('emojis', 'assets/ui/emojis.png');
         this.load.image('quest-mark', 'assets/ui/quest-mark.png');
         this.load.image('in-minigame-symbol', 'assets/ui/in-minigame-symbol.png');
@@ -397,12 +404,16 @@ export class BaseRoom extends Scene {
         const phone = isPhone();
         const barY = height - (phone ? 62 : 43);
         const barWidth = Math.min(width - 80, 650);
-        const inputWidth = phone ? 430 : barWidth - 310;
+        const inputWidth = phone ? 350 : barWidth - 310;
         const inputHeight = phone ? 60 : 38;
         const buttonWidth = phone ? 66 : 42;
-        const buttonSpacing = phone ? 76 : 48;
+        const buttonSpacing = phone ? 78 : 50;
         const buttonHeight = buttonWidth * 41 / 38;
-        const inputX = width / 2 - (phone ? 173 : 91);
+        const controlButtonHeight = phone ? 76 : 48;
+        const controlButtonWidth = controlButtonHeight * 38 / 41;
+        const controlsWidth = Math.ceil((buttonSpacing * 2 + controlButtonWidth + 24) / 4) * 4;
+        // Equal side-panel widths make the chat centre the whole group's centre.
+        const inputX = width / 2 + (buttonWidth + 2) / 2;
         const sendX = inputX - inputWidth / 2 - buttonWidth / 2 - 2;
 
         // Create HTML input with fixed dimensions
@@ -426,18 +437,21 @@ export class BaseRoom extends Scene {
 
         // Keep every frame edge on the SVG's four-pixel grid, including at
         // half-size display scales, so opposite borders rasterize equally.
-        const panelHeight = phone ? 104 : 72;
+        const panelHeight = phone ? 100 : 68;
         const panelY = Math.round((barY - panelHeight / 2) / 4) * 4 + panelHeight / 2;
-        const addBarPanel = (x, panelWidth) => this.add.nineslice(x, panelY, 'chat-bar-frame', undefined,
+        const addBarPanel = (x, panelWidth, role) => this.add.nineslice(x, panelY, 'chat-bar-frame', undefined,
             panelWidth, panelHeight, 12, 12, 12, 12)
-            .setScrollFactor(0).setDepth(100).setInteractive()
+            .setScrollFactor(0).setDepth(100).setData('hudPanel', role).setInteractive()
             .on('pointerdown', (pointer, localX, localY, event) => event.stopPropagation());
         const chatLeft = Math.floor((sendX - buttonWidth / 2 - 16) / 4) * 4;
         const chatRight = Math.ceil((inputX + inputWidth / 2 + 16) / 4) * 4;
-        addBarPanel((chatLeft + chatRight) / 2, chatRight - chatLeft);
-        const controlsWidth = phone ? 404 : 264;
-        const controlsX = chatRight + 12 + controlsWidth / 2;
-        addBarPanel(controlsX, controlsWidth);
+        addBarPanel((chatLeft + chatRight) / 2, chatRight - chatLeft, 'chat');
+        const panelGap = 8;
+        const controlsX = chatRight + panelGap + controlsWidth / 2;
+        const actionsX = chatLeft - panelGap - controlsWidth / 2;
+        addBarPanel(controlsX, controlsWidth, 'controls');
+        // Three action slots: emoji nearest the chat, movements, then coupons.
+        addBarPanel(actionsX, controlsWidth, 'actions');
 
         // Anchor the outer CSS box directly: Phaser measures the input's inner
         // dimensions, which would offset a centered input by its border/padding.
@@ -462,11 +476,11 @@ export class BaseRoom extends Scene {
         // Inventory button
 
         const inventoryButton = this.add.image(
-            controlsX - buttonSpacing * 2,
+            controlsX - buttonSpacing,
             panelY,
             'inv-button'
         )
-        .setDisplaySize(buttonWidth, buttonHeight)
+        .setDisplaySize(controlButtonWidth, controlButtonHeight)
         .setInteractive({ useHandCursor: true })
         .setDepth(101)
         .setScrollFactor(0);
@@ -479,10 +493,10 @@ export class BaseRoom extends Scene {
         this.addButtonHover(sendButton);
         this.addButtonHover(inventoryButton);
         const questButton = this.add.image(controlsX, panelY, 'quest-button')
-            .setScale(buttonHeight / this.textures.get('quest-button').getSourceImage().height)
+            .setDisplaySize(controlButtonWidth, controlButtonHeight)
             .setInteractive({ useHandCursor: true }).setDepth(101).setScrollFactor(0);
         this.addButtonHover(questButton);
-        const questReadyMark = this.add.image(questButton.x, panelY - buttonHeight / 2 - 9, 'quest-mark')
+        const questReadyMark = this.add.image(questButton.x, panelY - controlButtonHeight / 2 - 9, 'quest-mark')
             .setDepth(102).setScrollFactor(0);
         questReadyMark.setScale(22 / questReadyMark.height);
         const questReadyOutline = addHoverOutline(this, questReadyMark).setAlpha(1);
@@ -514,16 +528,16 @@ export class BaseRoom extends Scene {
             this.sound.play('wood-tap-ui');
             openActiveQuests(this);
         });
-        const couponButton = this.add.image(controlsX + buttonSpacing, panelY, 'coupon-button')
-            .setDisplaySize(buttonWidth, buttonHeight).setInteractive({ useHandCursor: true })
+        const couponButton = this.add.image(actionsX - buttonSpacing, panelY, 'coupon-button')
+            .setDisplaySize(controlButtonWidth, controlButtonHeight).setInteractive({ useHandCursor: true })
             .setDepth(101).setScrollFactor(0);
         this.addButtonHover(couponButton);
         couponButton.on('pointerdown', (pointer, localX, localY, event) => {
             event.stopPropagation(); this.emojiMenu?.setVisible(false);
             this.sound.play('wood-tap-ui'); openCoupon(this);
         });
-        const settingsButton = this.add.image(controlsX + buttonSpacing * 2, panelY, 'settings-button')
-            .setDisplaySize(buttonWidth, buttonHeight).setInteractive({ useHandCursor: true })
+        const settingsButton = this.add.image(controlsX + buttonSpacing, panelY, 'settings-button')
+            .setDisplaySize(controlButtonWidth, controlButtonHeight).setInteractive({ useHandCursor: true })
             .setDepth(101).setScrollFactor(0);
         this.addButtonHover(settingsButton);
         settingsButton.on('pointerdown', (pointer, localX, localY, event) => {
@@ -532,11 +546,21 @@ export class BaseRoom extends Scene {
             this.sound.play('wood-tap-ui');
             openSettings(this);
         });
-        this.emojiButton = this.add.image(controlsX - buttonSpacing, panelY, 'emoji-button')
-            .setDisplaySize(buttonWidth, buttonHeight).setInteractive({ useHandCursor: true })
+        this.emojiButton = this.add.image(actionsX + buttonSpacing, panelY, 'emoji-button')
+            .setDisplaySize(controlButtonWidth, controlButtonHeight).setInteractive({ useHandCursor: true })
             .setDepth(101).setScrollFactor(0);
         this.addButtonHover(this.emojiButton);
-        this.emojiMenu = createEmojiMenu(this, this.emojiButton, controlsX - buttonSpacing * 1.5, panelY - (phone ? 150 : 124));
+        this.emojiMenu = createEmojiMenu(this, this.emojiButton);
+        this.movementButton = this.add.image(actionsX, panelY, 'movement-button')
+            .setDisplaySize(controlButtonWidth, controlButtonHeight).setInteractive({ useHandCursor: true })
+            .setDepth(101).setScrollFactor(0);
+        this.addButtonHover(this.movementButton);
+        this.movementMenu = createMovementMenu(this, this.movementButton);
+        for (const [button, label] of [
+            [inventoryButton, 'תיק חפצים'], [questButton, 'משימות'],
+            [settingsButton, 'הגדרות'], [this.emojiButton, 'אימוג׳ים'],
+            [this.movementButton, 'תנועות'], [couponButton, 'מימוש קוד']
+        ]) this.addButtonTooltip(button, label, { hideOnPress: true });
 
         const mapHeight = phone ? 102 : 80;
         const mapY = Math.min(panelY, height - Math.ceil(mapHeight * 0.55) - 4);
@@ -745,7 +769,7 @@ export class BaseRoom extends Scene {
         this.inventoryCategory = category.id;
         const items = itemIds.map(getClothingItem)
             .filter(item => item && category.slots.includes(item.slot))
-            .sort(compareItems);
+            .sort(this.catalogOpen ? compareItems : compareInventoryItems);
         const centerX = width / 2;
         const centerY = height / 2 - 25;
         const panel = this.add.container(0, 0).setDepth(200).setScrollFactor(0);
@@ -768,7 +792,8 @@ export class BaseRoom extends Scene {
         const panelHeight = 620 - topTrim;
         const windowFrame = add(this.add.nineslice(centerX, panelY, this.catalogOpen ? 'window-frame' : 'inventory-window-frame',
             undefined, 860, panelHeight, 16, 16, 16, 16));
-        const exclusiveCatalog = this.catalogOpen && this.activeCatalogId === 'exclusive';
+        const balloonCatalog = this.catalogOpen && this.activeCatalogId === 'balloons';
+        const exclusiveCatalog = this.catalogOpen && ['exclusive', 'balloons'].includes(this.activeCatalogId);
         if (this.catalogOpen && this.activeCatalogId === 'wizard') windowFrame.setTint(0xc4b0ef);
         if (exclusiveCatalog) {
             windowFrame.setTint(0xffdc8b);
@@ -785,7 +810,7 @@ export class BaseRoom extends Scene {
             backdrop.fillStyle(0x815521, 0.2).fillRoundedRect(centerX - 130, centerY - 142, 522, 428, 12);
             backdrop.fillStyle(0xfffcf4, 1).fillRoundedRect(centerX - 134, centerY - 148, 522, 428, 12);
             backdrop.fillStyle(0xffefd0, 0.7).fillRoundedRect(centerX - 126, centerY - 140, 506, 72, 8);
-            text(centerX + 117, centerY - 183, 'החנות האקסקלוסיבית', 24)
+            text(centerX + 117, centerY - 183, balloonCatalog ? 'בלוני השנה החדשה · 2027' : 'החנות האקסקלוסיבית', 24)
                 .setStyle({ fontFamily: 'Rubik, Arial, sans-serif', fontStyle: 'bold', fontSize: '30px',
                     color: '#fff9e6', stroke: '#86561e', strokeThickness: 4,
                     shadow: { offsetX: 0, offsetY: 3, color: '#b58336', blur: 0, fill: true, stroke: false } });
@@ -803,7 +828,7 @@ export class BaseRoom extends Scene {
         if (!this.catalogOpen) addInventoryBackdrop(this, panel, centerX, centerY);
         add(this.add.rectangle(centerX, panelY, 860, panelHeight, 0x000000, 0)
             .setInteractive()).on('pointerdown', stopClick);
-        if (this.registry.get('auth')?.user?.isAdmin && !(this.catalogOpen && this.activeCatalogId === 'exclusive')) {
+        if (this.registry.get('auth')?.user?.isAdmin && !exclusiveCatalog) {
             const grants = text(centerX - 150, centerY - (this.catalogOpen ? 215 : 266), 'מתנות לשחקנים', 17)
                 .setInteractive({ useHandCursor: true });
             this.addButtonHover(grants);
@@ -984,6 +1009,26 @@ export class BaseRoom extends Scene {
                         reopen(this.inventoryPage);
                     } else this.toggleItem(item.id);
                 });
+                if (balloonCatalog) {
+                    const limited = text(x - 32, y + 41, 'זמין לזמן מוגבל!', 11).setStyle({
+                        fontStyle: 'bold', color: '#fff2c3', stroke: '#69451e', strokeThickness: 2
+                    }).setAngle(18).setScale(.94).setData('limitedItemId', item.id);
+                    // Keep the logical draw anchor while letting Canvas place
+                    // Hebrew punctuation correctly at this texture resolution.
+                    const syncLimitedStyle = limited.style.syncStyle;
+                    limited.canvas.dir = 'rtl';
+                    limited.style.syncStyle = function (canvas, context) {
+                        syncLimitedStyle.call(this, canvas, context);
+                        context.direction = 'rtl';
+                        context.textAlign = 'left';
+                    };
+                    limited.updateText();
+                    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                        const pulse = this.tweens.add({ targets: limited, scaleX: 1.04, scaleY: 1.04,
+                            duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+                        limited.once('destroy', () => pulse.stop());
+                    }
+                }
             });
         if (pages > 1) {
             const pageY = centerY + (this.catalogOpen ? 252 : 280);
@@ -1012,7 +1057,7 @@ export class BaseRoom extends Scene {
         openWindow(this, panel, overlay, animate);
     }
 
-    addButtonTooltip(button, text) {
+    addButtonTooltip(button, text, { hideOnPress = false } = {}) {
         const value = () => typeof text === 'function' ? text() : text;
         const label = this.add.text(0, 0, value(), {
             fontFamily: 'Rubik, Arial, sans-serif', fontSize: '13px', resolution: 2,
@@ -1032,6 +1077,7 @@ export class BaseRoom extends Scene {
         button.on('pointerover', pointer => { move(pointer); tooltip.setVisible(true); });
         button.on('pointermove', move);
         button.on('pointerout', hide);
+        if (hideOnPress) button.on('pointerdown', hide);
         const cleanup = () => {
             this.events.off('shutdown', cleanup);
             tooltip.destroy();

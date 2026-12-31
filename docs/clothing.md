@@ -1,5 +1,76 @@
 # Adding clothing
 
+## Sitting pose
+
+The movement menu has a looping 1100ms jump using the same six dressed sprite
+pieces as dancing. `PlayerJump.js` calculates anticipation, a 26-pixel airborne
+arc, arm raises, bent legs, landing and recovery; `PlayerDance.js` animates the
+joints without stretching the art. The held prop remains on the left arm, gloves
+stay on their arms, and accessories stay whole on the head. The ground shadow
+shrinks while airborne. World coordinates and collisions remain unchanged.
+The authenticated `player:jump` request shares one stable timestamp across all
+loops and room observers. Walking, sitting, dancing or clicking jump again stops
+it and restores the remembered facing. Reduced motion uses a static pose.
+Parameters live in `shared/player-motions.json`.
+Browser check: `--account-management --jump`.
+
+Movement icons use the original white sitting frame and fixed frames captured
+from the real six-piece dance/jump animations (`MovementFrame.js`). The captures
+preserve pixel size, are cached across rooms and release their temporary preview
+avatars, limb textures and render listeners immediately. Rotated frame captures
+render at four times their displayed resolution to preserve fine outlines. Only
+these thumbnails use linear sampling; the authored world sheets remain unchanged.
+Icons align to whole logical pixels, and hover scales their frames rather than
+repeatedly resizing the icon artwork.
+
+The movement menu also includes a simple dance. `PlayerDance.js` composites the
+front-facing body and equipped clothing into six rigid pieces (head, torso, two
+arms and two legs) and animates their joints. The entire held prop belongs to the
+left arm; gloves follow each arm instead. Source art and ownership are unchanged.
+Pieces rebuild only when equipment or gender changes, and their runtime textures
+are removed with the avatar. Names, chat and status markers remain independent.
+`player:dance` is authenticated and room-synchronized with a shared start time;
+walking, sitting or clicking dance again stops it. Reduced motion uses a static
+pose. Check with `node tests/sitting.cjs` and the production browser `--dance` flag.
+
+`assets/characters/sit-tilemap.png` uses the normal 64 x 78 direction frames.
+The movement menu makes sitting available to every player, using this authored pose without scaling
+the body. `SeatedClothing.js` keeps the six-pixel head/arm offset and separately
+projects each trouser leg and shoe for the seated direction. Side and forward
+diagonal legs turn 90 degrees with perspective; rear feet are hidden, front
+shoes show coloured soles with tread stripes. When barefoot, only a three-pixel
+inner trouser patch shows between the front-facing knees, without a waistband
+stripe. Rear
+diagonal trousers cover both folded legs, with only a two-pixel shoe tip visible
+at the outer edge. All sampling uses whole pixels.
+The rear trouser hem is masked to the seated body's last pixels; the body itself
+is never cropped. In side poses a separate near-arm layer covers the folded
+trousers below the sleeve, and shoes cover the full projected foot.
+Front and down-diagonal legs are redrawn above the shirt and jacket. A clipped
+copy of their trousers and their shoes remain above the skin layer. The central
+skin strip preserves the inner knee outlines and body colour when no trousers
+are equipped; trouser pixels stay inside those outlines. Upper crotch pixels
+stay behind the shirt. Both near and distant diagonal thighs cover the shirt.
+Shirt and jacket textures are also clipped behind those legs. In side poses
+shoes sit two pixels farther outward, mirrored for the left-facing direction.
+Their upper edge rises one pixel to keep a compact upright shape, with the sole
+on the original baseline.
+Down-diagonal shoe projections use the same compact 11 x 10 leg projection on
+both sides. Footwear uses a seven-pixel-wide cuff opening; when barefoot, that
+opening reveals four skin columns to match the other foot's visible size.
+Diagonal shoes fit their actual opaque source rows (six for gray shoes, eight
+for sneakers) into seven-pixel-wide, eleven-pixel-high toe caps. Their upper
+edge rises one pixel without changing trousers or the body's baseline.
+Skin layers copy the authored sitting pixels
+exactly, with no body scaling, reshaping or extension below the original feet.
+Sole colours are sampled from the recoloured shoe upper, excluding laces and
+outlines; tint and hue follow the original shoe. Side garment projections fill
+transparent template cutouts with neighbouring garment pixels and follow the
+body silhouette so hems and toes have no gaps.
+Held objects keep their original size. Movement stands the
+player up. The server validates `player:sit` pose changes and shares them with the
+room. The menu's sitting icon is the untinted front frame of the original sheet.
+
 Put a PNG sprite sheet in `public/assets/items/`. New hand-held items use the
 expanded hand template described below. No JavaScript changes are needed.
 Files directly in that directory are shirts, preserving `black-shirt.png`.
@@ -49,7 +120,24 @@ keep their aligned 64x78 cells and optional walking sheets. They use an independ
 Ownership, trading, saved outfits and multiplayer use the same item system.
 New items are not automatically added to shop catalogs.
 
+The inventory places newly released items first within each category. The
+versioned `shared/item-release-order.json` ledger is updated automatically by
+catalog generation when assets or variants are added. Commit it with the assets
+so the order remains identical locally and after deployment. Shop catalog sorting
+is independent. Milkshakes and all coffee cups, including the original cup, share
+the first release group; shake variants preserve the original red cherry and straw.
+
 ## Expanded hand templates
+
+Milkshakes (`strawberry-shake` and its variants) and `croissant` use the existing
+coffee cup's authored hand locations as their attachment reference. Their front
+art keeps its exact pixels and size; the remaining direction frames follow the
+cup's offsets, walking stability, visible layer and hidden straight-back pose.
+The down-left pose overrides the old cup's far-hand position with a 32-pixel
+shift onto the near arm. Milkshakes and the croissant cost 50 coins in the cafe;
+coffee cups retain their 30-coin price.
+Other expanded props retain their existing grips and layering. Browser check:
+`--account-management --cafe-hands`.
 
 From `hands/BlueWand.png` onward, new PNGs in `hands/` use the original character
 sheet with exactly **20 extra pixels on the left and 23 extra pixels on top**.

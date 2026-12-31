@@ -9,6 +9,7 @@ import { residents } from '../residents/residents';
 import { Resident } from '../objects/Resident';
 import { setWorldDepth } from '../objects/WorldDepth';
 import { createSquareTrees } from '../objects/SquareTrees';
+import { createBalloonCatalog } from '../objects/BalloonCatalog';
 
 export class Game extends BaseRoom {
     constructor() {
@@ -22,6 +23,7 @@ export class Game extends BaseRoom {
         this.load.image('island-heart-sign', 'assets/enviroment/IslandHeartSign.png');
         this.load.image('square-background-trees', 'assets/enviroment/treesSquare.png');
         this.load.image('square-fountain', 'assets/enviroment/fountaint.png');
+        this.load.image('balloons-catalog', 'assets/enviroment/balloons-catalouge.png');
         this.load.image('snow-game-snowman', 'assets/enviroment/snowman.png');
         this.load.image('shop-building', 'assets/enviroment/shop-building1.png');
         this.load.image('shop-building-door', 'assets/enviroment/shop-building-door.png');
@@ -121,6 +123,7 @@ export class Game extends BaseRoom {
         this.fountainOutline = addHoverOutline(this, this.fountain, {
             color: '#355775', thickness: 2, persistent: true
         });
+        this.balloonCatalog = createBalloonCatalog(this);
         this.createSquareDecor();
         this.islandHeartSign = this.add.image(width * 800 / 1280, height * 250 / 720, 'island-heart-sign')
             .setOrigin(0.5, 1).setScale(0.65);

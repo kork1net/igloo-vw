@@ -9,6 +9,7 @@ import { addButtonHover } from '../ui/ButtonHover';
 import { setWorldDepth } from '../objects/WorldDepth';
 import { createMinigameBadge } from '../objects/MinigameBadge';
 import { addLeaderboardButton } from '../ui/MinigameLeaderboard';
+import { showSecretReward } from '../ui/SecretReward';
 
 const fallingItemFrames = {
     snow: { frame: 0, size: 24 },
@@ -176,6 +177,13 @@ export function openSnowCatch(scene) {
                 recoverButton.hidden = true;
                 keys.clear();
                 startButton.focus();
+                if (r.questItem) showSecretReward(scene, {
+                    claimed: true, itemId: r.questItem.itemId,
+                    title: 'מצאתם את הצעיף של ליאו!',
+                    description: r.questItem.pending
+                        ? 'הצעיף הירוק נשמר לכם! פנו מקום לעותק נוסף בתיק כדי לקבל אותו, וחזרו לליאו.'
+                        : 'הצעיף הירוק נוסף לתיק החפצים שלכם! חזרו לליאו כדי להמשיך במשימה.'
+                });
             }
         },
         error(error) { resultLabel.textContent = error; recoverButton.hidden = false; message.hidden = false; }

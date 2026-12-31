@@ -5,12 +5,12 @@ import { getClothingItem } from '../items/Clothing';
 export function showSecretReward(scene, reward) {
     if (scene.adminModal) return;
     const overlay = document.createElement('div');
-    overlay.className = 'resident-screen'; overlay.dir = 'rtl';
+    overlay.className = `resident-screen ${reward.className || ''}`; overlay.dir = 'rtl';
     overlay.innerHTML = `<section class="resident-dialogue quest-rewards" role="dialog" aria-modal="true" aria-labelledby="secret-reward-title">
         <h2 id="secret-reward-title"></h2><p></p><div class="quest-prizes"></div><div class="quest-reward-actions"></div>
     </section>`;
-    overlay.querySelector('h2').textContent = reward.claimed ? 'מצאתם הפתעה!' : 'כבר מצאתם את הספל הסודי';
-    overlay.querySelector('p').textContent = reward.claimed ? 'הספל מהתמונה נוסף לתיק החפצים שלכם!' : 'הפרס הזה ניתן פעם אחת לכל שחקן.';
+    overlay.querySelector('h2').textContent = reward.title ?? (reward.claimed ? 'מצאתם הפתעה!' : 'כבר מצאתם את הספל הסודי');
+    overlay.querySelector('p').textContent = reward.description ?? (reward.claimed ? 'הספל מהתמונה נוסף לתיק החפצים שלכם!' : 'הפרס הזה ניתן פעם אחת לכל שחקן.');
     const item = getClothingItem(reward.itemId);
     if (item && scene.textures.exists(item.texture)) {
         const frame = scene.textures.getFrame(item.texture, 0);
@@ -33,7 +33,14 @@ export function showSecretReward(scene, reward) {
             overlay.querySelector('.quest-prizes').append(icon);
         }
     }
-    const close = () => { scene.sound.play('ui-close'); dismiss(); };
+    let closing = false;
+    const close = async () => {
+        if (closing) return;
+        closing = true;
+        try { await reward.onConfirm?.(); }
+        catch (error) { closing = false; overlay.querySelector('p').textContent = error.message; return; }
+        scene.sound.play('ui-close'); dismiss();
+    };
     overlay.querySelector('.quest-reward-actions').append(createQuestButton('close', close));
-    const dismiss = mountModal(scene, overlay, close);
+    const dismiss = mountModal(scene, overlay, close, reward.ownerKey || 'adminModal');
 }

@@ -12,6 +12,10 @@ const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'vw-production-browser-'
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 let browser, websocket, io;
 const peers = [];
+// Other feature scenarios do not interact with the seasonal login dialog.
+if (!process.argv.includes('--new-year-gift')) {
+    require('../server/inventory.cjs').Inventories.prototype.grantNewYearGift = () => {};
+}
 (async () => {
     const probe = net.createServer();
     await new Promise(resolve => probe.listen(0, resolve));
@@ -53,11 +57,19 @@ const peers = [];
         if (process.argv.includes('--leaderboards')) legacy.createdAt = new Date(Date.now() - 20 * 86400000).toISOString();
         seed.persistUser(legacy);
         const managed = await seed.register({ legalConsent: acceptedRegistrationConsent, username: 'ManagedTest', password: 'managed-test-password', birthDate: '2000-01-01' });
+        if(process.argv.includes('--movement-menu')) await seed.register({legalConsent:acceptedRegistrationConsent,username:'MoveObserver',password:'movement-observer-password',birthDate:'2000-01-01'});
         const { Inventories } = require('../server/inventory.cjs');
         const profiles = new Inventories(path.join(directory, 'data', 'players'));
         if(process.argv.includes('--quest-seven-find')) profiles.persist(auth.user,{...profiles.load(auth.user),rankRewardsThrough:require('../shared/rank-settings.json').maxLevel});
-        if(process.argv.includes('--rank-nine')) profiles.persist(auth.user,{...profiles.load(auth.user),rankRewardsThrough:8});
+        if(['--emoji-sheet','--sitting','--movement-menu','--dance','--jump','--cafe-hands','--background-view','--balloon-catalog'].some(flag=>process.argv.includes(flag))) profiles.persist(auth.user,{...profiles.load(auth.user),rankRewardsThrough:require('../shared/rank-settings.json').maxLevel});
+        if(process.argv.includes('--rank-nine')||process.argv.includes('--rank-ten')) profiles.persist(auth.user,{...profiles.load(auth.user),rankRewardsThrough:9});
         profiles.persist(managed.user, { ...profiles.load(managed.user), currency: 456, rankingPoints: 123, superCoins: 7 });
+        if(process.argv.includes('--snow-scarf')) {
+            profiles.persist(auth.user,{...profiles.load(auth.user),rankingPoints:4000,rankRewardsThrough:require('../shared/rank-settings.json').maxLevel});
+            profiles.acceptQuest(auth.user,'leo-before-dawn',require('../scripts/item-catalog.cjs').buildCatalog());
+            Inventories.prototype.rollQuestDrop=()=>true;
+        }
+        if(process.argv.includes('--movement-menu')) profiles.persist(managed.user,{...profiles.load(managed.user),rankRewardsThrough:require('../shared/rank-settings.json').maxLevel});
         if (process.argv.includes('--leaderboards')) {
             profiles.persist(auth.user, { ...profiles.load(auth.user), snowBest: 100, coffeeBest: 200, magicBest: 300 });
             profiles.persist(managed.user, { ...profiles.load(managed.user), snowBest: 200, coffeeBest: 400, magicBest: 600 });
@@ -70,7 +82,7 @@ const peers = [];
         });
     }
     let snowElapsed = 0;
-    if (process.argv.includes('--snow-rank-up')) {
+    if (process.argv.includes('--snow-rank-up')||process.argv.includes('--snow-scarf')) {
         const { Inventories } = require('../server/inventory.cjs');
         const newProfile = Inventories.prototype.newProfile;
         Inventories.prototype.newProfile = function (user) {
@@ -295,12 +307,80 @@ const peers = [];
         await until('document.body.classList.contains("mobile-world-needs-landscape")');
         await send('Emulation.setDeviceMetricsOverride',{width:844,height:390,deviceScaleFactor:2,mobile:true});
         await until('document.body.classList.contains("mobile-world")&&!document.body.classList.contains("mobile-world-needs-landscape")');
+        assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+            const panels=s.children.list.filter(o=>o.texture?.key==='chat-bar-frame');
+            if(panels.length!==3||panels.some(o=>o.x-o.width/2<0||o.x+o.width/2>1280||o.height!==100))return false;
+            const left=panels.find(o=>o.getData('hudPanel')==='actions'),right=panels.find(o=>o.getData('hudPanel')==='controls');
+            const map=s.mapButton;
+            return left.x-left.width/2>=90&&map.x+map.displayWidth/2<1280&&left.x<right.x;})()`),true,'Phone panels fit without covering the staff corner or map');
         assert.equal(await evaluate('document.body.classList.contains("native-app")'),false);
         assert.deepEqual(await evaluate('releaseErrors'),[]);
         console.log('PASS: phone browser portrait registration/login, landscape prompt and edge-to-edge game');
         await send('Browser.close').catch(()=>{});return;
     }
     if (process.argv.includes('--account-management')) {
+        if(process.argv.includes('--movement-menu')) {
+            await evaluate(`(() => {const f=document.querySelector('.account-panel form');f.elements.username.value='ManagedTest';f.elements.password.value='managed-test-password';f.requestSubmit();})()`);
+            await until(`!!document.querySelector('.game-chat-input')?.phaser.scene.movementButton&&document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.connected`);
+            assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                const coupon=s.children.list.find(o=>o.texture?.key==='coupon-button');
+                return !s.registry.get('auth').user.isAdmin&&!s.sitButton&&!s.backgroundViewButton&&coupon.x<s.movementButton.x&&s.movementButton.x<s.emojiButton.x;})()`),true);
+            const {io:connect}=require('socket.io-client');
+            const peer=connect(origin,{auth:{account:true},transports:['websocket'],reconnection:false});peers.push(peer);
+            await new Promise(resolve=>peer.once('connect',resolve));
+            const auth=await new Promise((resolve,reject)=>peer.timeout(5000).emit('auth:login',{username:'MoveObserver',password:'movement-observer-password'},(error,result)=>error?reject(error):resolve(result)));
+            const observer=connect(origin,{auth:{token:auth.token,room:'Game'},transports:['websocket'],reconnection:false});peers.push(observer);
+            await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Observer failed to enter room')),5000);observer.once('connect_error',reject);observer.once('currentPlayers',value=>{clearTimeout(timer);resolve(value);});});
+            for(const [direction,flip] of [[3,false],[6,true]]) {
+                await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene,p=s.player;
+                    p.moveTarget=null;p.isMoving=false;p.currentDirectionFrame=${direction};p.facingLeft=${flip};p.updateAnimation(0,false);
+                    s.movementButton.emit('pointerdown',{},0,0,{stopPropagation(){}});})()`);
+                await until(`document.querySelector('.game-chat-input').phaser.scene.movementMenu.alpha===1`);
+                assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene,m=s.movementMenu;
+                    const choices=m.list.filter(o=>o.getData('movementChoice')!==undefined),icon=m.list.find(o=>o.texture?.key==='player-sit');
+                    for(const motion of ['dance','jump']) {
+                        const frame=m.list.find(o=>o.getData('movementIcon')===motion);
+                        if(!frame||frame.texture.key!=='movement-frame:'+motion+':4x'||frame.angle!==0||frame.scaleX!==0.25||frame.vertexRoundMode!=='full')throw Error('Movement icon must use a captured high-density animation frame');
+                        const image=frame.texture.getSourceImage();
+                        if(frame.displayWidth>72||frame.displayHeight>76)throw Error('Movement frame must fit its choice without squeezing');
+                        if(image.width%4||image.height%4||frame.frame.source.scaleMode!==0)throw Error('Movement frame must retain high-resolution edges and its own sampling filter');
+                        if(!Number.isInteger(frame.x-frame.displayOriginX*frame.scaleX)||!Number.isInteger(frame.y-frame.displayOriginY*frame.scaleY))throw Error('Movement frame edges must align with logical pixels');
+                        const pixels=image.getContext('2d').getImageData(0,0,image.width,image.height).data;
+                        if(!pixels.some((v,i)=>i%4===3&&v))throw Error('Empty movement animation thumbnail');
+                    }
+                    if(s.textures.getTextureKeys().some(key=>key.startsWith('dance:')))throw Error('Temporary preview limb textures must be released');
+                    return choices.length===3&&choices[0].getData('movementChoice')==='sit'&&choices[1].getData('movementChoice')==='dance'&&choices[2].getData('movementChoice')==='jump'&&String(icon.frame.name)==='0'&&icon.tintTopLeft===0xffffff&&Math.abs(m.x-s.movementButton.x)<.01;})()`),true);
+                if(direction===3)fs.writeFileSync(path.join(os.tmpdir(),'igloo-movement-menu.png'),Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+                const visible=new Promise((resolve,reject)=>{
+                    const timer=setTimeout(()=>{observer.off('playerMoved',listener);reject(Error('Missing shared seated pose'));},5000);
+                    const listener=state=>{if(state.username==='ManagedTest'&&state.seated&&state.direction===direction&&state.facingLeft===flip){clearTimeout(timer);observer.off('playerMoved',listener);resolve(state);}};
+                    observer.on('playerMoved',listener);
+                });
+                const tilePosition=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                    const tile=s.movementMenu.list.find(o=>o.getData('movementChoice')==='sit'),m=tile.getWorldTransformMatrix(),r=s.game.canvas.getBoundingClientRect();
+                    return {x:r.left+m.tx*r.width/1280,y:r.top+m.ty*r.height/720};})()`);
+                await send('Input.dispatchMouseEvent',{type:'mouseMoved',...tilePosition});
+                assert.equal(await evaluate(`document.querySelector('#game-container > canvas').style.cursor`),'pointer');
+                await send('Input.dispatchMouseEvent',{type:'mousePressed',...tilePosition,button:'left',clickCount:1});
+                await send('Input.dispatchMouseEvent',{type:'mouseReleased',...tilePosition,button:'left',clickCount:1});
+                assert.notEqual(await evaluate(`document.querySelector('#game-container > canvas').style.cursor`),'pointer','Movement selection resets the hover cursor');
+                await visible;
+                await until(`document.querySelector('.game-chat-input').phaser.scene.player.seated===true`);
+                assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.player.body.texture.key`),'player-sit');
+                await until(`!document.querySelector('.game-chat-input').phaser.scene.movementMenu.visible`);
+                await evaluate(`(() => {const p=document.querySelector('.game-chat-input').phaser.scene.player;p.setMoveTarget(p.container.x+8,p.container.y);})()`);
+                await until(`document.querySelector('.game-chat-input').phaser.scene.player.seated===false`);
+            }
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                s.emojiButton.emit('pointerdown',{},0,0,{stopPropagation(){}});
+                s.movementButton.emit('pointerdown',{},0,0,{stopPropagation(){}});
+                if(s.emojiMenu.isOpen||!s.movementMenu.isOpen)throw Error('Movement menu must replace emoji menu');
+                s.emojiButton.emit('pointerdown',{},0,0,{stopPropagation(){}});
+                if(s.movementMenu.isOpen||!s.emojiMenu.isOpen)throw Error('Emoji menu must replace movement menu');})()`);
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: regular-player movement menu, original white sitting icon, facing preserved, room observers updated, walking stands up and popups share animation');
+            await send('Browser.close').catch(()=>{});return;
+        }
         await evaluate(`(() => {const f=document.querySelector('.account-panel form'); f.elements.username.value='ReleaseTest'; f.elements.password.value='release-test-password'; f.requestSubmit();})()`);
         await until('!!document.querySelector(".profile-completion-dialog")');
         assert.equal(await evaluate('!!document.querySelector(".game-chat-input")'), false);
@@ -309,32 +389,237 @@ const peers = [];
         await until('document.querySelector(".profile-completion-dialog .recovery-status").textContent.includes("מגיל 5")');
         await evaluate(`(() => {const f=document.querySelector('.profile-completion-dialog form'); f.elements.birthDate.value='2000-01-01'; f.elements.email.value=''; f.requestSubmit();})()`);
         await until('!!document.querySelector(".game-chat-input")?.phaser.scene.staffButton'); await sleep(550);
-        if(process.argv.includes('--rank-nine')) {
+        if(process.argv.includes('--sitting')) {
+            assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                for(const flip of [false,true]) {
+                    const id='fresh-side-'+flip,equipped={shirt:'shirt/winter-sweater',pants:'pants/blue-jeans',shoes:'shoes/red-sneakers'};
+                    s.multiplayer.addRemotePlayer(id,{username:'FreshSeat',x:640,y:500,direction:6,facingLeft:flip,seated:false,equipped});
+                    const p=s.multiplayer.remotePlayers.get(id);
+                    const check=()=>{const list=p.container.list,arm=p.clothing.seatedArm,shirt=p.clothing.sprites.get('shirt'),pants=p.clothing.sprites.get('pants');
+                        if(!arm?.visible||list.indexOf(arm)!==list.indexOf(pants)+1||list.indexOf(arm)>list.indexOf(shirt))throw Error('First side sitting must place the arm immediately above pants and below the sleeve');};
+                    p.seated=true;p.updateAvatar();check();
+                    const first=p.container.list.indexOf(p.clothing.seatedArm);
+                    p.seated=false;p.updateAvatar();p.seated=true;p.updateAvatar();check();
+                    if(p.container.list.indexOf(p.clothing.seatedArm)!==first)throw Error('First and repeated sitting must use identical arm layering');
+                    p.container.destroy();s.multiplayer.remotePlayers.delete(id);
+                }
+                return true;})()`),true);
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                for(const e of document.querySelectorAll('[data-quest-action=rank-up-done]'))e.click();
+                s.setVanishState(false);
+                s.player.setEquipment({hair:'hair/short-hair',shirt:'shirt/winter-sweater',pants:'pants/blue-jeans',shoes:'shoes/red-sneakers'});
+                s.multiplayer.addRemotePlayer('sit-view',{username:'SitView',x:740,y:540,seated:true,equipped:s.player.clothing.equipped});
+                if(s.sitButton)throw Error('Temporary admin sitting button must be removed');
+                s.movementButton.emit('pointerdown',{},0,0,{stopPropagation(){}});
+                s.movementMenu.list.find(o=>o.getData('movementChoice')==='sit').emit('pointerdown',{},0,0,{stopPropagation(){}});})()`);
+            await until(`document.querySelector('.game-chat-input').phaser.scene.player.seated===true`);
+            await sleep(500);
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                const equipment={hair:'hair/short-hair',shirt:'shirt/winter-sweater',pants:'pants/blue-jeans',shoes:'shoes/red-sneakers',hands:'hands/BlueWand'};
+                s.player.setEquipment(equipment);s.multiplayer.remotePlayers.get('sit-view').clothing.setEquipment(equipment);})()`);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.player.body.texture.key`),'player-sit');
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.multiplayer.remotePlayers.get('sit-view').body.texture.key`),'player-sit');
+            assert.equal(await evaluate(`(() => {const p=document.querySelector('.game-chat-input').phaser.scene.player;
+                for(let i=0;i<7;i++){p.currentDirectionFrame=i;p.updateAnimation(0,false);
+                    if([...p.clothing.sprites.values()].filter(s=>s.visible).length!==5)return false;
+                    for(const sprite of p.clothing.sprites.values())if(sprite.visible&&!sprite.texture.key.endsWith(':seated'))return false;}
+                p.currentDirectionFrame=0;p.updateAnimation(0,false);return true;})()`),true);
+            const poses=await evaluate(`(() => {
+                const p=document.querySelector('.game-chat-input').phaser.scene.player;
+                const equipment={...p.clothing.equipped};
+                const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=880;
+                const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
+                ctx.fillStyle='#e4f2ff';ctx.fillRect(0,0,canvas.width,canvas.height);
+                const directions=[0,1,2,3,4,5,6,6];
+                for(let row=0;row<4;row++)for(let column=0;column<8;column++) {
+                    p.setEquipment({...equipment,shirt:row>=2?'shirt/black-shirt':equipment.shirt,hands:row>=2?null:equipment.hands,shoes:row%2===0?row===2?'shoes/gray-shoes':equipment.shoes:null});
+                    p.currentDirectionFrame=directions[column];p.facingLeft=column===7;p.updateAnimation(0,false);
+                    if(p.body.isCropped)throw Error('Sitting must never crop the authored body');
+                    if([0,2,3].includes(directions[column])) {
+                        const knees=p.clothing.seatedKnees;
+                        if(!knees?.visible||p.container.list.indexOf(knees)<p.container.list.indexOf(p.clothing.sprites.get('shirt')))throw Error('Front knees must cover the shirt');
+                        if(row%2===0&&p.container.list.indexOf(p.clothing.sprites.get('shoes'))<p.container.list.indexOf(knees))throw Error('Soles must remain in front of the knees');
+                    } else if(p.clothing.seatedKnees?.visible)throw Error('Front knees must hide in other directions');
+                    if(directions[column]===6) {
+                        const arm=p.clothing.seatedArm;
+                        if(!arm?.visible||p.container.list.indexOf(arm)<p.container.list.indexOf(p.clothing.sprites.get('pants'))||p.container.list.indexOf(arm)>p.container.list.indexOf(p.clothing.sprites.get('shirt')))throw Error('Side arm must cover trousers and stay below the sleeve');
+                        if(arm.flipX!==p.body.flipX)throw Error('Side arm must mirror with the body');
+                        if(row%2===0) {
+                            const shoe=p.clothing.sprites.get('shoes');
+                            if(Math.abs(shoe.x-p.body.x-(p.facingLeft?-2:2)*p.clothing.scale)>.001)throw Error('Side shoes must sit two pixels outward');
+                        }
+                    }
+                    if(row%2===0&&p.container.list.indexOf(p.clothing.sprites.get('shoes'))<p.container.list.indexOf(p.clothing.sprites.get('shirt')))throw Error('Seated shoes must be in front of the shirt');
+                    const cx=column*128+64,baseline=row*220+165;
+                    ctx.fillStyle='#27475e';ctx.font='12px Arial';ctx.fillText('dir '+directions[column]+(column===7?' flipped':'')+(row%2?' bare':''),column*128+5,row*220+20);
+                    const garments=new Set([p.body,p.clothing.seatedArm,p.clothing.seatedKnees,p.clothing.seatedLegPants,...p.clothing.sprites.values()]);
+                    for(const sprite of p.container.list) {
+                        if(!garments.has(sprite)||!sprite.visible)continue;
+                        const f=sprite.frame,source=sprite.texture.getSourceImage();
+                        const height=sprite===p.body&&sprite.isCropped?65:f.cutHeight;
+                        ctx.save();ctx.translate(cx+sprite.x*2,baseline+sprite.y*2);
+                        if(sprite.flipX)ctx.scale(-1,1);
+                        ctx.drawImage(source,f.cutX,f.cutY,f.cutWidth,height,-f.cutWidth*sprite.originX*2,-f.cutHeight*sprite.originY*2,f.cutWidth*2,height*2);ctx.restore();
+                    }
+                }
+                p.setEquipment(equipment);p.currentDirectionFrame=0;p.facingLeft=false;p.updateAnimation(0,false);
+                return canvas.toDataURL('image/png').split(',')[1];})()`);
+            fs.writeFileSync(path.join(os.tmpdir(),'igloo-sitting-poses.png'),Buffer.from(poses,'base64'));
+            assert.equal(await evaluate(`(() => {
+                const p=document.querySelector('.game-chat-input').phaser.scene.player;
+                const equipped={...p.clothing.equipped};
+                const pixels=sprite=>{const image=sprite.texture.getSourceImage(),c=document.createElement('canvas');
+                    c.width=image.width;c.height=image.height;const ctx=c.getContext('2d');ctx.drawImage(image,0,0);
+                    return {width:c.width,data:ctx.getImageData(0,0,c.width,c.height).data};};
+                for(const [id,expected] of [
+                    ['shoes/red-sneakers',[172,50,50]],['shoes/red-sneakers--blue',[50,91,172]],
+                    ['shoes/red-sneakers--black',[48,53,65]],['shoes/gray-shoes',[105,105,105]]]) {
+                    p.setEquipment({...equipped,shoes:id});p.currentDirectionFrame=0;p.updateAnimation(0,false);
+                    const shoe=pixels(p.clothing.sprites.get('shoes'));
+                    const rgb=y=>Array.from(shoe.data.slice((y*shoe.width+24)*4,(y*shoe.width+24)*4+3));
+                    if(JSON.stringify(rgb(61))!==JSON.stringify(expected))throw Error('Wrong sole colour: '+id+' '+rgb(61));
+                    if(!rgb(62).every((channel,i)=>channel<expected[i]))throw Error('Sole tread must be visible');
+                }
+                for(const id of ['shoes/gray-shoes','shoes/red-sneakers'])for(const direction of [2,3]) {
+                    p.setEquipment({...equipped,shoes:id});p.currentDirectionFrame=direction;p.updateAnimation(0,false);
+                    const shoe=pixels(p.clothing.sprites.get('shoes'));
+                    const centres=direction===2?[16,30]:[29,43];
+                    for(const x of centres)for(let y=59;y<=68;y++) {
+                        if(!shoe.data[(y*shoe.width+direction*64+x)*4+3])throw Error('Both gray shoes and sneakers must fit their full diagonal toe height');
+                    }
+                }
+                for(const id of ['shoes/gray-shoes','shoes/red-sneakers'])for(const direction of [4,5]) {
+                    p.setEquipment({...equipped,shoes:id});p.currentDirectionFrame=direction;p.updateAnimation(0,false);
+                    const shoe=pixels(p.clothing.sprites.get('shoes')),pants=pixels(p.clothing.sprites.get('pants')),skin=pixels(p.body);
+                    let toePixels=0;
+                    for(let y=65;y<=69;y++)for(let x=0;x<64;x++) {
+                        const index=(y*shoe.width+direction*64+x)*4;
+                        if(shoe.data[index+3]) {
+                            if(!(direction===4?x>=42&&x<=43:x>=12&&x<=13))throw Error('Rear-diagonal shoe must not form a long strip under the player');
+                            toePixels++;
+                        }
+                        if(skin.data[index+3]&&skin.data[index]>200&&skin.data[index+1]>200&&skin.data[index+2]>200&&!shoe.data[index+3]&&!pants.data[index+3])throw Error('Rear-diagonal trousers must cover the full folded legs');
+                    }
+                    if(!toePixels)throw Error('Small outer shoe tip must remain visible');
+                }
+                p.setEquipment(equipped);p.currentDirectionFrame=6;p.updateAnimation(0,false);
+                const body=pixels(p.body),pants=pixels(p.clothing.sprites.get('pants')),shoes=pixels(p.clothing.sprites.get('shoes'));
+                for(let y=59;y<=69;y++)for(let x=19;x<=40;x++) {
+                    if(!body.data[(y*body.width+384+x)*4+3])continue;
+                    if(x<=34&&!pants.data[(y*pants.width+384+x)*4+3])throw Error('Side trouser pinhole at '+x+','+y);
+                    if(x>=31&&!shoes.data[(y*shoes.width+384+x)*4+3])throw Error('Side shoe gap at '+x+','+y);
+                }
+                for(const trousers of [null,equipped.pants]) {
+                    p.setEquipment({...equipped,pants:trousers,shoes:null,shirt:'shirt/black-shirt'});
+                    p.currentDirectionFrame=0;p.body.setTint(0x8ac8df);p.updateAnimation(0,false);
+                    if(p.clothing.seatedKnees.tintTopLeft!==p.body.tintTopLeft)throw Error('Knee and centre skin must match body colour');
+                    const skin=pixels(p.clothing.seatedKnees),original=pixels(p.body);
+                    for(const [x,y] of [[31,59],[32,59],[32,60],[32,61],[33,59]]) {
+                        if(skin.data[(y*skin.width+x)*4+3])throw Error('Knee skin must not create holes inside the shirt');
+                    }
+                    for(let y=62;y<=65;y++) {
+                        const index=(y*skin.width+32)*4,bodyIndex=(y*original.width+32)*4;
+                        if(JSON.stringify(Array.from(skin.data.slice(index,index+4)))!==JSON.stringify(Array.from(original.data.slice(bodyIndex,bodyIndex+4))))throw Error('Centre strip must preserve the authored skin and outline');
+                    }
+                    if(Boolean(p.clothing.seatedLegPants.visible)!==Boolean(trousers))throw Error('No trousers must leave body-coloured skin');
+                    if(trousers) {
+                        const inner=pixels(p.clothing.seatedLegPants);
+                        for(let y=62;y<=64;y++) {
+                            if(!inner.data[(y*inner.width+32)*4+3])throw Error('Missing central trouser colour');
+                            for(const x of [31,33])if(inner.data[(y*inner.width+x)*4+3])throw Error('Central trousers must not cover the inner knee outlines');
+                        }
+                    }
+                }
+                for(const trousers of [null,equipped.pants])for(const direction of [2,3]) {
+                    p.setEquipment({...equipped,pants:trousers,shoes:null,shirt:'shirt/black-shirt'});
+                    p.currentDirectionFrame=direction;p.updateAnimation(0,false);
+                    const skin=pixels(p.clothing.seatedKnees);
+                    const shirt=pixels(p.clothing.sprites.get('shirt'));
+                    const points=direction===2?[[18,61],[30,61],[35,67]]:[[41,61],[28,61],[24,67]];
+                    for(const [x,y] of points) {
+                        if(!skin.data[(y*skin.width+direction*64+x)*4+3])throw Error('Both diagonal knees and the distant thigh must cover the shirt');
+                        if(shirt.data[(y*shirt.width+direction*64+x)*4+3])throw Error('Shirt must be cut behind both diagonal legs');
+                    }
+                    const footX=direction===2?29:30;
+                    for(let y=60;y<=69;y++) {
+                        if(!skin.data[(y*skin.width+direction*64+footX)*4+3])throw Error('Bare diagonal foot must keep its original body shape');
+                        if(shirt.data[(y*shirt.width+direction*64+footX)*4+3])throw Error('Shirt must stay behind the deeper foot');
+                    }
+                    const original=pixels(p.body);
+                    for(let y=0;y<78;y++)for(let x=0;x<64;x++) {
+                        const index=(y*skin.width+direction*64+x)*4;
+                        if(skin.data[index+3]&&JSON.stringify(Array.from(skin.data.slice(index,index+4)))!==JSON.stringify(Array.from(original.data.slice(index,index+4))))throw Error('Foreground legs must be exact original body pixels');
+                        if(y>=70&&skin.data[index+3])throw Error('Sitting must not extend the original body downward');
+                    }
+                    if(trousers) {
+                        const clothed=pixels(p.clothing.seatedLegPants),x=direction===2?35:24;
+                        for(let y=59;y<=64;y++)if(!clothed.data[(y*clothed.width+direction*64+x)*4+3])throw Error('Distant thigh must stay clothed above the shirt');
+                        for(let y=60;y<=69;y++)if(clothed.data[(y*clothed.width+direction*64+footX)*4+3])throw Error('Bare toe must be visible through the full trouser cuff height');
+                        for(let y=60;y<=68;y++) {
+                            const widths=(direction===2?[[13,23],[24,43]]:[[36,46],[16,35]]).map(([left,right])=>{
+                                let count=0;
+                                for(let x=left;x<=right;x++) {
+                                    const index=(y*skin.width+direction*64+x)*4;
+                                    if(skin.data[index+3]&&skin.data[index]>200&&skin.data[index+1]>200&&skin.data[index+2]>200&&!clothed.data[index+3])count++;
+                                }
+                                return count;
+                            });
+                            if(widths[0]!==4||widths[1]!==4)throw Error('Both bare foot squares must have matching widths: direction '+direction+' row '+y+' widths '+widths);
+                        }
+                    }
+                }
+                p.setEquipment(equipped);p.currentDirectionFrame=0;p.updateAnimation(0,false);return true;
+            })()`),true);
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;s.player.container.setScale(3);})()`);
+            await sleep(200);
+            const shot=await send('Page.captureScreenshot',{format:'png'});
+            fs.writeFileSync(path.join(os.tmpdir(),'igloo-sitting.png'),Buffer.from(shot.data,'base64'));
+            await evaluate(`(() => {const p=document.querySelector('.game-chat-input').phaser.scene.player;p.setMoveTarget(p.container.x+20,p.container.y);})()`);
+            await until(`document.querySelector('.game-chat-input').phaser.scene.player.seated===false`);
+            assert.equal(await evaluate(`(() => {const p=document.querySelector('.game-chat-input').phaser.scene.player;p.updateAnimation(0,false);
+                return !p.body.isCropped&&!p.clothing.seatedArm?.visible&&!p.clothing.seatedKnees?.visible&&!p.clothing.seatedLegPants?.visible&&p.body.texture.key==='player'&&p.container.list.indexOf(p.clothing.sprites.get('shoes'))<p.container.list.indexOf(p.clothing.sprites.get('shirt'));})()`),true);
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: authored sitting texture, remote pose, all seven clothing directions and standing on movement');
+            return;
+        }
+        if(process.argv.includes('--rank-nine')||process.argv.includes('--rank-ten')) {
             await until(`!!document.querySelector('.rank-up-screen')`);
-            assert.equal(await evaluate(`document.querySelector('.rank-up-screen').classList.contains('rank-up-lava')`),true);
-            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').level`),9);
-            assert.ok((await evaluate(`document.querySelector('.rank-reward-coins').textContent`)).includes('230'));
-            assert.equal(await evaluate(`document.querySelector('.rank-up-new').width`),56);
-            assert.equal(await evaluate(`document.querySelector('.rank-up-new').height`),58);
-            assert.equal(await evaluate(`document.querySelector('.rank-up-old').width`),50);
+            assert.equal(await evaluate(`document.querySelector('.rank-up-screen').classList.contains('rank-up-gold-frost')`),true);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').level`),10);
+            assert.ok((await evaluate(`document.querySelector('.rank-reward-coins').textContent`)).includes('300'));
+            assert.equal(await evaluate(`document.querySelectorAll('.rank-reward-supercoins .super-coin-effect').length`),1);
+            assert.equal(await evaluate(`!!document.querySelector('.rank-up-gold-shine')?.style.maskImage`),true);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').superCoins`),1);
+            assert.equal(await evaluate(`document.querySelector('.rank-up-new').width`),69);
+            assert.equal(await evaluate(`document.querySelector('.rank-up-new').height`),72);
+            assert.equal(await evaluate(`document.querySelector('.rank-up-old').width`),56);
+            await sleep(1700);
+            fs.writeFileSync(path.join(os.tmpdir(),'igloo-rank-ten-reward.png'),Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
             await evaluate(`document.querySelector('[data-quest-action=rank-up-done]').click()`);
             await until(`!document.querySelector('.rank-up-screen')`);
             await evaluate(`document.querySelector('.game-chat-input').phaser.scene.openInventory()`);
             const inventoryBadge=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
-                const badge=s.inventoryWindow.list.find(o=>o.getData('rankLevel')===9);
+                const badge=s.inventoryWindow.list.find(o=>o.getData('rankLevel')===10);
                 return {texture:badge.texture.key,frame:badge.frame.name,ratio:badge.displayWidth/badge.displayHeight};})()`);
-            assert.equal(inventoryBadge.texture,'levels-symbols2');assert.equal(String(inventoryBadge.frame),'0');
-            assert.ok(Math.abs(inventoryBadge.ratio-56/58)<.00001);
+            assert.equal(inventoryBadge.texture,'levels-symbols2');assert.equal(String(inventoryBadge.frame),'1');
+            assert.ok(Math.abs(inventoryBadge.ratio-69/72)<.00001);
             await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;s.inventoryWindow.destroy();s.inventoryWindow=null;
                 s.multiplayer.addRemotePlayer('rank-nine-view',{username:'RankNine',level:9,x:700,y:500,equipped:{bodyColor:'body-color/white'}});
                 s.openPlayerCard(s.multiplayer.remotePlayers.get('rank-nine-view'));})()`);
-            for(const level of [9,8,9]) {
+            for(const level of [10,9,8,9,10]) {
                 const badge=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
                     s.multiplayer.remotePlayers.get('rank-nine-view').level=${level};s.refreshPlayerCard();
-                    const b=s.playerCard.levelBadge;return {texture:b.texture.key,frame:b.frame.name,ratio:b.displayWidth/b.displayHeight,level:b.getData('rankLevel')};})()`);
-                assert.equal(badge.texture,level===9?'levels-symbols2':'levels-symbols');
-                assert.equal(String(badge.frame),level===9?'0':'7');assert.equal(badge.level,level);
-                assert.ok(Math.abs(badge.ratio-(level===9?56/58:1))<.00001);
+                    const b=s.playerCard.levelBadge,v=b.getData('rankViewport');
+                    s.events.emit('update',s.time.now);s.events.emit('prerender');
+                    const aura=s.playerCard.panel.list.find(o=>o.getData('rankAuraLevel')===${level});
+                    const shine=s.playerCard.panel.list.find(o=>o.getData('rankShine'));
+                    return {texture:b.texture.key,frame:b.frame.name,ratio:v.width/v.height,level:b.getData('rankLevel'),base:b.getData('rankBaseScale'),size:b.getData('rankBadgeSize'),aura:aura?.getData('rankAuraStyle'),shine:shine?.visible,shineAligned:!shine?.visible||shine.scaleX===b.scaleX&&shine.x===b.x&&shine.y===b.y};})()`);
+                assert.equal(badge.texture,level>=9?'levels-symbols2':'levels-symbols');
+                assert.equal(String(badge.frame),String(level>=9?level-9:level-1));assert.equal(badge.level,level);
+                assert.ok(Math.abs(badge.ratio-(level===10?69/72:level===9?56/58:1))<.00001);
+                assert.equal(badge.aura,level===10?'gold-frost':level===9?'lava':'standard');
+                assert.equal(badge.shine,level===10);assert.equal(badge.shineAligned,true);
+                if(level===9)assert.ok(Math.abs(badge.base-badge.size*48/50*1.25/54)<.00001,'Rank-nine visible scale must remain identical to the old atlas');
                 const tooltip=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene,b=s.playerCard.levelBadge;
                     b.emit('pointerover',{x:600,y:500});const tip=s.children.list.find(o=>o.getData('buttonTooltip')&&o.visible);
                     if(tip.list.length!==1||tip.list[0].type!=='Text')throw Error('Tooltip background must be transparent');
@@ -343,6 +628,7 @@ const peers = [];
                     const label=tip.list.find(o=>typeof o.text==='string');const result=label.text;b.emit('pointerout');return result;})()`);
                 assert.equal(tooltip,'דרגה '+level);
             }
+            fs.writeFileSync(path.join(os.tmpdir(),'igloo-rank-ten-card.png'),Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
             for(const key of ['trade-symbol','report-button']) {
                 const transparent=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
                     const b=s.playerCard.panel.list.find(o=>o.texture?.key===${JSON.stringify(key)});b.emit('pointerover',{x:600,y:500});
@@ -356,7 +642,7 @@ const peers = [];
             await sleep(500);
             assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.children.list.some(o=>o.getData('worldClickMarker'))`),false);
             await sleep(350);assert.deepEqual(await evaluate('releaseErrors'),[]);
-            console.log('PASS: rank-nine unlock, 230-coin celebration across two sheets, native aspect ratio, inventory, remote card, live rank changes and aura');
+            console.log('PASS: rank ten, 300 coins + one super coin, gold/frost aura, new atlas frames, unchanged rank-nine scale, inventory and live player cards');
             await send('Browser.close').catch(()=>{});return;
         }
         if(process.argv.includes('--quest-seven-find')) {
@@ -702,7 +988,33 @@ const peers = [];
         }
         if (process.argv.includes('--emoji-sheet')) {
             await evaluate(`document.querySelector('.game-chat-input').phaser.scene.multiplayer.requestInventory('admin:vanish',{active:false})`);
-            await evaluate(`document.querySelector('.game-chat-input').phaser.scene.emojiButton.emit('pointerdown',{},0,0,{stopPropagation(){}})`);
+            await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.emojiButton.emit('pointerdown',{},0,0,{stopPropagation(){}})`);
+            const opening=await evaluate(`(() => {const m=document.querySelector('.game-chat-input').phaser.scene.emojiMenu;return {open:m.isOpen,visible:m.visible,alpha:m.alpha};})()`);
+            assert.equal(opening.open,true);assert.equal(opening.visible,true);assert.ok(opening.alpha<1,'Opening must animate');
+            await until(`document.querySelector('.game-chat-input').phaser.scene.emojiMenu.alpha===1`);
+            assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene,m=s.emojiMenu,b=s.emojiButton;
+                const buttons=['inv-button','emoji-button','quest-button','coupon-button','settings-button','movement-button'].map(key=>s.children.list.find(o=>o.texture?.key===key));
+                const panels=s.children.list.filter(o=>o.texture?.key==='chat-bar-frame');
+                if(panels.length!==3)throw Error('Chat and both button groups must have frames');
+                if(buttons.some(o=>Math.abs(o.displayHeight-48)>.01||Math.abs(o.displayWidth-48*38/41)>.01||o.y!==b.y))throw Error('All six buttons must have identical dimensions and baseline');
+                for(const group of [[buttons[3],buttons[5],buttons[1]],[buttons[0],buttons[2],buttons[4]]]) {
+                    if(group.some((o,i)=>i&&Math.abs(o.x-group[i-1].x-50)>.01))throw Error('Both groups must use the same compact spacing');
+                }
+                const chat=panels.find(o=>o.getData('hudPanel')==='chat'),left=panels.find(o=>o.getData('hudPanel')==='actions'),right=panels.find(o=>o.getData('hudPanel')==='controls');
+                if(!(buttons[3].x<s.movementButton.x&&s.movementButton.x<buttons[1].x))throw Error('Movement button must sit between coupons and emojis');
+                for(const key of ['emoji-button','coupon-button']) {
+                    const o=buttons.find(o=>o.texture.key===key);
+                    if(o.x>=chat.x-chat.width/2||Math.abs(o.x-left.x)+o.displayWidth/2>left.width/2-12)throw Error('Emoji and coupons must fit inside the left panel');
+                }
+                for(const key of ['inv-button','quest-button','settings-button']) {
+                    const o=buttons.find(o=>o.texture.key===key);
+                    if(o.x<=chat.x+chat.width/2||Math.abs(o.x-right.x)+o.displayWidth/2>right.width/2-12)throw Error('Inventory, quests and settings must fit inside the right panel');
+                }
+                if(Math.abs(buttons[0].x+buttons[4].x-2*right.x)>.01||left.height!==right.height||left.height!==chat.height)throw Error('Panel layout must be symmetric with equal frame heights');
+                if(chat.height!==68||panels.some(panel=>panel.y!==b.y))throw Error('All compact panels and their buttons must share the same vertical centre');
+                if(Math.abs(chat.x-s.scale.width/2)>.01||Math.abs((left.x-left.width/2+right.x+right.width/2)/2-s.scale.width/2)>.01)throw Error('All three panels must be centered as a group');
+                if(Math.abs(chat.x-chat.width/2-(left.x+left.width/2)-8)>.01||Math.abs(right.x-right.width/2-(chat.x+chat.width/2)-8)>.01)throw Error('Both panel gaps must be eight pixels');
+                return Math.abs(m.x-b.x)<.01&&Math.abs(m.y+m.list[0].height/2-(b.y-24-12))<.01;})()`),true);
             const menu = await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene,m=s.emojiMenu;
                 const choices=m.list.filter(o=>o.getData('emojiChoice')!==undefined),frame=m.list[0];
                 return {visible:m.visible,count:choices.length,height:frame.height,
@@ -710,17 +1022,52 @@ const peers = [];
                     centered:choices.slice(-2).reduce((sum,o)=>sum+o.x,0)===0,
                     frames:[7,8,9].map(index=>s.textures.get('emojis').get(String(index)).cutWidth)};})()`);
             assert.deepEqual(menu,{visible:true,count:10,height:230,fits:true,centered:true,frames:[39,39,25]});
+            assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                for(const [key,name] of [['inv-button','תיק חפצים'],['quest-button','משימות'],['settings-button','הגדרות'],['emoji-button','אימוג׳ים'],['movement-button','תנועות'],['coupon-button','מימוש קוד']]) {
+                    const b=s.children.list.find(o=>o.texture?.key===key);
+                    b.emit('pointerover',{x:b.x,y:b.y});
+                    const tip=s.children.list.find(o=>o.getData('buttonTooltip')&&o.visible);
+                    if(!tip||tip.list.length!==1||tip.list[0].type!=='Text'||tip.list[0].text!==name||tip.list[0].style.backgroundColor)throw Error('HUD tooltip must show its button name on a transparent background');
+                    b.emit('pointerout');
+                    if(tip.visible)throw Error('HUD tooltip must hide when leaving its button');
+                }
+                return true;})()`),true);
             const capture=await send('Page.captureScreenshot');
             fs.writeFileSync(path.join(os.tmpdir(),'igloo-emoji-menu.png'),Buffer.from(capture.data,'base64'));
+            await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.emojiButton.emit('pointerdown',{},0,0,{stopPropagation(){}})`);
+            assert.deepEqual(await evaluate(`(() => {const m=document.querySelector('.game-chat-input').phaser.scene.emojiMenu;return {open:m.isOpen,visible:m.visible};})()`),{open:false,visible:true});
+            await until(`!document.querySelector('.game-chat-input').phaser.scene.emojiMenu.visible`);
+            // Reversing an unfinished close must leave one fully open menu.
+            await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.emojiMenu.setVisible(true)`);await sleep(60);
+            await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.emojiMenu.setVisible(false)`);await sleep(40);
+            await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.emojiMenu.setVisible(true)`);
+            await until(`document.querySelector('.game-chat-input').phaser.scene.emojiMenu.alpha===1`);
             for(const emoji of [7,8,9]) {
                 if(emoji>7)await sleep(950);
-                await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
-                    s.emojiMenu.setVisible(true);s.emojiMenu.list.find(o=>o.getData('emojiChoice')===${emoji}).emit('pointerdown',{},0,0,{stopPropagation(){}});})()`);
+                await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.emojiMenu.setVisible(true)`);
+                await until(`document.querySelector('.game-chat-input').phaser.scene.emojiMenu.alpha===1`);
+                const tilePosition=await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                    const tile=s.emojiMenu.list.find(o=>o.getData('emojiChoice')===${emoji}),m=tile.getWorldTransformMatrix(),r=s.game.canvas.getBoundingClientRect();
+                    return {x:r.left+m.tx*r.width/1280,y:r.top+m.ty*r.height/720};})()`);
+                await send('Input.dispatchMouseEvent',{type:'mouseMoved',...tilePosition});
+                assert.equal(await evaluate(`document.querySelector('#game-container > canvas').style.cursor`),'pointer');
+                await send('Input.dispatchMouseEvent',{type:'mousePressed',...tilePosition,button:'left',clickCount:1});
+                await send('Input.dispatchMouseEvent',{type:'mouseReleased',...tilePosition,button:'left',clickCount:1});
+                assert.notEqual(await evaluate(`document.querySelector('#game-container > canvas').style.cursor`),'pointer','Emoji selection resets the hover cursor');
                 await until(`document.querySelector('.game-chat-input').phaser.scene.children.list.some(o=>o.getData('playerEmoji')===${emoji})`);
-                assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.emojiMenu.visible`),false);
+                await until(`!document.querySelector('.game-chat-input').phaser.scene.emojiMenu.visible`);
             }
+            await evaluate(`(() => {const input=document.querySelector('.game-chat-input');input.focus();input.value='hello emoji menu';
+                input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));})()`);
+            await until(`document.querySelector('.game-chat-input').value===''`);
+            assert.equal(await evaluate(`document.activeElement===document.querySelector('.game-chat-input')`),true);
+            const chatAlignment=await evaluate(`(() => {const input=document.querySelector('.game-chat-input'),s=input.phaser.scene;
+                const canvas=s.game.canvas.getBoundingClientRect(),rect=input.getBoundingClientRect();
+                const frame=s.children.list.find(o=>o.texture?.key==='chat-bar-frame');
+                return Math.abs(((rect.top+rect.bottom)/2-canvas.top)*720/canvas.height-frame.y)<1;})()`);
+            assert.equal(chatAlignment,true,'Chat stays centered inside its original frame');
             assert.deepEqual(await evaluate('releaseErrors'),[]);
-            console.log('PASS: ten emoji choices, three fitted centered rows, new sprite crops and all three new emojis sent/displayed');
+            console.log('PASS: animated centered emoji menu, framed inventory/quests/settings, separate emoji/coupon panel and working chat');
             await send('Browser.close').catch(()=>{});return;
         }
         if (process.argv.includes('--dark-eyes')) {
@@ -1001,6 +1348,314 @@ const peers = [];
             console.log('PASS: Limit magic entry, server room restriction, five solved puzzles, ordered crystals, input lock, three layouts, early finish and one-time rewards');
             await send('Browser.close').catch(()=>{});return;
         }
+        if (process.argv.includes('--balloon-catalog')) {
+            await until(`!!document.querySelector('.game-chat-input').phaser.scene.balloonCatalog?.active`);
+            await sleep(400);
+            fs.writeFileSync(path.join(os.tmpdir(),'igloo-fountain-balloons.png'),Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+            await evaluate(`(()=>{const s=document.querySelector('.game-chat-input').phaser.scene;s.balloonCatalog.emit('pointerdown',{},0,0,{stopPropagation(){}});})()`);
+            await until(`document.querySelector('.game-chat-input').phaser.scene.catalogOpen&&document.querySelector('.game-chat-input').phaser.scene.activeCatalogId==='balloons'`);
+            await sleep(450);
+            const result=await evaluate(`(()=>{const s=document.querySelector('.game-chat-input').phaser.scene,p=s.inventoryWindow;
+                return {items:s.catalogItems,labels:p.list.filter(o=>o.getData?.('limitedItemId')).length,
+                    title:p.list.some(o=>o.text==='בלוני השנה החדשה · 2027'),
+                    tagged:p.list.filter(o=>o.getData?.('itemId')).map(o=>o.getData('itemId'))};})()`);
+            assert.equal(result.items.length,4);assert.equal(result.labels,4);assert.equal(result.title,true);
+            assert.ok(result.items.every(item=>item.price===1&&item.currency==='superCoins'));
+            assert.ok(!result.tagged.includes('hands/2027balloon'));assert.ok(!result.tagged.includes('hands/2027balloon--rainbow'));
+            fs.writeFileSync(path.join(os.tmpdir(),'igloo-balloon-catalog.png'),Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+            await evaluate(`window.beforeBalloonClock=Date.now;Date.now=()=>Date.parse('2027-01-08T00:00:00+02:00')`);
+            await until(`!document.querySelector('.game-chat-input').phaser.scene.balloonCatalog?.active`);
+            await until(`!document.querySelector('.game-chat-input').phaser.scene.inventoryWindow`);
+            await evaluate(`Date.now=window.beforeBalloonClock`);
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: fountain balloon placement and click, four limited offers and automatic scenery/catalog removal at expiry');
+            await send('Browser.close').catch(()=>{});return;
+        }
+        if (process.argv.includes('--new-year-gift')) {
+            await until(`!!document.querySelector('.new-year-gift-screen')`);
+            assert.equal(await evaluate(`document.querySelector('.new-year-gift-screen h2').textContent`),'איגלו מאחל לכם שנת 2027 שמחה!');
+            assert.equal(await evaluate(`!!document.querySelector('.new-year-gift-screen canvas[aria-label="בלון 2027 טורקיז"]')`),true);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').seasonalGifts.length`),1);
+            await sleep(500);
+            assert.equal(await evaluate(`(()=>{const r=document.querySelector('.new-year-gift-screen .quest-rewards').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;})()`),true);
+            fs.writeFileSync(path.join(os.tmpdir(),'igloo-new-year-gift.png'),Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+            await evaluate(`document.querySelector('.new-year-gift-screen [data-quest-action="close"]').click()`);
+            await until(`!document.querySelector('.new-year-gift-screen')`);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').seasonalGifts.length`),0);
+            await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.disconnect().connect()`);
+            await until(`document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.connected`);
+            await sleep(700);
+            assert.equal(await evaluate(`!!document.querySelector('.new-year-gift-screen')`),false);
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: New Year login greeting shows turquoise balloon, fits viewport, acknowledges and stays dismissed after reconnect');
+            await send('Browser.close').catch(()=>{});return;
+        }
+        if (process.argv.includes('--newyear-balloon')) {
+            const result = await evaluate(`(() => {
+                const s=document.querySelector('.game-chat-input').phaser.scene,clothes=s.player.clothing;
+                const read=()=>{const sp=clothes.sprites.get('hands'),im=sp.texture.getSourceImage();
+                    const c=document.createElement('canvas');c.width=im.width;c.height=im.height;
+                    const cx=c.getContext('2d');cx.drawImage(im,0,0);return {pixels:cx.getImageData(0,0,c.width,c.height).data,width:c.width,height:c.height};};
+                clothes.setEquipment({hands:'hands/2027balloon'});clothes.update(0,false,0,'player');const base=read();
+                clothes.setEquipment({hands:'hands/2027balloon--rainbow'});clothes.update(0,false,0,'player');const rainbow=read();
+                if(base.width!==rainbow.width||base.height!==rainbow.height)throw Error('Balloon resized');
+                const stripes=new Set();let white=0;
+                for(let i=0;i<base.pixels.length;i+=4){
+                    if(base.pixels[i+3]!==rainbow.pixels[i+3])throw Error('Balloon shape changed');
+                    if(!base.pixels[i+3])continue;
+                    const rgb=(base.pixels[i]<<16)|(base.pixels[i+1]<<8)|base.pixels[i+2];
+                    const actual=(rainbow.pixels[i]<<16)|(rainbow.pixels[i+1]<<8)|rainbow.pixels[i+2];
+                    if(rgb===0xffffff||rgb===0xfcffff){if(actual!==rgb)throw Error('White numbers recolored');white++;}
+                    if(rgb===0x33dce2)stripes.add(actual);
+                }
+                s.events.emit('prerender');
+                return {stripes:stripes.size,white,glow:!!clothes.sprites.get('hands').crystalGlow?.visible};
+            })()`);
+            // The sampled midtone is absent from some bands beneath the white
+            // numbers; the other material shades still render those bands.
+            assert.ok(result.stripes>=6);assert.ok(result.white>0);assert.equal(result.glow,true);
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: spatial rainbow stripes in rendered balloon, unchanged shape and white numbers, active shine and sparkle effect');
+            await send('Browser.close').catch(()=>{});return;
+        }
+        if (process.argv.includes('--snow-scarf')) {
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                s.snowGameEntry.list.find(o=>o.input).emit('pointerdown',{},0,0,{stopPropagation(){}});})()`);
+            await until(`!!document.querySelector('.snow-start')`);
+            await evaluate(`document.querySelector('.snow-start').click()`);
+            await until(`document.querySelector('.game-chat-input').phaser.scene.player.minigame==='snow-catch'`);
+            snowElapsed=require('../shared/snow-catch.json').duration;
+            await evaluate(`(async()=>{const s=document.querySelector('.game-chat-input').phaser.scene;const result=await s.multiplayer.requestInventory('snow:state',{});s.snowGame.applyState(result.state);})()`);
+            await until(`document.querySelector('#secret-reward-title')?.textContent.includes('הצעיף של ליאו')`);
+            assert.equal(await evaluate(`!!document.querySelector('.quest-prizes canvas[aria-label="צעיף ירוק"]')`),true);
+            assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.registry.get('inventory').quests['leo-before-dawn'].steps[0].ready`),true);
+            await new Promise(resolve=>setTimeout(resolve,500));
+            assert.equal(await evaluate(`(() => {const r=document.querySelector('.quest-rewards').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;})()`),true,'Scarf reward fits the viewport after its opening animation');
+            fs.writeFileSync(path.join(os.tmpdir(),'igloo-snow-scarf-reward.png'),Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+            await evaluate(`document.querySelector('.quest-reward-actions [data-quest-action="close"]').click()`);
+            await until(`!document.querySelector('#secret-reward-title')`);
+            await evaluate(`(async()=>{const s=document.querySelector('.game-chat-input').phaser.scene;const result=await s.multiplayer.requestInventory('snow:state',{});s.snowGame.applyState(result.state);})()`);
+            assert.equal(await evaluate(`!!document.querySelector('#secret-reward-title')`),false,'Repeated results cannot reopen the scarf reward');
+            await evaluate(`document.querySelector('.snow-finish').click()`);
+            await until(`!document.querySelector('.snow-catch-screen')`);
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: full snow round awards Leo scarf, shows item popup over results, advances stage once and does not duplicate popup on recovery');
+            await send('Browser.close').catch(()=>{});return;
+        }
+        if (process.argv.includes('--background-view')) {
+            for(const room of ['Game','Cafe','IglooInterior']) {
+                if(room!=='Game') {
+                    await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.scene.start(${JSON.stringify(room)})`);
+                    await until(`document.querySelector('.game-chat-input')?.phaser.scene.sys.settings.key===${JSON.stringify(room)}&&document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.connected`);
+                }
+                await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                    if(!s.backgroundViewButton||!s.registry.get('auth').user.isAdmin)throw Error('Admin background button missing');
+                    s.multiplayer.addRemotePlayer('background-view-test',{username:'VisiblePeer',x:740,y:480,equipped:{bodyColor:'body-color/white'}});
+                    s.player.showMessage('בדיקת רקע');
+                    window.backgroundBefore={bounds:s.game.canvas.getBoundingClientRect().toJSON(),filter:s.player.container.cameraFilter,peerFilter:s.multiplayer.remotePlayers.get('background-view-test').container.cameraFilter,alpha:s.player.container.alpha};
+                    s.backgroundViewButton.emit('pointerdown',{},0,0,{stopPropagation(){}});
+                })()`);
+                await sleep(150);
+                assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene,c=s.cameras.main;
+                    if(!s.backgroundViewActive||s.player.container.willRender(c)||s.player.nameText.willRender(c)||s.player.chatBubble.willRender(c))throw Error('Player, name or bubble leaked into background view');
+                    if(s.backgroundViewButton.willRender(c)||s.multiplayer.remotePlayers.get('background-view-test').container.willRender(c))throw Error('HUD or remote player visible');
+                    for(const resident of s.residents.values())if(resident.container.willRender(c))throw Error('Resident visible in scenery view');
+                    const background=s.children.list.find(o=>o.depth===-1&&o.type==='Image');
+                    if(!background?.willRender(c))throw Error('Scenery background must remain visible');
+                    for(const selector of ['.game-chat-input','.game-screen-frame','.world-site-navigation']) {
+                        const node=document.querySelector(selector);if(node&&getComputedStyle(node).visibility!=='hidden')throw Error('HTML UI leaked: '+selector);
+                    }
+                    const bounds=s.game.canvas.getBoundingClientRect();
+                    if(bounds.width!==backgroundBefore.bounds.width||bounds.height!==backgroundBefore.bounds.height)throw Error('Hiding UI must not resize the game');
+                    s.multiplayer.addRemotePlayer('background-late-peer',{username:'LatePeer',x:780,y:500,equipped:{bodyColor:'body-color/white'}});
+                    return true;})()`),true);
+                await sleep(80);
+                assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                    return !s.multiplayer.remotePlayers.get('background-late-peer').container.willRender(s.cameras.main);})()`),true);
+                if(room==='Game')fs.writeFileSync(path.join(os.tmpdir(),'igloo-background-only.png'),Buffer.from((await send('Page.captureScreenshot')).data,'base64'));
+                await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+                await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+                assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                    return !s.backgroundViewActive&&!document.body.classList.contains('admin-background-view')&&s.player.container.cameraFilter===backgroundBefore.filter&&s.player.container.alpha===backgroundBefore.alpha&&s.multiplayer.remotePlayers.get('background-view-test').container.cameraFilter===backgroundBefore.peerFilter&&getComputedStyle(document.querySelector('.game-chat-input')).visibility!=='hidden';})()`),true,'Escape restores the exact original filters and UI');
+            }
+            await send('Input.dispatchKeyEvent',{type:'keyDown',key:'F8',code:'F8',windowsVirtualKeyCode:119});
+            await send('Input.dispatchKeyEvent',{type:'keyUp',key:'F8',code:'F8',windowsVirtualKeyCode:119});
+            const point=await evaluate(`(() => {const r=document.querySelector('canvas').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height*.8};})()`);
+            for(let i=0;i<2;i++) {
+                await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...point});
+                await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...point});
+            }
+            assert.equal(await evaluate(`!document.querySelector('.game-chat-input').phaser.scene.backgroundViewActive`),true,'Double click restores the hidden controls');
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;s.backgroundViewButton.emit('pointerdown',{},0,0,{stopPropagation(){}});s.scene.start('Shop');})()`);
+            await until(`document.querySelector('.game-chat-input')?.phaser.scene.sys.settings.key==='Shop'`);
+            assert.equal(await evaluate(`!document.body.classList.contains('admin-background-view')`),true,'Room shutdown restores site UI');
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: admin-only scenery mode hides all HUD/characters, handles late peers, preserves scenery/layout/vanish and restores with Escape/F8/double click or room change');
+            await send('Browser.close').catch(()=>{});return;
+        }
+        if (process.argv.includes('--cafe-hands')) {
+            assert.equal(await evaluate(`(() => {
+                const s=document.querySelector('.game-chat-input').phaser.scene,p=s.player;
+                const measure=sprite=>{
+                    const f=sprite.frame,c=document.createElement('canvas');c.width=f.cutWidth;c.height=f.cutHeight;
+                    const ctx=c.getContext('2d');ctx.drawImage(f.source.image,f.cutX,f.cutY,c.width,c.height,0,0,c.width,c.height);
+                    const pixels=ctx.getImageData(0,0,c.width,c.height).data;let left=c.width,right=-1,top=c.height,bottom=-1;
+                    for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(pixels[(y*c.width+x)*4+3]>128){
+                        left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+                    }
+                    if(right<0)return null;
+                    const cx=(left+right+1)/2-sprite.displayOriginX;
+                    return {x:sprite.x+(sprite.flipX?-cx:cx),top:sprite.y+top-sprite.displayOriginY,width:right-left+1,height:bottom-top+1};
+                };
+                const select=(id,d=0,flip=false,texture='player')=>{
+                    p.clothing.setEquipment({hands:id});p.clothing.update(d,flip,0,texture);
+                    return measure(p.clothing.sprites.get('hands'));
+                };
+                const frontCoffee=select('hands/coffee-cup');
+                for(const id of ${JSON.stringify(require('../scripts/item-catalog.cjs').buildCatalog().items.filter(item=>item.id==='hands/croissant'||(item.sourceItem||item.id)==='hands/strawberry-shake').map(item=>item.id))}) {
+                    const front=select(id),dx=front.x-frontCoffee.x,dy=front.top-frontCoffee.top;
+                    for(let direction=0;direction<7;direction++)for(const flip of [false,true])for(const texture of ['player','player-walk-1','player-walk-2']) {
+                        const coffee=select('hands/coffee-cup',direction,flip,texture),prop=select(id,direction,flip,texture);
+                        if(!coffee){if(prop)throw Error('Cafe prop should be hidden in the original coffee rear pose');continue;}
+                        const nearOffset=direction===2?32:0;
+                        if(!prop||Math.abs(prop.x-coffee.x-(flip?-(dx+nearOffset):dx+nearOffset))>.01||prop.top-coffee.top!==dy)throw Error('Wrong cafe hand: '+id+' direction '+direction);
+                        if(direction===2&&(flip?-prop.x:prop.x)<=0)throw Error('Down-left cafe prop is still attached to the far arm');
+                        if(prop.width!==front.width||prop.height!==front.height)throw Error('Cafe prop was resized or clipped');
+                        if(p.container.getIndex(p.clothing.sprites.get('hands'))<p.container.getIndex(p.body))throw Error('Cafe prop must stay in the visible hand like coffee');
+                    }
+                }
+                p.setEquipment(s.registry.get('inventory').equipped);p.updateAnimation(0,false);
+                return true;
+            })()`),true);
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: every milkshake and croissant uses the near arm, including down-left and walking frames, with original size and visible layer');
+            await send('Browser.close').catch(()=>{});return;
+        }
+        if (process.argv.includes('--jump')) {
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                s.setVanishState(false);s.player.currentDirectionFrame=3;
+                s.movementButton.emit('pointerdown',{},0,0,{stopPropagation(){}});
+                s.movementMenu.list.find(o=>o.getData('movementChoice')==='jump').emit('pointerdown',{},0,0,{stopPropagation(){}});
+            })()`);
+            await until(`Number.isFinite(document.querySelector('.game-chat-input').phaser.scene.player.jumpStartedAt)`);
+            assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene,p=s.player;
+                if(p.currentDirectionFrame!==3||p.seated||p.dancing)throw Error('Jump must remember facing and end other poses');
+                const x=p.container.x,y=p.container.y;
+                p.setEquipment({bodyColor:'body-color/white',hair:'hair/short-hair',shirt:'shirt/winter-sweater',pants:'pants/blue-jeans',shoes:'shoes/red-sneakers',hands:'hands/BlueWand'});
+                const duration=${require('../shared/player-motions.json').jumpDuration};
+                for(const cycle of [0,1,4]) {
+                    p.setJump(Date.now()-Math.round(duration*(cycle+0.42)));p.updateAnimation(0,false);s.events.emit('prerender');
+                    const rig=p.clothing.dance.rig;
+                    if(rig.list.length!==6||p.body.visible||rig.getData('playerMotion')!=='jump')throw Error('Jump must use six dressed pieces');
+                    if(p.clothing.jumpHeight!==26||rig.y!==-26||p.shadow.scaleX>=1||p.shadow.y!==16)throw Error('Looped jump arc/shadow incorrect');
+                    const arm=rig.list.find(o=>o.getData('dancePart')==='leftArm');
+                    const leg=rig.list.find(o=>o.getData('dancePart')==='rightLeg');
+                    if(arm.height<30||Math.abs(arm.angle)<50||Math.abs(leg.angle)<10)throw Error('Jump must animate limbs and keep the held wand');
+                    if(p.container.x!==x||p.container.y!==y)throw Error('Jump cannot change world position');
+                }
+                p.setJump(Date.now()-Math.round(duration*0.77));p.updateAnimation(0,false);s.events.emit('prerender');
+                if(p.clothing.dance.rig.y<=0||p.shadow.scaleX!==1)throw Error('Landing should bend the legs on the ground');
+                p.setJump(Date.now()-Math.round(duration*0.42));p.updateAnimation(0,false);
+                s.multiplayer.addRemotePlayer('jump-view',{username:'Jumper',x:740,y:450,jumpStartedAt:p.jumpStartedAt,direction:3,equipped:p.clothing.equipped});
+                const remote=s.multiplayer.remotePlayers.get('jump-view');remote.updateAvatar();
+                if(remote.body.visible||remote.clothing.dance.rig.list.length!==6||remote.shadow.scaleX>=1)throw Error('Remote sprite jump not rendered');
+                return true;})()`),true);
+            await sleep(require('../shared/player-motions.json').jumpDuration + 100);
+            assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene,p=s.player,r=s.multiplayer.remotePlayers.get('jump-view');
+                p.updateAnimation(0,false);r.updateAvatar();
+                return !p.body.visible&&!r.body.visible&&p.clothing.dance.rig.visible&&r.clothing.dance.rig.visible;})()`),true,'Local and remote jumps continue after a full loop');
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                s.movementButton.emit('pointerdown',{},0,0,{stopPropagation(){}});
+                s.movementMenu.list.find(o=>o.getData('movementChoice')==='jump').emit('pointerdown',{},0,0,{stopPropagation(){}});})()`);
+            await until(`document.querySelector('.game-chat-input').phaser.scene.player.jumpStartedAt===null`);
+            assert.equal(await evaluate(`(() => {const p=document.querySelector('.game-chat-input').phaser.scene.player;
+                return p.body.visible&&!p.clothing.dance.rig.visible&&p.shadow.scaleX===1&&p.body.frame.name===3;})()`),true,'Clicking jump again restores the standing avatar and facing');
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: six-piece looped jump, animated limbs, held wand, takeoff/landing, room observer and click-to-stop');
+            await send('Browser.close').catch(()=>{});return;
+        }
+        if (process.argv.includes('--dance')) {
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                s.setVanishState(false);
+                s.player.setEquipment({bodyColor:'body-color/skin-tan',hair:'hair/short-hair',shirt:'shirt/winter-sweater',pants:'pants/blue-jeans',shoes:'shoes/red-sneakers',hands:'hands/BlueWand'});
+                s.movementButton.emit('pointerdown',{},0,0,{stopPropagation(){}});
+                s.movementMenu.list.find(o=>o.getData('movementChoice')==='dance').emit('pointerdown',{},0,0,{stopPropagation(){}});
+            })()`);
+            await until(`document.querySelector('.game-chat-input').phaser.scene.player.dancing===true`);
+            assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene,p=s.player;
+                p.updateAnimation(0,false);s.events.emit('prerender');const rig=p.clothing.dance.rig;
+                if(rig.list.length!==6||p.body.visible)throw Error('Dance must use exactly six independent dressed pieces');
+                const names=rig.list.map(o=>o.getData('dancePart'));
+                if(new Set(names).size!==6)throw Error('Duplicate dance pieces');
+                const dressed={...p.clothing.equipped};
+                p.setEquipment({bodyColor:'body-color/white'});p.updateAnimation(0,false);
+                const bareHead=rig.list.find(o=>o.getData('dancePart')==='head');
+                if(bareHead.width!==37)throw Error('Shoulder outline pixels must not remain attached to the dancing head');
+                p.setEquipment({bodyColor:'body-color/white',necklace:'accessory/scarf-necklace'});p.updateAnimation(0,false);
+                const head=rig.list.find(o=>o.getData('dancePart')==='head'),scarf=p.clothing.sprites.get('necklace');
+                const sf=scarf.frame,source=document.createElement('canvas');source.width=sf.cutWidth;source.height=sf.cutHeight;
+                source.getContext('2d').drawImage(sf.source.image,sf.cutX,sf.cutY,sf.cutWidth,sf.cutHeight,0,0,sf.cutWidth,sf.cutHeight);
+                const pixels=source.getContext('2d').getImageData(0,0,source.width,source.height).data;
+                const image=head.texture.getSourceImage(),ctx=image.getContext('2d');
+                // Sample texture coordinates at the joint's rest pose; the
+                // live head position bobs during the prerender dance update.
+                const hx=-head.displayOriginX,hy=-15-head.displayOriginY;
+                for(let y=0;y<source.height;y++)for(let x=0;x<source.width;x++) {
+                    const i=(y*source.width+x)*4;if(!pixels[i+3])continue;
+                    const px=Math.round(x+scarf.x-scarf.displayOriginX-hx),py=Math.round(y+scarf.y-scarf.displayOriginY-hy);
+                    if(px<0||py<0||px>=image.width||py>=image.height)throw Error('Scarf was cropped outside the head piece');
+                    const actual=ctx.getImageData(px,py,1,1).data;
+                    if(!actual.every((v,c)=>v===pixels[i+c]))throw Error('Every scarf pixel must remain intact on the head piece');
+                }
+                p.setEquipment({...dressed,hands:null});p.updateAnimation(0,false);
+                const captureParts=()=>Object.fromEntries(rig.list.map(o=>[o.getData('dancePart'),o.texture.getSourceImage().toDataURL()]));
+                const baseline=captureParts();
+                for(const id of ${JSON.stringify(require('../scripts/item-catalog.cjs').buildCatalog().items.filter(item=>item.slot==='hands').map(item=>item.id))}) {
+                    p.setEquipment({...dressed,hands:id});p.updateAnimation(0,false);
+                    const rendered=captureParts();
+                    const unchanged=['head','torso','leftLeg','rightLeg'];
+                    const gloves=id==='hands/winter-gloves'||id.startsWith('hands/winter-gloves--');
+                    if(!gloves)unchanged.push('rightArm');
+                    for(const part of unchanged)if(rendered[part]!==baseline[part])throw Error('Hand item leaked into '+part+': '+id);
+                    if(rendered.leftArm===baseline.leftArm)throw Error('Hand item missing from left arm: '+id);
+                    if(gloves&&rendered.rightArm===baseline.rightArm)throw Error('Right glove missing: '+id);
+                }
+                p.setEquipment(dressed);p.updateAnimation(0,false);s.events.emit('prerender');
+                const arm=rig.list.find(o=>o.getData('dancePart')==='leftArm');
+                if(arm.height<30)throw Error('Wand must be preserved on the left arm without cropping');
+                const first=arm.angle;p.clothing.danceStartedAt-=300;s.events.emit('prerender');
+                if(Math.abs(arm.angle-first)<1)throw Error('Arms must animate independently');
+                s.multiplayer.addRemotePlayer('dance-view',{username:'Dancer',x:720,y:450,dancing:true,danceStartedAt:Date.now(),equipped:p.clothing.equipped});
+                const remote=s.multiplayer.remotePlayers.get('dance-view');remote.updateAvatar();
+                if(remote.clothing.dance.rig.list.length!==6||!remote.clothing.dance.rig.list.every(o=>o.input))throw Error('Remote dance must render and retain player-card interactions');
+                return true;})()`),true);
+            await sleep(500);
+            const capture=await send('Page.captureScreenshot');
+            fs.writeFileSync(path.join(os.tmpdir(),'igloo-dance.png'),Buffer.from(capture.data,'base64'));
+            assert.equal(await evaluate(`(() => {const p=document.querySelector('.game-chat-input').phaser.scene.player;
+                p.setMoveTarget(p.container.x+20,p.container.y);p.updateAnimation(0,true);
+                return !p.dancing&&p.body.visible&&!p.clothing.dance.rig.visible;})()`),true);
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: six dressed dance pieces, held wand, animated arms, remote card interactions and movement cancellation');
+            await send('Browser.close').catch(()=>{});return;
+        }
+        if (process.argv.includes('--cafe-catalog')) {
+            await evaluate(`void document.querySelector('.game-chat-input').phaser.scene.scene.start('Cafe')`);
+            await until(`document.querySelector('.game-chat-input')?.phaser.scene.sys.settings.key==='Cafe' && document.querySelector('.game-chat-input').phaser.scene.multiplayer.socket.connected`);
+            await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                if(!s.cafeDecor.menu.input?.enabled)throw Error('Cafe wall menu is not interactive');
+                s.cafeDecor.menu.emit('pointerdown',{},0,0,{stopPropagation(){}});
+            })()`);
+            await until(`document.querySelector('.game-chat-input').phaser.scene.catalogOpen===true`);
+            assert.deepEqual(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
+                return {id:s.activeCatalogId,count:s.catalogItems.length,prices:s.catalogItems.every(i=>i.price===(i.id.startsWith('hands/coffee-cup')?30:50)),
+                    category:s.inventoryCategory,croissant:s.catalogItems.some(i=>i.id==='hands/croissant'),
+                    originalCoffee:s.catalogItems.some(i=>i.id==='hands/coffee-cup')};})()`),
+                {id:'cafe',count:9,prices:true,category:'hands',croissant:true,originalCoffee:true});
+            assert.deepEqual(await evaluate('releaseErrors'),[]);
+            console.log('PASS: cafe menu opens nine-item catalog, coffee prices 30, milkshakes/croissant prices 50');
+            await send('Browser.close').catch(()=>{});return;
+        }
         if (process.argv.includes('--expanded-hands')) {
             await evaluate(`document.querySelector('.game-chat-input').phaser.scene.multiplayer.requestInventory('inventory:equip',{itemId:'hands/BlueWand',equip:true})`);
             const rendered = await evaluate(`(() => {
@@ -1093,6 +1748,27 @@ const peers = [];
                 return {count:colors.length,clean:s.events.listenerCount('prerender')===before};
             })()`);
             assert.deepEqual(effects,{count:4,clean:true});
+            assert.equal(await evaluate(`(() => {
+                const s=document.querySelector('.game-chat-input').phaser.scene,p=s.player;
+                for(const suffix of ['', '--espresso', '--latte', '--mocha']) {
+                    p.clothing.setEquipment({...p.clothing.equipped,hands:'hands/coffee-cup'+suffix});
+                    for(let direction=0;direction<7;direction++)for(const flipped of [false,true]) {
+                        p.clothing.update(direction,flipped,0,'player');s.events.emit('prerender');
+                        const steam=p.clothing.sprites.get('hands').coffeeSteam;
+                        // The authored legacy cup is completely hidden from behind.
+                        if(direction===1) { if(steam?.visible)throw Error('Steam on an empty rear cup frame');continue; }
+                        if(!steam?.visible||!Number.isFinite(steam.x)||!Number.isFinite(steam.y))throw Error('Missing coffee steam '+suffix+' direction '+direction);
+                    }
+                }
+                for(const suffix of ['', '--vanilla', '--chocolate', '--banana', '--pistachio']) {
+                    p.clothing.setEquipment({...p.clothing.equipped,hands:'hands/strawberry-shake'+suffix});
+                    p.clothing.update(0,false,0,'player');s.events.emit('prerender');
+                    const prop=p.clothing.sprites.get('hands');
+                    if(!prop.visible||prop.coffeeSteam.visible)throw Error('Shake missing or inherited coffee steam');
+                }
+                p.setEquipment(s.registry.get('inventory').equipped);p.updateAnimation(0,false);
+                return true;
+            })()`),true,'All drink variants render; coffee steam follows every facing and hides on shakes');
             await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;s.inventoryCategory='hands';s.openInventory();})()`);
             await until(`!!document.querySelector('.game-chat-input').phaser.scene.inventoryWindow`);
             assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
@@ -2254,15 +2930,16 @@ const peers = [];
             const input=document.querySelector('.game-chat-input'), scene=input.phaser.scene;
             const canvas=document.querySelector('#game-container > canvas').getBoundingClientRect(), r=input.getBoundingClientRect();
             const panels=scene.children.list.filter(o=>o.texture?.key==='chat-bar-frame');
-            const buttons=['inv-button','emoji-button','quest-button','settings-button'].map(key=>scene.children.list.find(o=>o.texture?.key===key));
+            const buttons=['inv-button','emoji-button','quest-button','coupon-button','settings-button'].map(key=>scene.children.list.find(o=>o.texture?.key===key));
             const send=scene.children.list.find(o=>o.texture?.key==='send-button');
             return {inputCenterY:((r.top+r.bottom)/2-canvas.top)*720/canvas.height,
                 contentCenterX:(send.x-send.displayWidth/2+(r.right-canvas.left)*1280/canvas.width)/2,
-                chatX:panels[0].x, y:panels[0].y, controlsX:panels[1].x, buttons:buttons.map(o=>({x:o.x,y:o.y}))};
+                chatX:panels[0].x, y:panels[0].y, panels:panels.length, controlsX:buttons[2].x, buttons:buttons.map(o=>({x:o.x,y:o.y}))};
         })()`);
         assert(Math.abs(alignment.inputCenterY-alignment.y)<1);
         assert(Math.abs(alignment.contentCenterX-alignment.chatX)<=1);
-        assert.equal((alignment.buttons[0].x+alignment.buttons[3].x)/2, alignment.controlsX);
+        assert.equal(alignment.panels,3);
+        assert.equal((alignment.buttons[0].x+alignment.buttons[4].x)/2, alignment.controlsX);
         alignment.buttons.forEach(button=>assert.equal(button.y,alignment.y));
         await evaluate('document.querySelector(".game-chat-input").focus()');
         for (const message of ['hello first', 'hello again']) {

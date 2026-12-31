@@ -14,3 +14,7 @@ export function compareItems(a, b) {
         || colorOrder(a) - colorOrder(b)
         || a.id.localeCompare(b.id, 'en', { numeric: true });
 }
+
+export function compareInventoryItems(a, b) {
+    return (b.inventoryRelease ?? 0) - (a.inventoryRelease ?? 0) || compareItems(a, b);
+}

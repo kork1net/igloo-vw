@@ -16,8 +16,10 @@ import { receiveStaffAnnouncement, showNextStaffAnnouncement } from '../ui/Staff
 import { isAllowedChatText, chatTextError } from '../../../shared/chat-text';
 import { containsInappropriateText, inappropriateChatError } from '../../../shared/profanity-filter';
 import { queueRankUp, showNextRankUp } from '../ui/RankUp';
+import { showNewYearGift } from '../ui/NewYearGift';
 import { raisePlayerName } from '../objects/PlayerNameLayer';
 import { createAfkEffect } from '../objects/AfkEffect';
+import { updateJumpShadow } from '../objects/PlayerJump';
 
 class RemotePlayer {
     constructor(scene, data) {
@@ -29,6 +31,10 @@ class RemotePlayer {
             : 0;
         this.facingLeft = Boolean(data.facingLeft);
         this.isMoving = Boolean(data.isMoving);
+        this.seated = data.seated === true;
+        this.dancing = data.dancing === true;
+        this.danceStartedAt = data.danceStartedAt;
+        this.jumpStartedAt = data.jumpStartedAt;
         this.isRunning = Boolean(data.isRunning);
         this.username = data.username || 'Player';
         this.createdAt = data.createdAt || null;
@@ -42,7 +48,7 @@ class RemotePlayer {
 
         this.container = scene.add.container(this.targetX, this.targetY);
 
-        const shadow = scene.add.ellipse(0, 16, 42, 12, 0x7897a8, 0.35);
+        const shadow = this.shadow = scene.add.ellipse(0, 16, 42, 12, 0x7897a8, 0.35);
         this.body = scene.add.sprite(0, 24, 'player', this.directionFrame);
         this.body.setOrigin(0.5, 1);
 
@@ -82,6 +88,10 @@ class RemotePlayer {
     }
 
     setState(data) {
+        this.jumpStartedAt = data.jumpStartedAt;
+        this.seated = data.seated === true;
+        this.dancing = data.dancing === true;
+        this.danceStartedAt = data.danceStartedAt;
         if (Object.hasOwn(data, 'createdAt')) this.createdAt = data.createdAt;
         if (['male', 'female'].includes(data.gender)) {
             this.gender = data.gender; this.clothing.setGender(this.gender);
@@ -122,10 +132,12 @@ class RemotePlayer {
     }
 
     updateAvatar() {
+        this.clothing.jumpStartedAt = this.jumpStartedAt;
+        this.clothing.setDancing(this.dancing, this.danceStartedAt);
         if (!this.isMoving) {
             this.walkTimer = 0;
             this.walkFrame = 0;
-            this.body.setTexture('player', this.directionFrame);
+            this.body.setTexture(this.seated ? 'player-sit' : 'player', this.directionFrame);
         } else {
             const textures = ['player-walk-1', 'player-walk-2'];
             this.body.setTexture(textures[this.walkFrame], this.directionFrame);
@@ -135,6 +147,7 @@ class RemotePlayer {
         this.body.x = this.directionFrame === 6 ? (this.facingLeft ? -6 : 6) : 0;
 
         this.clothing.update(this.directionFrame, this.facingLeft, this.body.x, this.body.texture.key);
+        updateJumpShadow(this.shadow, this.clothing.jumpHeight || 0);
     }
 
     update(delta) {
@@ -369,6 +382,9 @@ export default class Multiplayer {
             this.scene.player.setMinigame(players[this.socket.id]?.minigame);
             this.scene.player.setTrading(players[this.socket.id]?.trading);
             this.scene.player.setAfk(players[this.socket.id]?.afk);
+            this.scene.player.setSeated(players[this.socket.id]?.seated);
+            this.scene.player.setDancing(players[this.socket.id]?.dancing, players[this.socket.id]?.danceStartedAt);
+            this.scene.player.setJump(players[this.socket.id]?.jumpStartedAt);
             for (const [id, data] of Object.entries(players)) {
                 if (id !== this.socket.id) {
                     this.addRemotePlayer(id, data);
@@ -392,6 +408,9 @@ export default class Multiplayer {
                 this.scene.player.setMinigame(data.minigame);
                 this.scene.player.setTrading(data.trading);
                 this.scene.player.setAfk(data.afk);
+                this.scene.player.setSeated(data.seated);
+                this.scene.player.setDancing(data.dancing, data.danceStartedAt);
+                this.scene.player.setJump(data.jumpStartedAt);
                 return;
             }
 
@@ -456,6 +475,9 @@ export default class Multiplayer {
 
     applyBackgroundState(state) {
         const player = this.scene.player;
+        player.setSeated(state.seated);
+        player.setDancing(state.dancing, state.danceStartedAt);
+        player.setJump(state.jumpStartedAt);
         player.container.setPosition(state.x, state.y);
         player.currentDirectionFrame = state.direction;
         player.facingLeft = state.facingLeft;
@@ -495,6 +517,7 @@ export default class Multiplayer {
     }
 
     update(delta) {
+        showNewYearGift(this.scene);
         showNextRankUp(this.scene);
         showNextStaffAnnouncement(this.scene);
         showPendingAdminGift(this.scene);
