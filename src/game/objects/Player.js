@@ -141,8 +141,8 @@ export class Player {
         this.updateAnimation(0, false);
     }
 
-    setJump(startedAt) {
-        const next = Number.isFinite(startedAt) ? startedAt : null;
+    setJump(startedAt, serverTime) {
+        const next = localMotionStart(this, 'jump', startedAt, serverTime);
         if (this.jumpStartedAt === next) return;
         this.jumpStartedAt = next;
         this.clothing.jumpStartedAt = next;
@@ -339,3 +339,4 @@ export class Player {
 
     }
 }
+import { localMotionStart } from '../network/MotionClock';

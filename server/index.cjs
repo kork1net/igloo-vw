@@ -88,10 +88,10 @@ const vanishedAdmins = new Set();
 const initializedVanishSessions = new Set();
 function broadcastPlayer(player, event = 'playerMoved', sender = null) {
     if (player.vanished) {
-        if (event === 'playerMoved') io.to(player.id).emit(event, { ...player });
+        if (event === 'playerMoved') io.to(player.id).emit(event, { ...player, serverTime: Date.now() });
         return;
     }
-    (sender ? sender.to(player.room) : io.to(player.room)).emit(event, { ...player });
+    (sender ? sender.to(player.room) : io.to(player.room)).emit(event, { ...player, serverTime: Date.now() });
 }
 const adminItemSets = new Map();
 const { Trades } = require('./trades.cjs');
@@ -938,6 +938,7 @@ io.on('connection', (socket) => {
 
     socket.emit('currentPlayers', Object.fromEntries(
         [...players].filter(([id, player]) => player.room === room && (!player.vanished || id === socket.id))
+            .map(([id, player]) => [id, { ...player, serverTime: Date.now() }])
     ));
 
     broadcastPlayer(players.get(socket.id), 'playerJoined', socket);
@@ -1024,7 +1025,7 @@ io.on('connection', (socket) => {
             if (background) background.target = null;
             broadcastPlayer(player);
         }
-        reply({ ok: true, startedAt: player.jumpStartedAt });
+        reply({ ok: true, startedAt: player.jumpStartedAt, serverTime: Date.now() });
     });
 
     socket.on('admin:vanish', (request, reply) => {
@@ -1115,7 +1116,7 @@ io.on('connection', (socket) => {
         player.isRunning = Boolean(position.isRunning);
 
         if (Math.hypot(position.x - player.x, position.y - player.y) > 0.01) {
-            socket.emit('playerCorrection', { ...player });
+            socket.emit('playerCorrection', { ...player, serverTime: Date.now() });
         }
 
         broadcastPlayer(player, 'playerMoved', socket);
@@ -1166,7 +1167,7 @@ io.on('connection', (socket) => {
             }
         }
         broadcastPlayer(player, 'playerMoved', socket);
-        socket.emit('backgroundState', { ...player });
+        socket.emit('backgroundState', { ...player, serverTime: Date.now() });
     };
 
     socket.on('playerMove', position => {

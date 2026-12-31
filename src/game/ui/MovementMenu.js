@@ -75,10 +75,7 @@ export function createMovementMenu(scene, button) {
         scene.pendingTransition = null;
         scene.multiplayer.socket?.emit('playerMove', { ...state, isMoving: false, isRunning: false });
         try {
-            const result = await scene.multiplayer.requestInventory('player:jump', {
-                active: !Number.isFinite(player.jumpStartedAt), direction: state.direction, facingLeft: state.facingLeft
-            });
-            if (scene.sys.isActive()) player.setJump(result.startedAt);
+            await scene.multiplayer.requestJump(!Number.isFinite(player.jumpStartedAt), state);
         } catch (error) {
             if (scene.sys.isActive()) { scene.sound.play('hurt-sfx'); scene.showItemNotice(error.message); }
         } finally { menu.pending = false; }

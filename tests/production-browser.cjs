@@ -114,6 +114,10 @@ if (!process.argv.includes('--new-year-gift')) {
     if (process.argv.includes('--admin-activation') || process.argv.includes('--moderation') || process.argv.includes('--beta-whitelist') || process.argv.includes('--coupons')) Object.assign(process.env, {
         VW_BOOTSTRAP_ADMIN_USERNAME: 'ReleaseTest', VW_BOOTSTRAP_ADMIN_SECRET: activationSecret
     });
+    if (process.argv.includes('--jump-latency')) {
+        const wallClock = Date.now;
+        Date.now = () => wallClock() + 120000;
+    }
     ({ io } = require('../server/index.cjs'));
     const profile = path.join(directory, 'chrome');
     browser = spawn(process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', [
@@ -1532,12 +1536,31 @@ if (!process.argv.includes('--new-year-gift')) {
             await send('Browser.close').catch(()=>{});return;
         }
         if (process.argv.includes('--jump')) {
+            if (process.argv.includes('--jump-latency')) {
+                await evaluate(`(()=>{const m=document.querySelector('.game-chat-input').phaser.scene.multiplayer;
+                    const request=m.requestInventory.bind(m);
+                    m.requestInventory=async(event,data)=>{if(event==='player:jump')await new Promise(r=>setTimeout(r,650));return request(event,data);};})()`);
+            }
             await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene;
                 s.setVanishState(false);s.player.currentDirectionFrame=3;
                 s.movementButton.emit('pointerdown',{},0,0,{stopPropagation(){}});
                 s.movementMenu.list.find(o=>o.getData('movementChoice')==='jump').emit('pointerdown',{},0,0,{stopPropagation(){}});
             })()`);
             await until(`Number.isFinite(document.querySelector('.game-chat-input').phaser.scene.player.jumpStartedAt)`);
+            if (process.argv.includes('--jump-latency')) {
+                assert.equal(await evaluate(`!!document.querySelector('.game-chat-input').phaser.scene.player.pendingJump`),true,'Jump begins before the delayed request is sent');
+                await sleep(300);
+                assert.equal(await evaluate(`(()=>{const p=document.querySelector('.game-chat-input').phaser.scene.player;
+                    p.updateAnimation(0,false);return !!p.pendingJump&&p.clothing.jumpHeight>0;})()`),true,'Player takes off while still awaiting the server');
+            }
+            await until(`!document.querySelector('.game-chat-input').phaser.scene.player.pendingJump`);
+            if (process.argv.includes('--jump-latency')) {
+                assert.equal(await evaluate(`(()=>{const p=document.querySelector('.game-chat-input').phaser.scene.player;return p.motionClock.jump.server-p.jumpStartedAt>100000;})()`),true,'Server clock skew does not replace the local animation timeline');
+                assert.equal(await evaluate(`(()=>{const s=document.querySelector('.game-chat-input').phaser.scene,now=Date.now();
+                    s.multiplayer.addRemotePlayer('skewed-jumper',{username:'Skewed',x:740,y:450,jumpStartedAt:now+120000-350,serverTime:now+120000,direction:0,equipped:{}});
+                    const remote=s.multiplayer.remotePlayers.get('skewed-jumper');remote.updateAvatar();
+                    const visible=remote.clothing.jumpHeight>0;remote.container.destroy();s.multiplayer.remotePlayers.delete('skewed-jumper');return visible;})()`),true,'Other players animate despite different server/browser clocks');
+            }
             assert.equal(await evaluate(`(() => {const s=document.querySelector('.game-chat-input').phaser.scene,p=s.player;
                 if(p.currentDirectionFrame!==3||p.seated||p.dancing)throw Error('Jump must remember facing and end other poses');
                 const x=p.container.x,y=p.container.y;
@@ -1570,6 +1593,24 @@ if (!process.argv.includes('--new-year-gift')) {
             await until(`document.querySelector('.game-chat-input').phaser.scene.player.jumpStartedAt===null`);
             assert.equal(await evaluate(`(() => {const p=document.querySelector('.game-chat-input').phaser.scene.player;
                 return p.body.visible&&!p.clothing.dance.rig.visible&&p.shadow.scaleX===1&&p.body.frame.name===3;})()`),true,'Clicking jump again restores the standing avatar and facing');
+            if (process.argv.includes('--jump-latency')) {
+                await evaluate(`(()=>{const s=document.querySelector('.game-chat-input').phaser.scene,m=s.multiplayer,p=s.player;
+                    window.jumpRequest=m.requestInventory.bind(m);p.setSeated(true);
+                    m.requestInventory=async(event,data)=>{if(event==='player:jump'){await new Promise(r=>setTimeout(r,150));throw Error('Test rejection');}return window.jumpRequest(event,data);};
+                    window.jumpRollback=m.requestJump(true,m.getLocalState()).then(()=>false,()=>true);})()`);
+                assert.equal(await evaluate(`!!document.querySelector('.game-chat-input').phaser.scene.player.pendingJump`),true);
+                assert.equal(await evaluate(`window.jumpRollback`),true);
+                assert.equal(await evaluate(`(()=>{const p=document.querySelector('.game-chat-input').phaser.scene.player;return p.seated&&p.jumpStartedAt===null&&!p.pendingJump;})()`),true,'A rejection restores the previous seated pose');
+                await evaluate(`(()=>{const s=document.querySelector('.game-chat-input').phaser.scene,m=s.multiplayer,p=s.player;
+                    m.requestInventory=window.jumpRequest;p.setSeated(false);
+                    window.cancelledJump=m.requestJump(true,m.getLocalState());
+                    p.setMoveTarget(p.container.x+4,p.container.y,false);})()`);
+                await evaluate(`window.cancelledJump`);
+                assert.equal(await evaluate(`document.querySelector('.game-chat-input').phaser.scene.player.jumpStartedAt===null`),true,'A delayed acknowledgement cannot restart a jump after walking');
+                await sleep(150);
+                const authoritative=await evaluate(`(async()=>{const s=document.querySelector('.game-chat-input').phaser.scene;return (await s.multiplayer.requestInventory('player:jump',{active:false})).startedAt;})()`);
+                assert.equal(authoritative,null);
+            }
             assert.deepEqual(await evaluate('releaseErrors'),[]);
             console.log('PASS: six-piece looped jump, animated limbs, held wand, takeoff/landing, room observer and click-to-stop');
             await send('Browser.close').catch(()=>{});return;

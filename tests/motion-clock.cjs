@@ -1,0 +1,15 @@
+const assert = require('node:assert/strict');
+const { localMotionStart, rememberMotionStart } = require('../src/game/network/MotionClock.js');
+const owner = {};
+const now = 1000000, serverNow = now + 120000;
+const local = localMotionStart(owner, 'jump', serverNow - 400, serverNow, now);
+assert.equal(local, now - 400);
+assert.equal(now - local, 400, 'A server clock ahead cannot freeze the animation at a future start');
+assert.equal(localMotionStart(owner, 'jump', serverNow - 400, serverNow + 1000, now + 1000), local, 'Presence updates keep the original loop phase');
+assert.equal(localMotionStart({}, 'jump', now - 120000 - 400, now - 120000, now), now - 400, 'A server clock behind uses the same elapsed time');
+rememberMotionStart(owner, 'jump', serverNow + 2000, now + 1000);
+assert.equal(localMotionStart(owner, 'jump', serverNow + 2000, serverNow + 2300, now + 2300), now + 1000, 'Confirmation preserves the predicted takeoff');
+assert.equal(localMotionStart(owner, 'jump', null, serverNow, now), null);
+assert.equal(owner.motionClock.jump, undefined);
+assert.equal(localMotionStart(owner, 'jump', now - 50, undefined, now), now - 50, 'Locally authored previews retain their timeline');
+console.log('PASS: jump clock skew in both directions, stable repeated presence, predicted phase confirmation, stop and local previews');

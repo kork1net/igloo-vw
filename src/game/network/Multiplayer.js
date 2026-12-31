@@ -20,6 +20,7 @@ import { showNewYearGift } from '../ui/NewYearGift';
 import { raisePlayerName } from '../objects/PlayerNameLayer';
 import { createAfkEffect } from '../objects/AfkEffect';
 import { updateJumpShadow } from '../objects/PlayerJump';
+import { localMotionStart, rememberMotionStart } from './MotionClock';
 
 class RemotePlayer {
     constructor(scene, data) {
@@ -34,7 +35,7 @@ class RemotePlayer {
         this.seated = data.seated === true;
         this.dancing = data.dancing === true;
         this.danceStartedAt = data.danceStartedAt;
-        this.jumpStartedAt = data.jumpStartedAt;
+        this.jumpStartedAt = localMotionStart(this, 'jump', data.jumpStartedAt, data.serverTime);
         this.isRunning = Boolean(data.isRunning);
         this.username = data.username || 'Player';
         this.createdAt = data.createdAt || null;
@@ -88,7 +89,7 @@ class RemotePlayer {
     }
 
     setState(data) {
-        this.jumpStartedAt = data.jumpStartedAt;
+        this.jumpStartedAt = localMotionStart(this, 'jump', data.jumpStartedAt, data.serverTime);
         this.seated = data.seated === true;
         this.dancing = data.dancing === true;
         this.danceStartedAt = data.danceStartedAt;
@@ -272,6 +273,44 @@ export default class Multiplayer {
         this.scene.player?.setGender(gender);
     }
 
+    async requestJump(active, state) {
+        const player = this.scene.player;
+        const previous = { jump: player.jumpStartedAt, seated: player.seated,
+            dancing: player.dancing, danceStartedAt: player.clothing.danceStartedAt };
+        const predicted = active ? Date.now() : null;
+        const pending = player.pendingJump = {};
+        player.setJump(predicted);
+        try {
+            const result = await this.requestInventory('player:jump', {
+                active, direction: state.direction, facingLeft: state.facingLeft
+            });
+            if (this.scene.sys.isActive() && player.pendingJump === pending
+                && player.jumpStartedAt === predicted && !player.moveTarget && !player.isMoving) {
+                // Keep the immediate local takeoff when the server confirms it.
+                if (active) rememberMotionStart(player, 'jump', result.startedAt, predicted);
+                player.setJump(result.startedAt, result.serverTime);
+            } else {
+                this.lastSentState = null;
+                // Walking may already have ended before a slow start request
+                // reached the server. Explicitly cancel that obsolete motion.
+                if (active && Number.isFinite(result.startedAt) && this.scene.sys.isActive()) {
+                    await this.requestInventory('player:jump', { active: false });
+                }
+            }
+            return result;
+        } catch (error) {
+            if (this.scene.sys.isActive() && player.pendingJump === pending
+                && player.jumpStartedAt === predicted && !player.moveTarget && !player.isMoving) {
+                player.setJump(previous.jump);
+                player.setSeated(previous.seated);
+                player.setDancing(previous.dancing, previous.danceStartedAt);
+            }
+            throw error;
+        } finally {
+            if (player.pendingJump === pending) player.pendingJump = null;
+        }
+    }
+
     requestInventory(event, data) {
         return new Promise((resolve, reject) => {
             if (!this.socket?.connected) { reject(new Error('אין חיבור לשרת המשחק.')); return; }
@@ -384,7 +423,7 @@ export default class Multiplayer {
             this.scene.player.setAfk(players[this.socket.id]?.afk);
             this.scene.player.setSeated(players[this.socket.id]?.seated);
             this.scene.player.setDancing(players[this.socket.id]?.dancing, players[this.socket.id]?.danceStartedAt);
-            this.scene.player.setJump(players[this.socket.id]?.jumpStartedAt);
+            this.scene.player.setJump(players[this.socket.id]?.jumpStartedAt, players[this.socket.id]?.serverTime);
             for (const [id, data] of Object.entries(players)) {
                 if (id !== this.socket.id) {
                     this.addRemotePlayer(id, data);
@@ -408,9 +447,11 @@ export default class Multiplayer {
                 this.scene.player.setMinigame(data.minigame);
                 this.scene.player.setTrading(data.trading);
                 this.scene.player.setAfk(data.afk);
-                this.scene.player.setSeated(data.seated);
-                this.scene.player.setDancing(data.dancing, data.danceStartedAt);
-                this.scene.player.setJump(data.jumpStartedAt);
+                if (!this.scene.player.pendingJump) {
+                    this.scene.player.setSeated(data.seated);
+                    this.scene.player.setDancing(data.dancing, data.danceStartedAt);
+                    this.scene.player.setJump(data.jumpStartedAt, data.serverTime);
+                }
                 return;
             }
 
@@ -475,9 +516,11 @@ export default class Multiplayer {
 
     applyBackgroundState(state) {
         const player = this.scene.player;
-        player.setSeated(state.seated);
-        player.setDancing(state.dancing, state.danceStartedAt);
-        player.setJump(state.jumpStartedAt);
+        if (!player.pendingJump) {
+            player.setSeated(state.seated);
+            player.setDancing(state.dancing, state.danceStartedAt);
+            player.setJump(state.jumpStartedAt, state.serverTime);
+        }
         player.container.setPosition(state.x, state.y);
         player.currentDirectionFrame = state.direction;
         player.facingLeft = state.facingLeft;
